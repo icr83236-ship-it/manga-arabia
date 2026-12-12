@@ -1,0 +1,38 @@
+// اختبار صفحة التجهيز: النسخ، الفحص بمفاتيح صحيحة/خاطئة، رابط الانضمام
+const L = require('./lib.cjs'); const { ok } = L; const fs = require('fs');
+(async () => {
+  const c = await L.ctx('phone'); await c.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: L.APP }).catch(() => { });
+  const p = await L.page(c, 's'); await p.goto(L.APP + 'setup_test.html'); await p.waitForSelector('#parts .btn');
+  ok(await p.locator('#parts .btn').count() === 4, 'أربعة أزرار نسخ للأجزاء');
+  const sqlAll = fs.readFileSync(__dirname + '/../schema.sql', 'utf8');
+  let got = '';
+  for (let i = 0; i < 4; i++) {
+    await p.locator('#parts .btn').nth(i).click(); await p.waitForTimeout(250);
+    const t = await p.evaluate(() => navigator.clipboard.readText()); got += (got ? '\n' : '') + t;
+    ok(t.length > 20000 && (await p.locator('#parts .btn').nth(i).textContent()).includes('تم النسخ'), `نسخ الجزء ${i + 1} (${Math.round(t.length / 1024)}KB)`);
+  }
+  const norm = s => s.replace(/\r/g, '').trim();
+  const fileParts = ['01_core', '02_helpers', '03_auth', '04_public', '05_user', '06_publisher', '07_review', '08_admin', '09_storage', '10_grants'].map(n => fs.readFileSync(__dirname + `/../sql/${n}.sql`, 'utf8'));
+  ok(norm(got.replace(/\n+/g, '\n')) === norm(fileParts.join('\n').replace(/\n+/g, '\n')), 'الأجزاء الأربعة معاً = ملفات SQL كاملة بالترتيب بلا نقص');
+  await p.click('#parts details >> nth=0 >> summary'); await p.waitForTimeout(300);
+  ok((await p.locator('#parts textarea').first().inputValue()).includes('create'), 'عرض النص اليدوي يعمل');
+  const anon = fs.readFileSync(__dirname + '/.anon', 'utf8').trim(); const pub = process.env.PUBLISHABLE && fs.existsSync(__dirname + '/.pub') ? fs.readFileSync(__dirname + '/.pub', 'utf8').trim() : '';
+  const chk = async (u, k) => { await p.fill('#u', u); await p.fill('#k', k); await p.click('#chk'); await p.waitForTimeout(1500); return p.innerText('#res'); };
+  let r = await chk('https://abc.example.com', anon); ok(r.includes('رابط المشروع غير صحيح'), 'رابط خاطئ يُرفض');
+  r = await chk('http://127.0.0.1:54321', 'short'); ok(r.includes('المفتاح غير صحيح'), 'مفتاح قصير يُرفض');
+  r = await chk('http://127.0.0.1:54321', 'sb_secret_' + 'a'.repeat(30)); ok(r.includes('مفتاح سرّي'), 'مفتاح secret يُرفض ولا يُرسل');
+  const fakeSR = 'eyJhbGciOiJIUzI1NiJ9.' + Buffer.from(JSON.stringify({ role: 'service_role' })).toString('base64url') + '.' + 'x'.repeat(20);
+  r = await chk('http://127.0.0.1:54321', fakeSR); ok(r.includes('مفتاح سرّي'), 'مفتاح service_role يُرفض');
+  r = await chk('http://127.0.0.1:54321', 'x'.repeat(40)); ok(r.includes('مرفوض') || r.includes('✗'), 'مفتاح عشوائي يعطي خطأً واضحاً: ' + r.split('\n')[0]);
+  r = await chk('http://127.0.0.1:54321', anon); console.log('   نتيجة الفحص بالمفتاح الصحيح:\n   ' + r.split('\n').join('\n   '));
+  ok(r.includes('✓ المشروع يعمل') && r.includes('✓ قاعدة البيانات مثبّتة') && r.includes('✅ كل شيء جاهز'), 'فحص ناجح بالمفتاح الصحيح (JWT)');
+  ok(!(await p.locator('#cpmsg').isDisabled()), 'زر نسخ الرسالة يُفعَّل');
+  await p.click('#cpmsg'); const msg = await p.evaluate(() => navigator.clipboard.readText()); ok(msg.includes('رابط المشروع: http://127.0.0.1:54321') && msg.includes(anon), 'الرسالة المنسوخة تحوي الرابط والمفتاح');
+  if (pub) { r = await chk('http://127.0.0.1:54321', pub); ok(r.includes('✅ كل شيء جاهز'), 'فحص ناجح بالمفتاح الجديد (publishable)'); }
+  await p.fill('#oc', 'abcde-12345-fghij-67890'); ok((await p.getAttribute('#join', 'href')).endsWith('#/join?code=ABCDE12345FGHIJ67890'), 'رابط الانضمام يحمل الرمز منظّفاً');
+  await p.locator('.card[data-step="1"] .tick input').check(); await p.reload(); await p.waitForSelector('#parts .btn');
+  ok(await p.locator('.card[data-step="1"].done').count() === 1, 'تذكّر الخطوات المنجزة بعد إعادة التحميل');
+  const ov = await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1); ok(ov, 'لا تمدد أفقي على الموبايل');
+  await p.screenshot({ path: __dirname + '/shots/setup_phone.png', fullPage: true });
+  L.summary(); await L.close();
+})().catch(async e => { console.log('CRASH', e); await L.crashShots(); process.exit(1); });

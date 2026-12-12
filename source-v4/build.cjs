@@ -1,0 +1,29 @@
+// يبني dist/index.html (ملف واحد) من src/. الاستعمال:
+//   node build.cjs --url https://xxxx.supabase.co --key <anon public key> [--out dist/index.html] [--connect http://127.0.0.1:54321]
+const fs = require('fs'), path = require('path'), crypto = require('crypto');
+const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
+const root = __dirname;
+const url = (arg('url', process.env.MW_URL || '') || '').replace(/\/+$/, '');
+const key = arg('key', process.env.MW_KEY || '') || '';
+const out = path.resolve(root, arg('out', 'dist/index.html'));
+if (url && !/^https?:\/\/[^\s"'<>\\]+$/.test(url)) throw new Error('bad url');
+if (key && !/^[A-Za-z0-9._\-]+$/.test(key)) throw new Error('bad key');
+if (key && /^sb_secret_/.test(key)) throw new Error('هذا مفتاح سرّي (secret)! لا يوضع في الموقع أبداً. استعمل المفتاح العام فقط: «Publishable key» أو «anon public».');
+if (key && /service_role/.test(Buffer.from(key.split('.')[1] || '', 'base64').toString('utf8'))) throw new Error('هذا مفتاح service_role! لا يوضع في الموقع أبداً. استخدم anon public.');
+let origin = ''; try { origin = url ? new URL(url).origin : ''; } catch { throw new Error('bad url'); }
+const css = fs.readFileSync(path.join(root, 'src/app.css'), 'utf8');
+const files = fs.readdirSync(path.join(root, 'src/js')).filter(f => f.endsWith('.js')).sort();
+const js = '(function(){\n"use strict";\n' + files.map(f => '// ---- ' + f + '\n' + fs.readFileSync(path.join(root, 'src/js', f), 'utf8')).join('\n') + '\n})();\n';
+const early = 'window.MW_CONFIG=' + JSON.stringify({ url, key }).replace(/</g, '\\u003c') + ';try{var t=localStorage.getItem("mw_theme");if(t!=="light"&&t!=="dark")t="dark";document.documentElement.setAttribute("data-theme",t)}catch(e){}';
+const h = s => "'sha256-" + crypto.createHash('sha256').update(s, 'utf8').digest('base64') + "'";
+const extra = arg('connect', '');
+const conn = [origin, extra].filter(Boolean).join(' ');
+const csp = ["default-src 'none'", `script-src ${h(early)} ${h(js)}`, "style-src 'unsafe-inline' https://fonts.googleapis.com", 'font-src https://fonts.gstatic.com',
+  `img-src 'self' data: blob:${origin ? ' ' + origin : ''}`, `connect-src ${conn || "'none'"}`, "base-uri 'none'", "object-src 'none'", "form-action 'none'"].join('; ');
+let html = fs.readFileSync(path.join(root, 'src/shell.html'), 'utf8');
+// ملاحظة: نستعمل دوال في replace حتى لا تُفسَّر الرموز $ داخل الشيفرة
+html = html.replace('__CSP__', () => csp).replace('__CSS__', () => css).replace('__EARLY__', () => early).replace('__JS__', () => js);
+fs.mkdirSync(path.dirname(out), { recursive: true });
+fs.writeFileSync(out, html);
+fs.writeFileSync(path.join(path.dirname(out), '.app.js'), js);
+console.log('built', path.relative(root, out), (html.length / 1024).toFixed(1) + ' KB', url ? 'url=' + origin : '(no config)');

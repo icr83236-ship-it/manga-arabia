@@ -1,0 +1,77 @@
+-- =====================================================================
+--  الجزء 9: التخزين (الصور). الأغلفة والصور الشخصية عامة، وصفحات الفصول خاصة
+--  ولا تُقرأ إلا بروابط موقّعة مؤقتة، والقاعدة تقرر من يقرأ ومن يكتب.
+-- =====================================================================
+insert into storage.buckets(id, name, public, file_size_limit, allowed_mime_types) values
+  ('covers',  'covers',  true,  1500000, array['image/webp', 'image/jpeg', 'image/png']),
+  ('avatars', 'avatars', true,   500000, array['image/webp', 'image/jpeg', 'image/png']),
+  ('pages',   'pages',   false, 3000000, array['image/webp', 'image/jpeg', 'image/png'])
+on conflict (id) do update set public = excluded.public, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+
+-- من يقرأ؟ الأغلفة والصور الشخصية للجميع. الصفحات: للقراء فقط إذا كان الفصل والمانجا منشورين،
+-- وللطاقم، وللناشر صاحب العمل.
+create or replace function public._st_can_read(p_bucket text, p_name text) returns boolean
+language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
+declare seg text; v_chapter uuid; ok boolean := false;
+begin
+  if p_bucket in ('covers', 'avatars') then return true; end if;
+  if p_bucket <> 'pages' then return false; end if;
+  seg := (storage.foldername(p_name))[1];
+  begin v_chapter := seg::uuid; exception when others then return false; end;
+  select true into ok from public.chapters c join public.mangas m on m.id = c.manga_id
+   where c.id = v_chapter and c.status = 'published' and m.status = 'approved';
+  if ok then return true; end if;
+  if public._is_staff() then return true; end if;
+  select true into ok from public.chapters c join public.mangas m on m.id = c.manga_id
+   where c.id = v_chapter and m.publisher_id = auth.uid() and c.status <> 'archived';
+  return coalesce(ok, false);
+end $$;
+
+-- من يرفع؟ الناشر لأعماله فقط وبالحالات القابلة للتعديل فقط.
+create or replace function public._st_can_write(p_bucket text, p_name text) returns boolean
+language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := auth.uid(); seg text := (storage.foldername(p_name))[1]; v_role text := public._role(); ok boolean := false;
+begin
+  if uid is null or v_role is null then return false; end if;
+  if array_length(storage.foldername(p_name), 1) is distinct from 1 then return false; end if;
+  if p_bucket = 'avatars' then return seg = uid::text; end if;
+  if v_role not in ('publisher', 'owner') then return false; end if;
+  begin
+    if p_bucket = 'covers' then
+      select true into ok from public.mangas m where m.id = seg::uuid and (m.publisher_id = uid or v_role = 'owner')
+         and (m.status in ('draft', 'changes_requested', 'approved') or (m.status = 'archived' and m.archive_kind = 'rejected'));
+    elsif p_bucket = 'pages' then
+      select true into ok from public.chapters c join public.mangas m on m.id = c.manga_id
+       where c.id = seg::uuid and (m.publisher_id = uid or v_role = 'owner') and c.status in ('draft', 'changes_requested', 'rejected') and m.status <> 'pending';
+      if not coalesce(ok, false) then
+        -- فصل مرفوض أو مسودة داخل مانجا قيد المراجعة لا يُعدّل
+        return false;
+      end if;
+    end if;
+  exception when others then return false;
+  end;
+  return coalesce(ok, false);
+end $$;
+
+-- الحذف: الناشر يحذف ملفاته غير المستخدمة (يتامى) أو ما يسمح به التعديل، والمالك يحذف أي شيء.
+create or replace function public._st_can_delete(p_bucket text, p_name text, p_owner text) returns boolean
+language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := auth.uid();
+begin
+  if uid is null then return false; end if;
+  if public._role() = 'owner' then return true; end if;
+  if public._st_can_write(p_bucket, p_name) then return true; end if;
+  if p_owner is distinct from uid::text then return false; end if;
+  if p_bucket = 'pages' then return not exists (select 1 from public.chapter_pages where path = p_name); end if;
+  if p_bucket = 'covers' then return not exists (select 1 from public.mangas where cover_path = p_name); end if;
+  return false;
+end $$;
+
+drop policy if exists mw_read on storage.objects;
+drop policy if exists mw_insert on storage.objects;
+drop policy if exists mw_update on storage.objects;
+drop policy if exists mw_delete on storage.objects;
+create policy mw_read   on storage.objects for select to anon, authenticated using (public._st_can_read(bucket_id, name));
+create policy mw_insert on storage.objects for insert to authenticated with check (public._st_can_write(bucket_id, name));
+create policy mw_update on storage.objects for update to authenticated using (public._st_can_write(bucket_id, name)) with check (public._st_can_write(bucket_id, name));
+create policy mw_delete on storage.objects for delete to authenticated using (public._st_can_delete(bucket_id, name, owner_id));

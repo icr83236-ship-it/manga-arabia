@@ -1,0 +1,43 @@
+-- =====================================================================
+--  الجزء 10: الصلاحيات النهائية. الافتراضي: لا أحد يستدعي شيئاً.
+--  فقط الدوال المذكورة أدناه تُفتح، والجداول لا يصل إليها المتصفح مباشرة أبداً.
+-- =====================================================================
+alter default privileges in schema public revoke all on tables from anon, authenticated;
+alter default privileges in schema public revoke all on sequences from anon, authenticated;
+alter default privileges in schema public revoke execute on functions from anon, authenticated, public;
+revoke all on all tables in schema public from anon, authenticated;
+revoke all on all sequences in schema public from anon, authenticated;
+revoke execute on all functions in schema public from public, anon, authenticated;
+grant usage on schema public to anon, authenticated;
+
+do $$
+declare
+  f record;
+  v_public text[] := array['home_data','search_manga','get_manga','get_chapter','track_view','list_comments','get_publisher','get_profile',
+                           'submit_report','signup_status','site_info','health','continue_reading'];
+  v_users text[] := array['my_profile','update_profile','rate_manga','unrate_manga','add_comment','edit_comment','delete_comment','like_comment',
+                          'lib_set','lib_list','progress_save','follow_toggle','notif_list','notif_read','request_publisher',
+                          'pub_dashboard','pub_save_manga','pub_submit_manga','pub_delete_manga','pub_manga_detail',
+                          'pub_save_chapter','pub_get_chapter','pub_set_pages','pub_submit_chapter','pub_delete_chapter',
+                          'rev_queue','rev_detail','rev_decide','rev_history','archive_list','archive_restore','archive_purge',
+                          'report_list','report_set_status','comment_mod_list','comment_hide','comment_unhide',
+                          'admin_users','admin_set_role','admin_suspend','invite_create','invite_list','invite_revoke',
+                          'pubreq_list','pubreq_decide','settings_get','settings_set','genre_set','admin_publishers','trust_override',
+                          'admin_manga_list','admin_manga_action','admin_chapter_action','audit_list','admin_stats','admin_health'];
+  v_storage text[] := array['_st_can_read','_st_can_write','_st_can_delete'];
+begin
+  for f in select p.oid::regprocedure as sig, p.proname from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'public' loop
+    if f.proname = any(v_public) then
+      execute format('grant execute on function %s to anon, authenticated', f.sig);
+    elsif f.proname = any(v_users) then
+      execute format('grant execute on function %s to authenticated', f.sig);
+    elsif f.proname = any(v_storage) then
+      execute format('grant execute on function %s to anon, authenticated', f.sig);
+    end if;
+  end loop;
+end $$;
+-- دوال التخزين تعمل باسم المستخدم داخل سياسات storage، فتحتاج أن تصل لـ auth.uid()
+grant usage on schema extensions to anon, authenticated;
+
+-- أعد تحميل مخطط الواجهة البرمجية حتى تظهر الدوال فوراً
+notify pgrst, 'reload schema';

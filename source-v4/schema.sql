@@ -1,0 +1,2523 @@
+-- =====================================================================
+--  عالم المانجا v4 — قاعدة البيانات (Supabase / PostgreSQL)
+--  الجزء 1: الجداول والفهارس والمشغّلات
+--  كل الصلاحيات تُفرض هنا في القاعدة، وليس في المتصفح.
+-- =====================================================================
+create schema if not exists extensions;
+create extension if not exists pgcrypto with schema extensions;
+create extension if not exists pg_trgm with schema extensions;
+
+-- ---------- إعدادات الموقع ----------
+create table if not exists public.site_settings(
+  key text primary key,
+  value jsonb not null,
+  updated_at timestamptz not null default now(),
+  updated_by uuid
+);
+
+-- ---------- الحسابات ----------
+create table if not exists public.profiles(
+  id uuid primary key references auth.users(id) on delete cascade,
+  username text not null unique check (username ~ '^[a-z0-9_؀-ۿ]{3,24}$'),
+  display_name text not null check (char_length(display_name) between 2 and 40),
+  bio text not null default '' check (char_length(bio) <= 500),
+  avatar_path text,
+  team_name text not null default '' check (char_length(team_name) <= 60),
+  role text not null default 'user' check (role in ('owner','reviewer','publisher','user')),
+  suspended_until timestamptz,
+  suspend_reason text,
+  trust_auto text not null default 'white' check (trust_auto in ('white','purple','green','red')),
+  trust_override text check (trust_override in ('white','purple','green','red')),
+  trust_override_reason text,
+  trust_override_by uuid,
+  trust_override_at timestamptz,
+  privacy jsonb not null default '{"favorites":false,"activity":false,"stats":true}',
+  notif_prefs jsonb not null default '{}',
+  created_at timestamptz not null default now(),
+  last_seen timestamptz
+);
+-- مالك واحد فقط في كل الموقع، مفروض بالقاعدة
+create unique index if not exists profiles_single_owner on public.profiles ((role)) where role = 'owner';
+create index if not exists profiles_role_idx on public.profiles(role);
+create index if not exists profiles_name_trgm on public.profiles using gin (lower(display_name) extensions.gin_trgm_ops);
+
+-- ---------- دعوات التسجيل (التسجيل مغلق إلا بدعوة أو إذا فتحه المالك) ----------
+create table if not exists public.invites(
+  id uuid primary key default gen_random_uuid(),
+  code_hash text not null unique,
+  role text not null check (role in ('owner','reviewer','publisher','user')),
+  note text not null default '',
+  created_by uuid,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  used_by uuid,
+  used_at timestamptz,
+  revoked_at timestamptz
+);
+
+create table if not exists public.genres(
+  name text primary key,
+  sort int not null default 0
+);
+
+-- ---------- المانجا ----------
+create table if not exists public.mangas(
+  id uuid primary key default gen_random_uuid(),
+  publisher_id uuid not null references public.profiles(id) on delete cascade,
+  title text not null check (char_length(title) between 2 and 120),
+  alt_titles text[] not null default '{}',
+  description text not null default '' check (char_length(description) <= 3000),
+  author text not null default '' check (char_length(author) <= 80),
+  artist text not null default '' check (char_length(artist) <= 80),
+  genres text[] not null default '{}',
+  work_status text not null default 'ongoing' check (work_status in ('ongoing','completed','hiatus')),
+  language text not null default 'ar' check (char_length(language) between 2 and 12),
+  team_name text not null default '' check (char_length(team_name) <= 60),
+  extra jsonb not null default '{}',
+  cover_path text,
+  status text not null default 'draft' check (status in ('draft','pending','changes_requested','approved','archived')),
+  archive_kind text check (archive_kind in ('rejected','deleted')),
+  archive_reason text,
+  archived_at timestamptz,
+  archived_by uuid,
+  submitted_at timestamptz,
+  approved_at timestamptz,
+  published_at timestamptz,
+  featured boolean not null default false,
+  views bigint not null default 0,
+  chapters_count int not null default 0,
+  last_chapter_at timestamptz,
+  rating_avg numeric(3,2) not null default 0,
+  rating_count int not null default 0,
+  search_text text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists mangas_pub_idx on public.mangas(publisher_id);
+create index if not exists mangas_status_idx on public.mangas(status);
+create index if not exists mangas_visible_last on public.mangas(last_chapter_at desc) where status = 'approved' and chapters_count > 0;
+create index if not exists mangas_visible_pub on public.mangas(published_at desc) where status = 'approved' and chapters_count > 0;
+create index if not exists mangas_genres_gin on public.mangas using gin (genres);
+create index if not exists mangas_search_trgm on public.mangas using gin (search_text extensions.gin_trgm_ops);
+
+-- ---------- الفصول ----------
+create table if not exists public.chapters(
+  id uuid primary key default gen_random_uuid(),
+  manga_id uuid not null references public.mangas(id) on delete cascade,
+  number numeric(8,2) not null check (number >= 0),
+  title text not null default '' check (char_length(title) <= 120),
+  language text not null default 'ar' check (char_length(language) between 2 and 12),
+  status text not null default 'draft' check (status in ('draft','pending','changes_requested','published','rejected','archived')),
+  reject_reason text,
+  pages_count int not null default 0,
+  pages_digest text,
+  submitted_at timestamptz,
+  published_at timestamptz,
+  views bigint not null default 0,
+  created_by uuid,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+-- منع تكرار رقم الفصل لنفس المانجا واللغة
+create unique index if not exists chapters_unique_num on public.chapters(manga_id, language, number) where status <> 'archived';
+create index if not exists chapters_manga_idx on public.chapters(manga_id, status);
+create index if not exists chapters_pub_idx on public.chapters(published_at desc) where status = 'published';
+create index if not exists chapters_status_idx on public.chapters(status, submitted_at);
+create index if not exists chapters_digest_idx on public.chapters(pages_digest) where pages_digest is not null;
+
+create table if not exists public.chapter_pages(
+  id uuid primary key default gen_random_uuid(),
+  chapter_id uuid not null references public.chapters(id) on delete cascade,
+  position int not null check (position >= 1),
+  path text not null unique,
+  width int, height int, bytes int,
+  hash text not null,
+  unique (chapter_id, position) deferrable initially deferred
+);
+create index if not exists chapter_pages_ch on public.chapter_pages(chapter_id, position);
+
+-- ---------- سجل المراجعة (كل القرارات، لا يُحذف) ----------
+create table if not exists public.review_log(
+  id bigserial primary key,
+  target_type text not null check (target_type in ('manga','chapter')),
+  target_id uuid not null,
+  target_title text,
+  manga_id uuid,
+  publisher_id uuid,
+  actor_id uuid,
+  event text not null check (event in ('submitted','resubmitted','approved','rejected','changes_requested','restored','archived','deleted','auto_approved')),
+  reason text,
+  category text check (category in ('quality','violation','incomplete','other')),
+  final boolean not null default false,
+  created_at timestamptz not null default now(),
+  constraint reason_required check (event not in ('rejected','changes_requested') or char_length(btrim(coalesce(reason,''))) >= 5)
+);
+create index if not exists review_log_target on public.review_log(target_type, target_id, created_at);
+create index if not exists review_log_pub on public.review_log(publisher_id, created_at desc);
+
+-- ---------- التقييم ----------
+create table if not exists public.ratings(
+  manga_id uuid not null references public.mangas(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  stars smallint not null check (stars between 1 and 5),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (manga_id, user_id)
+);
+
+-- ---------- التعليقات ----------
+create table if not exists public.comments(
+  id uuid primary key default gen_random_uuid(),
+  manga_id uuid not null references public.mangas(id) on delete cascade,
+  chapter_id uuid references public.chapters(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  parent_id uuid references public.comments(id) on delete cascade,
+  root_id uuid references public.comments(id) on delete cascade,
+  depth smallint not null default 0 check (depth between 0 and 3),
+  body text not null check (char_length(body) between 1 and 2000),
+  hidden boolean not null default false,
+  hidden_by uuid,
+  hidden_reason text,
+  hidden_at timestamptz,
+  deleted_at timestamptz,
+  edited_at timestamptz,
+  likes_count int not null default 0,
+  created_at timestamptz not null default now()
+);
+create index if not exists comments_target on public.comments(manga_id, chapter_id, created_at desc) where root_id is null;
+create index if not exists comments_root on public.comments(root_id, created_at);
+create index if not exists comments_user on public.comments(user_id, created_at desc);
+create table if not exists public.comment_likes(
+  comment_id uuid not null references public.comments(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (comment_id, user_id)
+);
+
+-- ---------- البلاغات ----------
+create table if not exists public.reports(
+  id uuid primary key default gen_random_uuid(),
+  reporter_id uuid references public.profiles(id) on delete set null,
+  target_type text not null check (target_type in ('publisher','manga','chapter','comment')),
+  target_id uuid not null,
+  target_label text,
+  manga_id uuid,
+  publisher_id uuid,
+  reason text not null check (reason in ('missing_pages','duplicate_pages','bad_translation','violation','abusive_comment','other')),
+  details text not null default '' check (char_length(details) <= 1500),
+  evidence text not null default '' check (char_length(evidence) <= 600),
+  status text not null default 'new' check (status in ('new','reviewing','confirmed','unconfirmed','closed')),
+  handled_by uuid,
+  handled_note text,
+  handled_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists reports_status on public.reports(status, created_at desc);
+create index if not exists reports_target on public.reports(target_type, target_id);
+create index if not exists reports_pub on public.reports(publisher_id) where status = 'confirmed';
+
+-- ---------- المكتبة والتقدّم ----------
+create table if not exists public.library(
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  manga_id uuid not null references public.mangas(id) on delete cascade,
+  status text check (status in ('later','reading','completed','dropped')),
+  favorite boolean not null default false,
+  notify boolean not null default true,
+  added_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key (user_id, manga_id)
+);
+create index if not exists library_manga on public.library(manga_id) where notify;
+create table if not exists public.reading_progress(
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  manga_id uuid not null references public.mangas(id) on delete cascade,
+  chapter_id uuid not null references public.chapters(id) on delete cascade,
+  page int not null default 0,
+  updated_at timestamptz not null default now(),
+  primary key (user_id, manga_id)
+);
+create table if not exists public.read_chapters(
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  chapter_id uuid not null references public.chapters(id) on delete cascade,
+  manga_id uuid not null,
+  read_at timestamptz not null default now(),
+  primary key (user_id, chapter_id)
+);
+create index if not exists read_chapters_manga on public.read_chapters(user_id, manga_id);
+create table if not exists public.user_follows(
+  follower_id uuid not null references public.profiles(id) on delete cascade,
+  followee_id uuid not null references public.profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (follower_id, followee_id),
+  check (follower_id <> followee_id)
+);
+create index if not exists user_follows_followee on public.user_follows(followee_id);
+
+-- ---------- التنبيهات ----------
+create table if not exists public.notifications(
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  type text not null check (type in ('new_chapter','comment_reply','review_result','publisher_activity','system')),
+  title text not null,
+  body text not null default '',
+  link text,
+  read_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists notifications_user on public.notifications(user_id, created_at desc);
+
+-- ---------- الإحصاءات والحماية من الإساءة ----------
+create table if not exists public.daily_views(
+  manga_id uuid not null references public.mangas(id) on delete cascade,
+  day date not null,
+  views int not null default 0,
+  primary key (manga_id, day)
+);
+create table if not exists public.rate_events(
+  id bigserial primary key,
+  key text not null,
+  action text not null,
+  at timestamptz not null default now()
+);
+create index if not exists rate_events_idx on public.rate_events(key, action, at desc);
+
+-- ---------- سجل العمليات الإدارية ----------
+create table if not exists public.audit_log(
+  id bigserial primary key,
+  actor_id uuid,
+  actor_name text,
+  actor_role text,
+  action text not null,
+  target_type text,
+  target_id text,
+  before jsonb,
+  after jsonb,
+  reason text,
+  created_at timestamptz not null default now()
+);
+create index if not exists audit_log_time on public.audit_log(created_at desc);
+
+create table if not exists public.publisher_requests(
+  user_id uuid primary key references public.profiles(id) on delete cascade,
+  message text not null check (char_length(message) between 10 and 800),
+  status text not null default 'pending' check (status in ('pending','approved','rejected')),
+  decided_by uuid,
+  decided_at timestamptz,
+  decision_note text,
+  created_at timestamptz not null default now()
+);
+
+-- ---------- قفل الجداول: لا وصول مباشر أبداً، كل شيء عبر دوال محمية ----------
+do $$
+declare t text;
+begin
+  for t in select tablename from pg_tables where schemaname = 'public' loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('revoke all on public.%I from anon, authenticated', t);
+  end loop;
+end $$;
+revoke all on all sequences in schema public from anon, authenticated;
+
+-- ---------- بيانات أولية ----------
+insert into public.site_settings(key, value) values
+  ('site_name', '"عالم المانجا"'),
+  ('open_signup', 'false'),
+  ('review_chapters', '"all"'),
+  ('required_approvals', '1'),
+  ('min_pages', '1'),
+  ('max_pages', '250'),
+  ('comments_enabled', 'true'),
+  ('trust_purple_min', '7'),
+  ('trust_green_min', '20'),
+  ('trust_purple_rate', '0.7'),
+  ('trust_green_rate', '0.85'),
+  ('trust_red_strikes', '3'),
+  ('ip_salt', to_jsonb(gen_random_uuid()::text))
+on conflict (key) do nothing;
+
+insert into public.genres(name, sort) values
+  ('أكشن',1),('مغامرة',2),('كوميديا',3),('دراما',4),('فانتازيا',5),('رومانسي',6),('رعب',7),('غموض',8),
+  ('خيال علمي',9),('رياضة',10),('مدرسي',11),('إيسيكاي',12),('تاريخي',13),('شونين',14),('شوجو',15),('سينين',16),
+  ('جوسي',17),('سحر',18),('قتال',19),('حياة يومية',20),('نفسي',21),('خارق للطبيعة',22),('ميكا',23),('موسيقى',24),('طبخ',25)
+on conflict (name) do nothing;
+-- =====================================================================
+--  الجزء 2: دوال مساعدة داخلية (لا يستطيع أحد استدعاءها من الخارج)
+-- =====================================================================
+
+-- رمي خطأ برسالة عربية ورمز برمجي (يقرأه التطبيق من hint)
+create or replace function public._fail(p_code text, p_msg text) returns void
+language plpgsql as $$
+begin
+  raise exception '%', p_msg using errcode = 'P0001', hint = p_code;
+end $$;
+
+-- تطبيع النص العربي للبحث: توحيد الألف والياء والتاء المربوطة وحذف التشكيل
+create or replace function public._norm(t text) returns text
+language sql immutable as $$
+  select lower(btrim(regexp_replace(
+    translate(coalesce(t, ''), 'أإآٱىةؤئ', 'اااايهوي'),
+    '[ً-ٰٟـ]', '', 'g')))
+$$;
+
+-- يحوّل نص بحث المستخدم إلى نص حرفي داخل LIKE (فلا تعمل % و _ كرموز بحث خاصة)
+create or replace function public._like_esc(t text) returns text
+language sql immutable as $$
+  select replace(replace(replace(coalesce(t, ''), '\', '\\'), '%', '\%'), '_', '\_')
+$$;
+
+create or replace function public._setting(p_key text) returns jsonb
+language sql stable security definer set search_path = public, extensions, pg_temp as $$
+  select value from public.site_settings where key = p_key
+$$;
+create or replace function public._setting_int(p_key text, p_def int) returns int
+language sql stable security definer set search_path = public, extensions, pg_temp as $$
+  select coalesce((select (value #>> '{}')::int from public.site_settings where key = p_key), p_def)
+$$;
+create or replace function public._setting_num(p_key text, p_def numeric) returns numeric
+language sql stable security definer set search_path = public, extensions, pg_temp as $$
+  select coalesce((select (value #>> '{}')::numeric from public.site_settings where key = p_key), p_def)
+$$;
+create or replace function public._setting_bool(p_key text, p_def boolean) returns boolean
+language sql stable security definer set search_path = public, extensions, pg_temp as $$
+  select coalesce((select (value #>> '{}')::boolean from public.site_settings where key = p_key), p_def)
+$$;
+
+-- دور المستخدم الحالي (null للزائر). الموقوف يُعامل كزائر في الصلاحيات الإدارية.
+create or replace function public._role() returns text
+language sql stable security definer set search_path = public, extensions, pg_temp as $$
+  select role from public.profiles
+   where id = auth.uid() and (suspended_until is null or suspended_until <= now())
+$$;
+create or replace function public._is_staff() returns boolean
+language sql stable security definer set search_path = public, extensions, pg_temp as $$
+  select coalesce(public._role() in ('owner', 'reviewer'), false)
+$$;
+
+-- يتأكد أن المستخدم مسجّل وحسابه فعّال وغير موقوف
+create or replace function public._need_user() returns uuid
+language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
+declare u uuid := auth.uid(); p public.profiles;
+begin
+  if u is null then perform public._fail('AUTH_REQUIRED', 'سجّل الدخول أولاً.'); end if;
+  select * into p from public.profiles where id = u;
+  if not found then perform public._fail('NO_PROFILE', 'هذا الحساب غير مفعّل.'); end if;
+  if p.suspended_until is not null and p.suspended_until > now() then
+    perform public._fail('SUSPENDED', 'حسابك موقوف مؤقتاً' || case when p.suspend_reason is not null and p.suspend_reason <> '' then ': ' || p.suspend_reason else '.' end);
+  end if;
+  return u;
+end $$;
+
+-- مسجَّل الدخول وله ملف شخصي، حتى لو كان موقوفاً (للقراءة وشؤون حسابه الخاصة: مكتبته، موضع قراءته، إشعاراته)
+create or replace function public._need_login() returns uuid
+language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
+declare u uuid := auth.uid();
+begin
+  if u is null then perform public._fail('AUTH_REQUIRED', 'سجّل الدخول أولاً.'); end if;
+  if not exists (select 1 from public.profiles where id = u) then perform public._fail('NO_PROFILE', 'هذا الحساب غير مفعّل.'); end if;
+  return u;
+end $$;
+
+create or replace function public._need_role(variadic p_roles text[]) returns uuid
+language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
+declare u uuid := public._need_user(); r text;
+begin
+  select role into r from public.profiles where id = u;
+  if not (r = any(p_roles)) then
+    perform public._fail('FORBIDDEN', 'ما عندك صلاحية لتنفيذ هذا الإجراء.');
+  end if;
+  return u;
+end $$;
+
+-- بصمة مجهولة للزائر (للحد من الإساءة فقط، لا تُخزَّن عناوين IP)
+create or replace function public._ident() returns text
+language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
+declare h jsonb; ip text;
+begin
+  if auth.uid() is not null then return 'u:' || auth.uid()::text; end if;
+  begin h := nullif(current_setting('request.headers', true), '')::jsonb; exception when others then h := null; end;
+  ip := coalesce(split_part(coalesce(h ->> 'cf-connecting-ip', h ->> 'x-forwarded-for', h ->> 'x-real-ip', 'unknown'), ',', 1), 'unknown');
+  return 'a:' || encode(extensions.digest(btrim(ip) || coalesce(public._setting('ip_salt') #>> '{}', ''), 'sha256'), 'hex');
+end $$;
+
+-- حد معدّل: يرمي خطأ إذا تجاوز المستخدم/الزائر العدد المسموح خلال المدة
+create or replace function public._rate(p_action text, p_max int, p_secs int) returns void
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare k text := public._ident(); n int;
+begin
+  select count(*) into n from public.rate_events where key = k and action = p_action and at > now() - make_interval(secs => p_secs);
+  if n >= p_max then
+    perform public._fail('RATE_LIMITED', 'محاولات كثيرة بوقت قصير. انتظر قليلاً وأعد المحاولة.');
+  end if;
+  insert into public.rate_events(key, action) values (k, p_action);
+  if random() < 0.02 then delete from public.rate_events where at < now() - interval '2 days'; end if;
+end $$;
+
+-- نسخة لا ترمي خطأ: ترجع false إذا تجاوز الحد (لتتبّع المشاهدات)
+create or replace function public._rate_soft(p_action text, p_max int, p_secs int) returns boolean
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare k text := public._ident(); n int;
+begin
+  select count(*) into n from public.rate_events where key = k and action = p_action and at > now() - make_interval(secs => p_secs);
+  if n >= p_max then return false; end if;
+  insert into public.rate_events(key, action) values (k, p_action);
+  return true;
+end $$;
+
+-- سجل العمليات الإدارية
+create or replace function public._audit(p_action text, p_type text, p_target text, p_before jsonb, p_after jsonb, p_reason text)
+returns void language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare p public.profiles;
+begin
+  select * into p from public.profiles where id = auth.uid();
+  insert into public.audit_log(actor_id, actor_name, actor_role, action, target_type, target_id, before, after, reason)
+  values (auth.uid(), p.display_name, p.role, p_action, p_type, p_target, p_before, p_after, nullif(btrim(coalesce(p_reason, '')), ''));
+end $$;
+
+-- إرسال تنبيه مع احترام تفضيلات المستخدم (النوع المعطّل لا يُرسل)
+create or replace function public._notify(p_user uuid, p_type text, p_title text, p_body text, p_link text)
+returns void language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare prefs jsonb;
+begin
+  if p_user is null then return; end if;
+  select notif_prefs into prefs from public.profiles where id = p_user;
+  if not found then return; end if;
+  if coalesce(prefs ->> p_type, 'true') = 'false' and p_type not in ('system') then return; end if;
+  insert into public.notifications(user_id, type, title, body, link) values (p_user, p_type, p_title, coalesce(p_body, ''), p_link);
+end $$;
+
+-- ---------- بطاقة مانجا مختصرة (JSON) ----------
+create or replace function public._mcard(m public.mangas) returns jsonb
+language sql stable security definer set search_path = public, extensions, pg_temp as $$
+  select jsonb_build_object(
+    'id', m.id, 'title', m.title, 'cover', m.cover_path, 'genres', to_jsonb(m.genres),
+    'work_status', m.work_status, 'chapters', m.chapters_count, 'rating', m.rating_avg, 'votes', m.rating_count,
+    'views', m.views, 'last_at', m.last_chapter_at, 'publisher_id', m.publisher_id,
+    'publisher', (select display_name from public.profiles where id = m.publisher_id),
+    'team', m.team_name, 'language', m.language, 'featured', m.featured)
+$$;
+
+-- نفس البطاقة لكن من المعرّف (للاستعلامات التي تضيف أعمدة إضافية)
+create or replace function public._mcard_id(p_id uuid) returns jsonb
+language sql stable security definer set search_path = public, extensions, pg_temp as $$
+  select public._mcard(m) from public.mangas m where m.id = p_id
+$$;
+
+create or replace function public._user_brief(u public.profiles) returns jsonb
+language sql stable security definer set search_path = public, extensions, pg_temp as $$
+  select jsonb_build_object('id', u.id, 'username', u.username, 'name', u.display_name, 'avatar', u.avatar_path,
+    'role', case when u.role in ('owner','reviewer') then u.role else null end)
+$$;
+
+-- ---------- موثوقية الناشر ----------
+-- المقاييس تُحسب من سجل المراجعة والبلاغات المثبتة فقط
+create or replace function public._pub_stats(p_pub uuid) returns jsonb
+language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
+declare ap int; rj int; vio int; conf int; ch int; mg int; ch_pub int; rate numeric;
+begin
+  select count(*) filter (where final and event in ('approved','auto_approved') and target_type = 'chapter'),
+         count(*) filter (where final and event = 'rejected'),
+         count(*) filter (where final and event = 'rejected' and category = 'violation')
+    into ap, rj, vio from public.review_log where publisher_id = p_pub;
+  select count(*) into conf from public.reports where publisher_id = p_pub and status = 'confirmed';
+  select count(*) filter (where status = 'published'), count(*) into ch_pub, ch
+    from public.chapters c where c.manga_id in (select id from public.mangas where publisher_id = p_pub);
+  select count(*) into mg from public.mangas where publisher_id = p_pub and status = 'approved';
+  rate := case when ap + rj = 0 then null else round(ap::numeric / (ap + rj), 3) end;
+  return jsonb_build_object('approved', ap, 'rejected', rj, 'violations', vio, 'confirmed_reports', conf,
+    'strikes', vio + conf, 'acceptance', rate, 'chapters_published', ch_pub, 'chapters_total', ch, 'mangas_approved', mg);
+end $$;
+
+create or replace function public._trust_level(p_pub uuid) returns text
+language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
+declare s jsonb := public._pub_stats(p_pub); ap int := (s ->> 'approved')::int; st int := (s ->> 'strikes')::int;
+        rate numeric := coalesce((s ->> 'acceptance')::numeric, 0);
+begin
+  if st >= public._setting_int('trust_red_strikes', 3) then return 'red'; end if;
+  if ap >= public._setting_int('trust_green_min', 20) and rate >= public._setting_num('trust_green_rate', 0.85) and st = 0 then return 'green'; end if;
+  if ap >= public._setting_int('trust_purple_min', 7) and rate >= public._setting_num('trust_purple_rate', 0.7) and st <= 1 then return 'purple'; end if;
+  return 'white';
+end $$;
+
+create or replace function public._recompute_trust(p_pub uuid) returns void
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+begin
+  perform set_config('mw.priv', '1', true);
+  update public.profiles set trust_auto = public._trust_level(p_pub) where id = p_pub;
+  perform set_config('mw.priv', '', true);
+end $$;
+
+create or replace function public._trust_eff(p_pub uuid) returns text
+language sql stable security definer set search_path = public, extensions, pg_temp as $$
+  select coalesce(trust_override, trust_auto) from public.profiles where id = p_pub
+$$;
+
+-- ---------- تحديث عدّادات المانجا ----------
+create or replace function public._refresh_manga(p_id uuid) returns void
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare c int; l timestamptz;
+begin
+  select count(*), max(published_at) into c, l from public.chapters where manga_id = p_id and status = 'published';
+  update public.mangas set chapters_count = c, last_chapter_at = l,
+         published_at = case when published_at is null and status = 'approved' and c > 0 then now() else published_at end
+   where id = p_id;
+end $$;
+
+-- ---------- المشغّلات ----------
+create or replace function public._tg_manga_before() returns trigger
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+begin
+  new.search_text := public._norm(new.title || ' ' || array_to_string(new.alt_titles, ' ') || ' ' || new.author || ' ' || new.artist || ' ' || new.team_name);
+  new.updated_at := now();
+  return new;
+end $$;
+drop trigger if exists tg_manga_before on public.mangas;
+create trigger tg_manga_before before insert or update on public.mangas for each row execute function public._tg_manga_before();
+
+create or replace function public._tg_chapter_after() returns trigger
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+begin
+  if tg_op = 'DELETE' then perform public._refresh_manga(old.manga_id); return old; end if;
+  perform public._refresh_manga(new.manga_id);
+  return new;
+end $$;
+drop trigger if exists tg_chapter_after on public.chapters;
+create trigger tg_chapter_after after insert or update of status, published_at or delete on public.chapters for each row execute function public._tg_chapter_after();
+
+create or replace function public._tg_chapter_before() returns trigger
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+begin new.updated_at := now(); return new; end $$;
+drop trigger if exists tg_chapter_before on public.chapters;
+create trigger tg_chapter_before before update on public.chapters for each row execute function public._tg_chapter_before();
+
+create or replace function public._tg_rating_after() returns trigger
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare mid uuid := coalesce(new.manga_id, old.manga_id);
+begin
+  update public.mangas m set
+    rating_avg = coalesce((select round(avg(stars)::numeric, 2) from public.ratings where manga_id = mid), 0),
+    rating_count = (select count(*) from public.ratings where manga_id = mid)
+  where m.id = mid;
+  return null;
+end $$;
+drop trigger if exists tg_rating_after on public.ratings;
+create trigger tg_rating_after after insert or update or delete on public.ratings for each row execute function public._tg_rating_after();
+
+create or replace function public._tg_like_after() returns trigger
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare cid uuid := coalesce(new.comment_id, old.comment_id);
+begin
+  update public.comments set likes_count = (select count(*) from public.comment_likes where comment_id = cid) where id = cid;
+  return null;
+end $$;
+drop trigger if exists tg_like_after on public.comment_likes;
+create trigger tg_like_after after insert or delete on public.comment_likes for each row execute function public._tg_like_after();
+
+-- منع أي تغيير للدور أو الموثوقية أو الإيقاف من خارج الدوال الإدارية
+-- (حتى لو حصل أحد على صلاحية كتابة بالخطأ، هذا المشغّل يوقفه)
+create or replace function public._tg_profile_guard() returns trigger
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+begin
+  if coalesce(current_setting('mw.priv', true), '') <> '1' and (
+       new.role is distinct from old.role
+    or new.trust_override is distinct from old.trust_override
+    or new.trust_auto is distinct from old.trust_auto
+    or new.suspended_until is distinct from old.suspended_until) then
+    raise exception 'تغيير الدور أو الإيقاف أو الموثوقية مسموح للمالك فقط عبر لوحة الإدارة.' using errcode = 'P0001', hint = 'FORBIDDEN';
+  end if;
+  return new;
+end $$;
+drop trigger if exists tg_profile_guard on public.profiles;
+create trigger tg_profile_guard before update on public.profiles for each row execute function public._tg_profile_guard();
+-- دور المالك لا يمكن تغييره من واجهة التطبيق أبداً
+create or replace function public._tg_owner_guard() returns trigger
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+begin
+  if old.role = 'owner' and new.role <> 'owner' then
+    raise exception 'دور المالك لا يمكن تغييره.' using errcode = 'P0001', hint = 'FORBIDDEN';
+  end if;
+  return new;
+end $$;
+drop trigger if exists tg_owner_guard_u on public.profiles;
+create trigger tg_owner_guard_u before update on public.profiles for each row execute function public._tg_owner_guard();
+
+-- عرض رقم الفصل بلا أصفار زائدة (2.00 → 2، 1.50 → 1.5)
+create or replace function public._num(n numeric) returns text language sql immutable set search_path = public, pg_temp as $$ select trim_scale(n)::text $$;
+-- =====================================================================
+--  الجزء 3: الحسابات المغلقة، الدعوات، حساب المالك الأول
+-- =====================================================================
+
+-- كل حساب جديد في Supabase Auth يمر من هنا. بدون دعوة صالحة (أو تسجيل مفتوح يفعّله المالك)
+-- يُرفض الحساب ويتراجع كل شيء. الدور يأتي من الدعوة فقط، ولا يُقرأ أبداً من بيانات المتصفح.
+create or replace function public._tg_new_user() returns trigger
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare
+  v_code text; v_inv public.invites; v_role text := 'user'; v_open boolean;
+  v_name text; v_user text; v_base text; v_try int := 0;
+begin
+  v_code := upper(regexp_replace(coalesce(new.raw_user_meta_data ->> 'invite_code', ''), '[^A-Za-z0-9]', '', 'g'));
+  v_open := public._setting_bool('open_signup', false);
+  if v_code <> '' then
+    select * into v_inv from public.invites
+     where code_hash = encode(extensions.digest(v_code, 'sha256'), 'hex')
+       and used_at is null and revoked_at is null and expires_at > now()
+     for update;
+    if not found then raise exception 'رمز الدعوة غير صالح أو منتهي.' using errcode = 'P0001', hint = 'INVITE_INVALID'; end if;
+    if v_inv.role = 'owner' and exists (select 1 from public.profiles where role = 'owner') then
+      raise exception 'حساب المالك موجود مسبقاً.' using errcode = 'P0001', hint = 'INVITE_INVALID';
+    end if;
+    v_role := v_inv.role;
+    update public.invites set used_by = new.id, used_at = now() where id = v_inv.id;
+  elsif not v_open then
+    raise exception 'التسجيل مغلق. تحتاج رمز دعوة من الإدارة.' using errcode = 'P0001', hint = 'SIGNUP_CLOSED';
+  end if;
+
+  v_name := btrim(coalesce(new.raw_user_meta_data ->> 'name', split_part(coalesce(new.email, 'user'), '@', 1)));
+  if char_length(v_name) < 2 then v_name := 'عضو'; end if;
+  v_name := left(v_name, 40);
+  v_base := lower(regexp_replace(coalesce(new.raw_user_meta_data ->> 'username', split_part(coalesce(new.email, 'user'), '@', 1)), '[^a-zA-Z0-9_؀-ۿ]', '', 'g'));
+  if char_length(v_base) < 3 then v_base := 'user' || v_base; end if;
+  v_base := left(v_base, 18);
+  v_user := v_base;
+  while exists (select 1 from public.profiles where username = v_user) loop
+    v_try := v_try + 1;
+    v_user := left(v_base, 18) || '_' || substr(encode(extensions.gen_random_bytes(3), 'hex'), 1, 4 + least(v_try, 2));
+  end loop;
+
+  perform set_config('mw.priv', '1', true);
+  insert into public.profiles(id, username, display_name, role) values (new.id, v_user, v_name, v_role);
+  if v_role <> 'user' then
+    perform public._notify(new.id, 'system', 'مرحباً بك', 'تم إنشاء حسابك برتبة ' || case v_role when 'owner' then 'مالك' when 'reviewer' then 'مراجع' else 'ناشر' end || '.', null);
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created after insert on auth.users for each row execute function public._tg_new_user();
+
+-- ---------- المالك الأول: دعوة لمرة واحدة من إعدادات السيرفر (SQL Editor) ----------
+-- شغّلها مرة واحدة: select public.bootstrap_owner_invite();
+-- ترجع رمزاً تسجّل به حساب المالك من صفحة الموقع. تعمل فقط إن لم يوجد مالك.
+create or replace function public.bootstrap_owner_invite() returns text
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare v_code text;
+begin
+  if exists (select 1 from public.profiles where role = 'owner') then
+    raise exception 'يوجد مالك للموقع مسبقاً.' using errcode = 'P0001', hint = 'OWNER_EXISTS';
+  end if;
+  update public.invites set revoked_at = now() where role = 'owner' and used_at is null and revoked_at is null;
+  v_code := upper(encode(extensions.gen_random_bytes(10), 'hex'));
+  insert into public.invites(code_hash, role, note, expires_at)
+  values (encode(extensions.digest(v_code, 'sha256'), 'hex'), 'owner', 'دعوة المالك الأول', now() + interval '3 days');
+  return substr(v_code, 1, 5) || '-' || substr(v_code, 6, 5) || '-' || substr(v_code, 11, 5) || '-' || substr(v_code, 16, 5);
+end $$;
+
+-- ---------- معلومات التسجيل للواجهة (تُستدعى قبل التسجيل لإظهار رسالة واضحة) ----------
+create or replace function public.signup_status(p_code text default '') returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare v_code text := upper(regexp_replace(coalesce(p_code, ''), '[^A-Za-z0-9]', '', 'g')); v_inv public.invites;
+begin
+  if v_code = '' then
+    return jsonb_build_object('open', public._setting_bool('open_signup', false), 'invite', null);
+  end if;
+  perform public._rate('invite_check', 15, 600);
+  select * into v_inv from public.invites
+   where code_hash = encode(extensions.digest(v_code, 'sha256'), 'hex')
+     and used_at is null and revoked_at is null and expires_at > now();
+  if not found or (v_inv.role = 'owner' and exists (select 1 from public.profiles where role = 'owner')) then
+    return jsonb_build_object('open', public._setting_bool('open_signup', false), 'invite', jsonb_build_object('valid', false));
+  end if;
+  return jsonb_build_object('open', public._setting_bool('open_signup', false), 'invite', jsonb_build_object('valid', true, 'role', v_inv.role));
+end $$;
+
+-- ---------- معلومات عامة عن الموقع ----------
+create or replace function public.site_info() returns jsonb
+language sql stable security definer set search_path = public, extensions, pg_temp as $$
+  select jsonb_build_object(
+    'name', public._setting('site_name'),
+    'open_signup', public._setting_bool('open_signup', false),
+    'comments_enabled', public._setting_bool('comments_enabled', true),
+    'has_owner', exists (select 1 from public.profiles where role = 'owner'),
+    'genres', coalesce((select jsonb_agg(name order by sort, name) from public.genres), '[]'::jsonb),
+    'version', '4.0')
+$$;
+
+create or replace function public.health() returns jsonb
+language sql stable security definer set search_path = public, extensions, pg_temp as $$
+  select jsonb_build_object('ok', true, 'time', now(), 'version', '4.0')
+$$;
+
+-- ---------- حسابي ----------
+create or replace function public.my_profile() returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare p public.profiles; uid uuid := auth.uid(); v_pending int := 0; v_open_reports int := 0; v_req text;
+begin
+  if uid is null then return null; end if;
+  select * into p from public.profiles where id = uid;
+  if not found then return null; end if;
+  update public.profiles set last_seen = now() where id = uid and (last_seen is null or last_seen < now() - interval '10 minutes');
+  if p.role in ('owner', 'reviewer') then
+    select count(*) into v_pending from (
+      select id from public.mangas where status = 'pending'
+      union all select id from public.chapters c where c.status = 'pending'
+        and exists (select 1 from public.mangas m where m.id = c.manga_id and m.status = 'approved')) q;
+    select count(*) into v_open_reports from public.reports where status in ('new', 'reviewing');
+  end if;
+  select status into v_req from public.publisher_requests where user_id = uid;
+  return jsonb_build_object(
+    'id', p.id, 'username', p.username, 'name', p.display_name, 'bio', p.bio, 'avatar', p.avatar_path,
+    'team', p.team_name, 'role', p.role, 'privacy', p.privacy, 'notif_prefs', p.notif_prefs,
+    'suspended', (p.suspended_until is not null and p.suspended_until > now()),
+    'suspended_until', p.suspended_until, 'suspend_reason', p.suspend_reason,
+    'unread', (select count(*) from public.notifications where user_id = uid and read_at is null),
+    'pending_reviews', v_pending, 'open_reports', v_open_reports,
+    'publisher_request', v_req, 'created_at', p.created_at,
+    'email', (select email from auth.users where id = uid));
+end $$;
+
+create or replace function public.update_profile(p jsonb) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := public._need_user(); v_user text; v_name text; v_bio text; v_team text; v_priv jsonb; v_np jsonb; v_av text; me public.profiles;
+begin
+  select * into me from public.profiles where id = uid;
+  if p ? 'username' then
+    v_user := lower(btrim(p ->> 'username'));
+    if v_user !~ '^[a-z0-9_؀-ۿ]{3,24}$' then
+      perform public._fail('BAD_USERNAME', 'اسم المستخدم 3 إلى 24 حرفاً: أحرف وأرقام وشرطة سفلية فقط.');
+    end if;
+    if exists (select 1 from public.profiles where username = v_user and id <> uid) then
+      perform public._fail('USERNAME_TAKEN', 'اسم المستخدم مأخوذ، اختر غيره.');
+    end if;
+    update public.profiles set username = v_user where id = uid;
+  end if;
+  if p ? 'name' then
+    v_name := btrim(p ->> 'name');
+    if char_length(v_name) < 2 or char_length(v_name) > 40 then perform public._fail('BAD_NAME', 'الاسم المعروض من 2 إلى 40 حرفاً.'); end if;
+    update public.profiles set display_name = v_name where id = uid;
+  end if;
+  if p ? 'bio' then
+    v_bio := btrim(coalesce(p ->> 'bio', ''));
+    if char_length(v_bio) > 500 then perform public._fail('BAD_BIO', 'النبذة 500 حرف كحد أقصى.'); end if;
+    update public.profiles set bio = v_bio where id = uid;
+  end if;
+  if p ? 'team' then
+    v_team := btrim(coalesce(p ->> 'team', ''));
+    if char_length(v_team) > 60 then perform public._fail('BAD_TEAM', 'اسم الفريق 60 حرفاً كحد أقصى.'); end if;
+    update public.profiles set team_name = v_team where id = uid;
+  end if;
+  if p ? 'avatar' then
+    v_av := nullif(btrim(coalesce(p ->> 'avatar', '')), '');
+    if v_av is not null and v_av not like uid::text || '/%' then perform public._fail('BAD_AVATAR', 'مسار الصورة غير صالح.'); end if;
+    update public.profiles set avatar_path = v_av where id = uid;
+  end if;
+  if p ? 'privacy' then
+    v_priv := jsonb_build_object(
+      'favorites', coalesce((p -> 'privacy' ->> 'favorites')::boolean, false),
+      'activity', coalesce((p -> 'privacy' ->> 'activity')::boolean, false),
+      'stats', coalesce((p -> 'privacy' ->> 'stats')::boolean, true));
+    update public.profiles set privacy = v_priv where id = uid;
+  end if;
+  if p ? 'notif_prefs' then
+    v_np := jsonb_build_object(
+      'new_chapter', coalesce((p -> 'notif_prefs' ->> 'new_chapter')::boolean, true),
+      'comment_reply', coalesce((p -> 'notif_prefs' ->> 'comment_reply')::boolean, true),
+      'review_result', coalesce((p -> 'notif_prefs' ->> 'review_result')::boolean, true),
+      'publisher_activity', coalesce((p -> 'notif_prefs' ->> 'publisher_activity')::boolean, true));
+    update public.profiles set notif_prefs = v_np where id = uid;
+  end if;
+  return public.my_profile();
+end $$;
+-- =====================================================================
+--  الجزء 4: القراءة العامة (الزوار + المسجّلون). لا شيء غير منشور يظهر هنا.
+--  شرط الظهور العام للمانجا:  status = 'approved'  و  chapters_count > 0
+-- =====================================================================
+
+create or replace function public.home_data() returns jsonb
+language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
+declare feat jsonb; trend jsonb; latest jsonb; newm jsonb; top jsonb; st jsonb;
+begin
+  select coalesce(jsonb_agg(public._mcard(x) order by x.published_at desc), '[]') into feat from (
+    select * from public.mangas where featured and status = 'approved' and chapters_count > 0 order by published_at desc limit 8) x;
+  select coalesce(jsonb_agg(public._mcard_id(m.id) order by t desc, m.views desc), '[]') into trend from (
+    select m.*, coalesce((select sum(d.views) from public.daily_views d where d.manga_id = m.id and d.day >= current_date - 7), 0) as t
+      from public.mangas m where m.status = 'approved' and m.chapters_count > 0
+     order by t desc, m.views desc limit 12) m;
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'chapter', jsonb_build_object('id', c.id, 'number', c.number, 'title', c.title, 'published_at', c.published_at, 'language', c.language),
+      'manga', public._mcard(m)) order by c.published_at desc), '[]') into latest from (
+    select c.* from public.chapters c join public.mangas mm on mm.id = c.manga_id
+     where c.status = 'published' and mm.status = 'approved' order by c.published_at desc limit 24) c
+    join public.mangas m on m.id = c.manga_id;
+  select coalesce(jsonb_agg(public._mcard(m) order by m.published_at desc), '[]') into newm from (
+    select * from public.mangas where status = 'approved' and chapters_count > 0 order by published_at desc limit 12) m;
+  select coalesce(jsonb_agg(public._mcard_id(m.id) order by m.bayes desc), '[]') into top from (
+    select *, (rating_avg * rating_count + 3.5 * 5) / (rating_count + 5) as bayes from public.mangas
+     where status = 'approved' and chapters_count > 0 and rating_count > 0 order by bayes desc limit 12) m;
+  select jsonb_build_object(
+    'mangas', (select count(*) from public.mangas where status = 'approved' and chapters_count > 0),
+    'chapters', (select count(*) from public.chapters c join public.mangas m on m.id = c.manga_id where c.status = 'published' and m.status = 'approved'),
+    'publishers', (select count(distinct publisher_id) from public.mangas where status = 'approved' and chapters_count > 0)) into st;
+  return jsonb_build_object('featured', feat, 'trending', trend, 'latest', latest, 'new', newm, 'top', top, 'stats', st);
+end $$;
+
+create or replace function public.search_manga(
+  p_q text default '', p_genres text[] default '{}', p_status text default null, p_lang text default null,
+  p_min_chapters int default 0, p_min_rating numeric default 0, p_publisher uuid default null,
+  p_sort text default 'updated', p_page int default 1, p_per int default 24) returns jsonb
+language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
+declare
+  v_q text := public._like_esc(public._norm(p_q));
+  v_per int := least(greatest(coalesce(p_per, 24), 1), 60);
+  v_off int := (greatest(coalesce(p_page, 1), 1) - 1) * v_per;
+  v_items jsonb; v_total int;
+begin
+  select count(*) into v_total
+    from public.mangas m left join public.profiles p on p.id = m.publisher_id
+   where m.status = 'approved' and m.chapters_count > 0
+     and (v_q = '' or m.search_text like '%' || v_q || '%' or public._norm(p.display_name) like '%' || v_q || '%')
+     and (coalesce(cardinality(p_genres), 0) = 0 or m.genres @> p_genres)
+     and (coalesce(p_status, '') = '' or m.work_status = p_status)
+     and (coalesce(p_lang, '') = '' or m.language = p_lang)
+     and m.chapters_count >= coalesce(p_min_chapters, 0)
+     and (coalesce(p_min_rating, 0) = 0 or (m.rating_count > 0 and m.rating_avg >= p_min_rating))
+     and (p_publisher is null or m.publisher_id = p_publisher);
+  select coalesce(jsonb_agg(public._mcard_id(x.id) order by x.ord), '[]') into v_items from (
+    select m.*, row_number() over (order by
+        case p_sort when 'rating' then (m.rating_avg * m.rating_count + 17.5) / (m.rating_count + 5) end desc nulls last,
+        case p_sort when 'views' then m.views end desc nulls last,
+        case p_sort when 'trending' then coalesce((select sum(d.views) from public.daily_views d where d.manga_id = m.id and d.day >= current_date - 7), 0) end desc nulls last,
+        case p_sort when 'new' then extract(epoch from m.published_at) end desc nulls last,
+        case when p_sort = 'alpha' then m.title end asc,
+        m.last_chapter_at desc nulls last, m.id) as ord
+      from public.mangas m left join public.profiles p on p.id = m.publisher_id
+     where m.status = 'approved' and m.chapters_count > 0
+       and (v_q = '' or m.search_text like '%' || v_q || '%' or public._norm(p.display_name) like '%' || v_q || '%')
+       and (coalesce(cardinality(p_genres), 0) = 0 or m.genres @> p_genres)
+       and (coalesce(p_status, '') = '' or m.work_status = p_status)
+       and (coalesce(p_lang, '') = '' or m.language = p_lang)
+       and m.chapters_count >= coalesce(p_min_chapters, 0)
+       and (coalesce(p_min_rating, 0) = 0 or (m.rating_count > 0 and m.rating_avg >= p_min_rating))
+       and (p_publisher is null or m.publisher_id = p_publisher)
+     order by ord limit v_per offset v_off) x;
+  return jsonb_build_object('items', v_items, 'total', v_total, 'page', greatest(coalesce(p_page, 1), 1), 'per', v_per);
+end $$;
+
+-- ---------- صفحة المانجا ----------
+create or replace function public.get_manga(p_id uuid) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare
+  m public.mangas; pub public.profiles; uid uuid := auth.uid(); v_role text := public._role();
+  v_staff boolean := coalesce(v_role in ('owner', 'reviewer'), false); v_mine boolean; v_vis boolean;
+  ch jsonb; dist jsonb; sim jsonb; me jsonb := null; prog jsonb; lib jsonb;
+begin
+  select * into m from public.mangas where id = p_id;
+  if not found then return null; end if;
+  v_mine := uid is not null and m.publisher_id = uid;
+  v_vis := m.status = 'approved' and m.chapters_count > 0;
+  if not v_vis and not v_staff and not v_mine then return null; end if;
+  select * into pub from public.profiles where id = m.publisher_id;
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'id', c.id, 'number', c.number, 'title', c.title, 'language', c.language, 'status', c.status,
+      'published_at', c.published_at, 'pages', c.pages_count, 'views', c.views,
+      'reason', case when v_staff or v_mine then c.reject_reason end) order by c.number desc, c.language), '[]') into ch
+    from public.chapters c
+   where c.manga_id = m.id and (c.status = 'published' or ((v_staff or v_mine) and c.status <> 'archived'));
+  select jsonb_object_agg(s::text, coalesce(n, 0)) into dist
+    from generate_series(1, 5) s left join (select stars, count(*) n from public.ratings where manga_id = m.id group by stars) r on r.stars = s;
+  select coalesce(jsonb_agg(public._mcard(x)), '[]') into sim from (
+    select o.* from public.mangas o
+     where o.id <> m.id and o.status = 'approved' and o.chapters_count > 0 and o.genres && m.genres
+     order by cardinality(array(select unnest(o.genres) intersect select unnest(m.genres))) desc, o.rating_avg desc, o.views desc limit 8) x;
+  if uid is not null then
+    select jsonb_build_object('chapter_id', rp.chapter_id, 'page', rp.page, 'number', c.number, 'updated_at', rp.updated_at)
+      into prog from public.reading_progress rp join public.chapters c on c.id = rp.chapter_id
+     where rp.user_id = uid and rp.manga_id = m.id;
+    select jsonb_build_object('status', l.status, 'favorite', l.favorite, 'notify', l.notify) into lib
+      from public.library l where l.user_id = uid and l.manga_id = m.id;
+    me := jsonb_build_object(
+      'rating', (select stars from public.ratings where manga_id = m.id and user_id = uid),
+      'library', coalesce(lib, jsonb_build_object('status', null, 'favorite', false, 'notify', true)),
+      'progress', prog,
+      'read', coalesce((select jsonb_agg(chapter_id) from public.read_chapters where user_id = uid and manga_id = m.id), '[]'),
+      'follows_publisher', exists (select 1 from public.user_follows where follower_id = uid and followee_id = m.publisher_id),
+      'is_mine', v_mine);
+  end if;
+  return jsonb_build_object(
+    'manga', jsonb_build_object(
+      'id', m.id, 'title', m.title, 'alt_titles', to_jsonb(m.alt_titles), 'description', m.description,
+      'author', m.author, 'artist', m.artist, 'genres', to_jsonb(m.genres), 'work_status', m.work_status,
+      'language', m.language, 'team', m.team_name, 'extra', m.extra, 'cover', m.cover_path,
+      'status', case when v_staff or v_mine then m.status else 'approved' end,
+      'archive_kind', case when v_staff or v_mine then m.archive_kind end,
+      'archive_reason', case when v_staff or v_mine then m.archive_reason end,
+      'rating', m.rating_avg, 'votes', m.rating_count, 'views', m.views, 'chapters', m.chapters_count,
+      'last_at', m.last_chapter_at, 'published_at', m.published_at, 'created_at', m.created_at, 'featured', m.featured),
+    'publisher', jsonb_build_object('id', pub.id, 'username', pub.username, 'name', pub.display_name, 'avatar', pub.avatar_path,
+      'team', pub.team_name, 'verified', public._trust_eff(pub.id) = 'green'),
+    'chapters', ch, 'rating_dist', dist, 'similar', sim, 'me', me,
+    'private_view', not v_vis, 'can_edit', v_mine or v_role = 'owner', 'is_staff', v_staff);
+end $$;
+
+-- ---------- صفحة الفصل (القارئ) ----------
+create or replace function public.get_chapter(p_id uuid) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare
+  c public.chapters; m public.mangas; uid uuid := auth.uid(); v_role text := public._role();
+  v_staff boolean := coalesce(v_role in ('owner', 'reviewer'), false); v_mine boolean; v_vis boolean;
+  pages jsonb; sib jsonb; prog jsonb;
+begin
+  select * into c from public.chapters where id = p_id;
+  if not found then return null; end if;
+  select * into m from public.mangas where id = c.manga_id;
+  v_mine := uid is not null and m.publisher_id = uid;
+  v_vis := c.status = 'published' and m.status = 'approved';
+  if not v_vis and not v_staff and not (v_mine and c.status <> 'archived') then return null; end if;
+  select coalesce(jsonb_agg(jsonb_build_object('path', path, 'w', width, 'h', height) order by position), '[]') into pages
+    from public.chapter_pages where chapter_id = c.id;
+  select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'number', s.number, 'title', s.title) order by s.number), '[]') into sib
+    from public.chapters s where s.manga_id = m.id and s.language = c.language and (s.status = 'published' or s.id = c.id);
+  if uid is not null then
+    select jsonb_build_object('chapter_id', chapter_id, 'page', page) into prog from public.reading_progress where user_id = uid and manga_id = m.id and chapter_id = c.id;
+  end if;
+  return jsonb_build_object(
+    'chapter', jsonb_build_object('id', c.id, 'number', c.number, 'title', c.title, 'language', c.language,
+      'status', case when v_staff or v_mine then c.status else 'published' end, 'published_at', c.published_at, 'pages', c.pages_count,
+      'reason', case when v_staff or v_mine then c.reject_reason end),
+    'manga', jsonb_build_object('id', m.id, 'title', m.title, 'cover', m.cover_path, 'publisher_id', m.publisher_id),
+    'pages', pages, 'siblings', sib, 'progress', prog, 'preview', not v_vis);
+end $$;
+
+-- عدّ المشاهدات (مرة واحدة لكل قارئ/فصل كل نصف ساعة)
+create or replace function public.track_view(p_chapter uuid) returns void
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare mid uuid;
+begin
+  select c.manga_id into mid from public.chapters c join public.mangas m on m.id = c.manga_id
+   where c.id = p_chapter and c.status = 'published' and m.status = 'approved';
+  if not found then return; end if;
+  if not public._rate_soft('view:' || p_chapter::text, 1, 1800) then return; end if;
+  update public.chapters set views = views + 1 where id = p_chapter;
+  update public.mangas set views = views + 1 where id = mid;
+  insert into public.daily_views(manga_id, day, views) values (mid, current_date, 1)
+  on conflict (manga_id, day) do update set views = public.daily_views.views + 1;
+end $$;
+
+-- ---------- التعليقات ----------
+create or replace function public._comment_json(c public.comments, p_uid uuid, p_staff boolean) returns jsonb
+language sql stable security definer set search_path = public, extensions, pg_temp as $$
+  select jsonb_build_object(
+    'id', c.id, 'parent_id', c.parent_id, 'root_id', c.root_id, 'depth', c.depth,
+    'manga_id', c.manga_id, 'chapter_id', c.chapter_id,
+    'body', case when c.deleted_at is not null then null when c.hidden and not p_staff then null else c.body end,
+    'hidden', c.hidden, 'hidden_reason', case when p_staff then c.hidden_reason end,
+    'deleted', c.deleted_at is not null, 'edited', c.edited_at is not null,
+    'likes', c.likes_count, 'created_at', c.created_at,
+    'liked', p_uid is not null and exists (select 1 from public.comment_likes l where l.comment_id = c.id and l.user_id = p_uid),
+    'mine', p_uid is not null and c.user_id = p_uid,
+    'user', (select public._user_brief(u) || jsonb_build_object('is_publisher', u.role = 'publisher') from public.profiles u where u.id = c.user_id))
+$$;
+
+create or replace function public.list_comments(p_manga uuid, p_chapter uuid default null, p_page int default 1, p_sort text default 'new') returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare
+  m public.mangas; uid uuid := auth.uid(); v_staff boolean := public._is_staff(); v_per int := 20;
+  v_off int := (greatest(coalesce(p_page, 1), 1) - 1) * 20; tops uuid[]; items jsonb; total int;
+begin
+  select * into m from public.mangas where id = p_manga;
+  if not found then return jsonb_build_object('items', '[]'::jsonb, 'total', 0); end if;
+  if not (m.status = 'approved' and m.chapters_count > 0) and not v_staff and not (uid is not null and m.publisher_id = uid) then
+    return jsonb_build_object('items', '[]'::jsonb, 'total', 0);
+  end if;
+  select count(*) into total from public.comments c
+   where c.manga_id = p_manga and c.root_id is null and c.chapter_id is not distinct from p_chapter;
+  select array_agg(id order by ord) into tops from (
+    select c.id, row_number() over (order by case when p_sort = 'top' then c.likes_count end desc nulls last, c.created_at desc) ord
+      from public.comments c where c.manga_id = p_manga and c.root_id is null and c.chapter_id is not distinct from p_chapter
+     order by ord limit v_per offset v_off) t;
+  select coalesce(jsonb_agg(public._comment_json(c, uid, v_staff) order by
+      case when c.root_id is null then array_position(tops, c.id) else array_position(tops, c.root_id) end,
+      c.root_id nulls first, c.created_at), '[]') into items
+    from public.comments c where c.id = any(coalesce(tops, '{}')) or c.root_id = any(coalesce(tops, '{}'));
+  return jsonb_build_object('items', items, 'total', total, 'page', greatest(coalesce(p_page, 1), 1), 'per', v_per);
+end $$;
+
+-- ---------- صفحة الناشر العامة ----------
+create or replace function public.get_publisher(p_ref text) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare
+  p public.profiles; uid uuid := auth.uid(); v_id uuid; mangas jsonb; latest jsonb; st jsonb;
+begin
+  begin v_id := p_ref::uuid; exception when others then v_id := null; end;
+  select * into p from public.profiles where (v_id is not null and id = v_id) or (v_id is null and username = lower(p_ref));
+  if not found then return null; end if;
+  select coalesce(jsonb_agg(public._mcard(m) order by m.last_chapter_at desc nulls last), '[]') into mangas
+    from public.mangas m where m.publisher_id = p.id and m.status = 'approved' and m.chapters_count > 0;
+  if jsonb_array_length(mangas) = 0 and p.role not in ('publisher', 'owner', 'reviewer') then return null; end if;
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'chapter', jsonb_build_object('id', c.id, 'number', c.number, 'title', c.title, 'published_at', c.published_at),
+      'manga', public._mcard(m)) order by c.published_at desc), '[]') into latest from (
+    select c.* from public.chapters c join public.mangas mm on mm.id = c.manga_id
+     where mm.publisher_id = p.id and c.status = 'published' and mm.status = 'approved' order by c.published_at desc limit 8) c
+    join public.mangas m on m.id = c.manga_id;
+  select jsonb_build_object(
+    'mangas', jsonb_array_length(mangas),
+    'chapters', (select count(*) from public.chapters c join public.mangas m on m.id = c.manga_id where m.publisher_id = p.id and c.status = 'published' and m.status = 'approved'),
+    'views', coalesce((select sum(views) from public.mangas where publisher_id = p.id and status = 'approved'), 0),
+    'followers', (select count(*) from public.user_follows where followee_id = p.id),
+    'rating', coalesce((select round(avg(rating_avg) filter (where rating_count > 0), 2) from public.mangas where publisher_id = p.id and status = 'approved'), 0)) into st;
+  return jsonb_build_object(
+    'id', p.id, 'username', p.username, 'name', p.display_name, 'avatar', p.avatar_path, 'bio', p.bio,
+    'team', p.team_name, 'verified', public._trust_eff(p.id) = 'green', 'joined', p.created_at,
+    'stats', st, 'mangas', mangas, 'latest', latest,
+    'i_follow', uid is not null and exists (select 1 from public.user_follows where follower_id = uid and followee_id = p.id),
+    'is_me', uid is not null and uid = p.id);
+end $$;
+
+-- ---------- الملف الشخصي (يحترم إعدادات الخصوصية) ----------
+create or replace function public.get_profile(p_ref text) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare
+  p public.profiles; uid uuid := auth.uid(); v_id uuid; v_me boolean; fav jsonb := null; act jsonb := null; st jsonb := null;
+begin
+  begin v_id := p_ref::uuid; exception when others then v_id := null; end;
+  select * into p from public.profiles where (v_id is not null and id = v_id) or (v_id is null and username = lower(p_ref));
+  if not found then return null; end if;
+  v_me := uid is not null and uid = p.id;
+  if v_me or coalesce((p.privacy ->> 'stats')::boolean, true) then
+    st := jsonb_build_object(
+      'read', (select count(*) from public.read_chapters where user_id = p.id),
+      'library', (select count(*) from public.library where user_id = p.id),
+      'ratings', (select count(*) from public.ratings where user_id = p.id),
+      'comments', (select count(*) from public.comments where user_id = p.id and not hidden and deleted_at is null));
+  end if;
+  if v_me or coalesce((p.privacy ->> 'favorites')::boolean, false) then
+    select coalesce(jsonb_agg(public._mcard(m) order by l.updated_at desc), '[]') into fav
+      from public.library l join public.mangas m on m.id = l.manga_id
+     where l.user_id = p.id and l.favorite and m.status = 'approved' and m.chapters_count > 0;
+  end if;
+  if v_me or coalesce((p.privacy ->> 'activity')::boolean, false) then
+    select coalesce(jsonb_agg(a order by (a ->> 'at') desc), '[]') into act from (
+      select jsonb_build_object('kind', 'rating', 'stars', r.stars, 'manga_id', m.id, 'manga', m.title, 'at', r.updated_at) a
+        from public.ratings r join public.mangas m on m.id = r.manga_id
+       where r.user_id = p.id and m.status = 'approved' and m.chapters_count > 0 order by r.updated_at desc limit 8) q;
+  end if;
+  return jsonb_build_object(
+    'id', p.id, 'username', p.username, 'name', p.display_name, 'avatar', p.avatar_path, 'bio', p.bio,
+    'role', case when p.role in ('owner', 'reviewer') then p.role end, 'is_publisher', p.role = 'publisher',
+    'joined', p.created_at, 'stats', st, 'favorites', fav, 'activity', act,
+    'followers', (select count(*) from public.user_follows where followee_id = p.id),
+    'following', (select count(*) from public.user_follows where follower_id = p.id),
+    'i_follow', uid is not null and exists (select 1 from public.user_follows where follower_id = uid and followee_id = p.id),
+    'is_me', v_me, 'privacy', case when v_me then p.privacy end);
+end $$;
+-- =====================================================================
+--  الجزء 5: عمليات المستخدم المسجّل (تقييم، تعليقات، مكتبة، تنبيهات، بلاغات)
+-- =====================================================================
+
+-- شرط واحد يتكرر: المانجا ظاهرة للعامة (أو المستخدم من الطاقم)
+create or replace function public._manga_visible(p_id uuid) returns boolean
+language sql stable security definer set search_path = public, extensions, pg_temp as $$
+  select exists (select 1 from public.mangas where id = p_id and status = 'approved' and chapters_count > 0)
+$$;
+
+-- ---------- التقييم ----------
+create or replace function public.rate_manga(p_manga uuid, p_stars int) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := public._need_user(); m public.mangas;
+begin
+  if p_stars is null or p_stars not between 1 and 5 then perform public._fail('BAD_STARS', 'التقييم من 1 إلى 5 نجوم.'); end if;
+  if not public._manga_visible(p_manga) then perform public._fail('NOT_FOUND', 'المانجا غير متاحة.'); end if;
+  perform public._rate('rate', 30, 3600);
+  insert into public.ratings(manga_id, user_id, stars) values (p_manga, uid, p_stars)
+  on conflict (manga_id, user_id) do update set stars = excluded.stars, updated_at = now();
+  select * into m from public.mangas where id = p_manga;
+  return jsonb_build_object('rating', m.rating_avg, 'votes', m.rating_count, 'mine', p_stars,
+    'dist', (select jsonb_object_agg(s::text, coalesce(n, 0)) from generate_series(1, 5) s
+             left join (select stars, count(*) n from public.ratings where manga_id = p_manga group by stars) r on r.stars = s));
+end $$;
+
+create or replace function public.unrate_manga(p_manga uuid) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := public._need_user(); m public.mangas;
+begin
+  delete from public.ratings where manga_id = p_manga and user_id = uid;
+  select * into m from public.mangas where id = p_manga;
+  return jsonb_build_object('rating', m.rating_avg, 'votes', m.rating_count, 'mine', null);
+end $$;
+
+-- ---------- التعليقات ----------
+create or replace function public.add_comment(p_manga uuid, p_body text, p_chapter uuid default null, p_parent uuid default null) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare
+  uid uuid := public._need_user(); v_body text := btrim(coalesce(p_body, '')); par public.comments; v_depth int := 0; v_root uuid; v_parent uuid;
+  c public.comments; v_staff boolean := public._is_staff(); mt public.mangas;
+begin
+  if not public._setting_bool('comments_enabled', true) then perform public._fail('COMMENTS_OFF', 'التعليقات متوقفة حالياً.'); end if;
+  if char_length(v_body) < 1 or char_length(v_body) > 2000 then perform public._fail('BAD_COMMENT', 'التعليق من 1 إلى 2000 حرف.'); end if;
+  select * into mt from public.mangas where id = p_manga;
+  if not found or (not public._manga_visible(p_manga) and not v_staff) then perform public._fail('NOT_FOUND', 'المانجا غير متاحة.'); end if;
+  if p_chapter is not null and not exists (select 1 from public.chapters where id = p_chapter and manga_id = p_manga) then
+    perform public._fail('NOT_FOUND', 'الفصل غير موجود.');
+  end if;
+  perform public._rate('comment', 8, 120);
+  if exists (select 1 from public.comments where user_id = uid and manga_id = p_manga and chapter_id is not distinct from p_chapter
+             and body = v_body and created_at > now() - interval '10 minutes') then
+    perform public._fail('DUPLICATE', 'أرسلت نفس التعليق قبل قليل.');
+  end if;
+  v_parent := p_parent;
+  if p_parent is not null then
+    select * into par from public.comments where id = p_parent;
+    if not found or par.manga_id <> p_manga or par.chapter_id is distinct from p_chapter then perform public._fail('BAD_PARENT', 'التعليق المردود عليه غير موجود.'); end if;
+    if par.hidden or par.deleted_at is not null then perform public._fail('BAD_PARENT', 'لا يمكن الرد على هذا التعليق.'); end if;
+    v_root := coalesce(par.root_id, par.id);
+    if par.depth >= 3 then v_parent := par.parent_id; v_depth := 3; else v_depth := par.depth + 1; end if;
+  end if;
+  insert into public.comments(manga_id, chapter_id, user_id, parent_id, root_id, depth, body)
+  values (p_manga, p_chapter, uid, v_parent, v_root, v_depth, v_body) returning * into c;
+  if par.id is not null and par.user_id <> uid then
+    perform public._notify(par.user_id, 'comment_reply', 'رد جديد على تعليقك',
+      (select display_name from public.profiles where id = uid) || ' ردّ على تعليقك في «' || mt.title || '».',
+      case when p_chapter is not null then '#/read/' || p_chapter::text else '#/manga/' || p_manga::text end);
+  end if;
+  return public._comment_json(c, uid, v_staff);
+end $$;
+
+create or replace function public.edit_comment(p_id uuid, p_body text) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := public._need_user(); v_body text := btrim(coalesce(p_body, '')); c public.comments;
+begin
+  if char_length(v_body) < 1 or char_length(v_body) > 2000 then perform public._fail('BAD_COMMENT', 'التعليق من 1 إلى 2000 حرف.'); end if;
+  select * into c from public.comments where id = p_id;
+  if not found or c.user_id <> uid then perform public._fail('FORBIDDEN', 'يمكنك تعديل تعليقاتك فقط.'); end if;
+  if c.hidden or c.deleted_at is not null then perform public._fail('FORBIDDEN', 'لا يمكن تعديل هذا التعليق.'); end if;
+  update public.comments set body = v_body, edited_at = now() where id = p_id returning * into c;
+  return public._comment_json(c, uid, false);
+end $$;
+
+-- صاحب التعليق يحذف تعليقه (إن كانت له ردود يبقى مكانه محذوفاً حتى لا ينكسر النقاش)
+create or replace function public.delete_comment(p_id uuid) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := public._need_user(); c public.comments;
+begin
+  select * into c from public.comments where id = p_id;
+  if not found then perform public._fail('NOT_FOUND', 'التعليق غير موجود.'); end if;
+  if c.user_id <> uid and not public._is_staff() then perform public._fail('FORBIDDEN', 'يمكنك حذف تعليقاتك فقط.'); end if;
+  if exists (select 1 from public.comments where parent_id = p_id) then
+    update public.comments set deleted_at = now() where id = p_id;
+  else
+    delete from public.comments where id = p_id;
+  end if;
+  if c.user_id <> uid then perform public._audit('comment.delete', 'comment', p_id::text, jsonb_build_object('body', left(c.body, 200)), null, 'حذف من الطاقم'); end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+create or replace function public.like_comment(p_id uuid) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := public._need_user(); c public.comments; liked boolean;
+begin
+  select * into c from public.comments where id = p_id and not hidden and deleted_at is null;
+  if not found then perform public._fail('NOT_FOUND', 'التعليق غير موجود.'); end if;
+  perform public._rate('like', 60, 600);
+  if exists (select 1 from public.comment_likes where comment_id = p_id and user_id = uid) then
+    delete from public.comment_likes where comment_id = p_id and user_id = uid; liked := false;
+  else
+    insert into public.comment_likes(comment_id, user_id) values (p_id, uid); liked := true;
+  end if;
+  return jsonb_build_object('liked', liked, 'likes', (select likes_count from public.comments where id = p_id));
+end $$;
+
+-- ---------- المكتبة ----------
+-- p_patch: { "status": "reading"|"later"|"completed"|"dropped"|null, "favorite": bool, "notify": bool }
+create or replace function public.lib_set(p_manga uuid, p_patch jsonb) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := public._need_login(); l public.library; v_status text; v_fav boolean; v_not boolean; has_status boolean := p_patch ? 'status';
+begin
+  if not public._manga_visible(p_manga) and not public._is_staff() then perform public._fail('NOT_FOUND', 'المانجا غير متاحة.'); end if;
+  if has_status then
+    v_status := nullif(p_patch ->> 'status', '');
+    if v_status is not null and v_status not in ('later', 'reading', 'completed', 'dropped') then perform public._fail('BAD_STATUS', 'حالة غير صالحة.'); end if;
+  end if;
+  select * into l from public.library where user_id = uid and manga_id = p_manga;
+  v_fav := coalesce((p_patch ->> 'favorite')::boolean, l.favorite, false);
+  v_not := coalesce((p_patch ->> 'notify')::boolean, l.notify, true);
+  if not has_status then v_status := l.status; end if;
+  if v_status is null and not v_fav then
+    delete from public.library where user_id = uid and manga_id = p_manga;
+    return jsonb_build_object('status', null, 'favorite', false, 'notify', v_not);
+  end if;
+  insert into public.library(user_id, manga_id, status, favorite, notify) values (uid, p_manga, v_status, v_fav, v_not)
+  on conflict (user_id, manga_id) do update set status = excluded.status, favorite = excluded.favorite, notify = excluded.notify, updated_at = now();
+  return jsonb_build_object('status', v_status, 'favorite', v_fav, 'notify', v_not);
+end $$;
+
+-- p_shelf: all | favorite | later | reading | completed | dropped
+create or replace function public.lib_list(p_shelf text default 'all', p_page int default 1) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := public._need_login(); v_per int := 40; v_off int := (greatest(coalesce(p_page, 1), 1) - 1) * 40; items jsonb; total int; counts jsonb;
+begin
+  select count(*) into total from public.library l join public.mangas m on m.id = l.manga_id
+   where l.user_id = uid and m.status = 'approved' and m.chapters_count > 0
+     and (p_shelf = 'all' or (p_shelf = 'favorite' and l.favorite) or l.status = p_shelf);
+  select coalesce(jsonb_agg(x.j order by x.ts desc), '[]') into items from (
+    select l.updated_at ts, jsonb_build_object(
+      'manga', public._mcard(m), 'status', l.status, 'favorite', l.favorite, 'notify', l.notify,
+      'progress', (select jsonb_build_object('chapter_id', rp.chapter_id, 'page', rp.page, 'number', c.number, 'at', rp.updated_at)
+                     from public.reading_progress rp join public.chapters c on c.id = rp.chapter_id where rp.user_id = uid and rp.manga_id = m.id),
+      'new_count', (select count(*) from public.chapters c2 where c2.manga_id = m.id and c2.status = 'published'
+                     and c2.number > coalesce((select c3.number from public.reading_progress rp3 join public.chapters c3 on c3.id = rp3.chapter_id
+                                                where rp3.user_id = uid and rp3.manga_id = m.id), -1))) j
+      from public.library l join public.mangas m on m.id = l.manga_id
+     where l.user_id = uid and m.status = 'approved' and m.chapters_count > 0
+       and (p_shelf = 'all' or (p_shelf = 'favorite' and l.favorite) or l.status = p_shelf)
+     order by l.updated_at desc limit v_per offset v_off) x;
+  select jsonb_build_object(
+    'all', count(*), 'favorite', count(*) filter (where l.favorite), 'later', count(*) filter (where l.status = 'later'),
+    'reading', count(*) filter (where l.status = 'reading'), 'completed', count(*) filter (where l.status = 'completed'),
+    'dropped', count(*) filter (where l.status = 'dropped')) into counts
+    from public.library l join public.mangas m on m.id = l.manga_id where l.user_id = uid and m.status = 'approved' and m.chapters_count > 0;
+  return jsonb_build_object('items', items, 'total', total, 'counts', counts);
+end $$;
+
+-- «تابع القراءة»: آخر ما قرأه المستخدم
+create or replace function public.continue_reading(p_limit int default 12) returns jsonb
+language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := auth.uid();
+begin
+  if uid is null then return '[]'::jsonb; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('manga', public._mcard(m), 'chapter_id', rp.chapter_id, 'number', c.number, 'page', rp.page, 'at', rp.updated_at) order by rp.updated_at desc)
+    from (select * from public.reading_progress where user_id = uid order by updated_at desc limit least(coalesce(p_limit, 12), 30)) rp
+    join public.mangas m on m.id = rp.manga_id and m.status = 'approved' and m.chapters_count > 0
+    join public.chapters c on c.id = rp.chapter_id and c.status = 'published'), '[]'::jsonb);
+end $$;
+
+-- حفظ مكان القراءة (يُزامَن بين الأجهزة لأنه في القاعدة)
+create or replace function public.progress_save(p_manga uuid, p_chapter uuid, p_page int, p_done boolean default false) returns void
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := public._need_login();
+begin
+  if not exists (select 1 from public.chapters c join public.mangas m on m.id = c.manga_id
+                  where c.id = p_chapter and c.manga_id = p_manga and c.status = 'published' and m.status = 'approved') then
+    return;
+  end if;
+  perform public._rate('progress', 240, 600);
+  insert into public.reading_progress(user_id, manga_id, chapter_id, page) values (uid, p_manga, p_chapter, greatest(coalesce(p_page, 0), 0))
+  on conflict (user_id, manga_id) do update set chapter_id = excluded.chapter_id, page = excluded.page, updated_at = now();
+  if coalesce(p_done, false) then
+    insert into public.read_chapters(user_id, chapter_id, manga_id) values (uid, p_chapter, p_manga) on conflict do nothing;
+  end if;
+  -- أول قراءة تضع المانجا في «قيد القراءة» إذا لم يصنّفها المستخدم
+  insert into public.library(user_id, manga_id, status) values (uid, p_manga, 'reading')
+  on conflict (user_id, manga_id) do update set status = 'reading', updated_at = now() where public.library.status is null or public.library.status = 'later';
+end $$;
+
+-- ---------- المتابعة ----------
+create or replace function public.follow_toggle(p_user uuid) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := public._need_user(); on_now boolean;
+begin
+  if p_user = uid then perform public._fail('BAD_FOLLOW', 'لا يمكنك متابعة نفسك.'); end if;
+  if not exists (select 1 from public.profiles where id = p_user) then perform public._fail('NOT_FOUND', 'المستخدم غير موجود.'); end if;
+  perform public._rate('follow', 40, 600);
+  if exists (select 1 from public.user_follows where follower_id = uid and followee_id = p_user) then
+    delete from public.user_follows where follower_id = uid and followee_id = p_user; on_now := false;
+  else
+    insert into public.user_follows(follower_id, followee_id) values (uid, p_user); on_now := true;
+  end if;
+  return jsonb_build_object('following', on_now, 'followers', (select count(*) from public.user_follows where followee_id = p_user));
+end $$;
+
+-- ---------- التنبيهات ----------
+create or replace function public.notif_list(p_page int default 1, p_unread boolean default false) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := public._need_login(); v_per int := 30; v_off int := (greatest(coalesce(p_page, 1), 1) - 1) * 30;
+begin
+  return jsonb_build_object(
+    'items', coalesce((select jsonb_agg(jsonb_build_object('id', n.id, 'type', n.type, 'title', n.title, 'body', n.body, 'link', n.link, 'read', n.read_at is not null, 'at', n.created_at) order by n.created_at desc)
+      from (select * from public.notifications where user_id = uid and (not coalesce(p_unread, false) or read_at is null) order by created_at desc limit v_per offset v_off) n), '[]'),
+    'unread', (select count(*) from public.notifications where user_id = uid and read_at is null),
+    'total', (select count(*) from public.notifications where user_id = uid and (not coalesce(p_unread, false) or read_at is null)));
+end $$;
+
+create or replace function public.notif_read(p_ids uuid[] default null) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := public._need_login();
+begin
+  update public.notifications set read_at = now() where user_id = uid and read_at is null and (p_ids is null or id = any(p_ids));
+  return jsonb_build_object('unread', (select count(*) from public.notifications where user_id = uid and read_at is null));
+end $$;
+
+-- ---------- البلاغات (يسمح بها للزائر والمسجّل) ----------
+create or replace function public.submit_report(p_type text, p_target uuid, p_reason text, p_details text default '', p_evidence text default '') returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare
+  uid uuid := auth.uid(); v_details text := btrim(coalesce(p_details, '')); v_evid text := btrim(coalesce(p_evidence, ''));
+  v_manga uuid; v_pub uuid; v_label text; r_id uuid;
+begin
+  if uid is not null then perform public._need_user(); end if;
+  if p_type not in ('publisher', 'manga', 'chapter', 'comment') then perform public._fail('BAD_TYPE', 'نوع البلاغ غير صالح.'); end if;
+  if p_reason not in ('missing_pages', 'duplicate_pages', 'bad_translation', 'violation', 'abusive_comment', 'other') then perform public._fail('BAD_REASON', 'اختر سبب البلاغ.'); end if;
+  if p_reason = 'other' and char_length(v_details) < 10 then perform public._fail('DETAILS_REQUIRED', 'اكتب تفاصيل البلاغ (10 أحرف على الأقل).'); end if;
+  if char_length(v_details) > 1500 or char_length(v_evid) > 600 then perform public._fail('TOO_LONG', 'النص أطول من المسموح.'); end if;
+  if p_type = 'publisher' then
+    select id, display_name into v_pub, v_label from public.profiles where id = p_target;
+  elsif p_type = 'manga' then
+    select id, publisher_id, title into v_manga, v_pub, v_label from public.mangas where id = p_target and status = 'approved';
+  elsif p_type = 'chapter' then
+    select c.manga_id, m.publisher_id, m.title || ' — الفصل ' || public._num(c.number) into v_manga, v_pub, v_label
+      from public.chapters c join public.mangas m on m.id = c.manga_id where c.id = p_target and c.status = 'published';
+  else
+    select c.manga_id, c.user_id, left(c.body, 80) into v_manga, v_pub, v_label from public.comments c where c.id = p_target and not c.hidden and c.deleted_at is null;
+    v_pub := null;
+  end if;
+  if v_label is null then perform public._fail('NOT_FOUND', 'العنصر المُبلَّغ عنه غير موجود.'); end if;
+  if uid is not null and exists (select 1 from public.reports where reporter_id = uid and target_type = p_type and target_id = p_target and reason = p_reason and status in ('new', 'reviewing')) then
+    perform public._fail('DUPLICATE', 'سبق أن أرسلت بلاغاً مشابهاً وهو قيد المراجعة.');
+  end if;
+  perform public._rate('report', case when uid is null then 5 else 15 end, 3600);
+  insert into public.reports(reporter_id, target_type, target_id, target_label, manga_id, publisher_id, reason, details, evidence)
+  values (uid, p_type, p_target, v_label, v_manga, v_pub, p_reason, v_details, v_evid) returning id into r_id;
+  return jsonb_build_object('ok', true, 'id', r_id, 'message', 'وصل بلاغك للمراجعين. شكراً لمساعدتك في حماية المجتمع. لن يُحذف أي محتوى قبل التحقق منه.');
+end $$;
+
+-- ---------- طلب أن أصبح ناشراً ----------
+create or replace function public.request_publisher(p_message text) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := public._need_user(); me public.profiles; v_msg text := btrim(coalesce(p_message, ''));
+begin
+  select * into me from public.profiles where id = uid;
+  if me.role <> 'user' then perform public._fail('ALREADY', 'حسابك ليس بحاجة لهذا الطلب.'); end if;
+  if char_length(v_msg) < 10 or char_length(v_msg) > 800 then perform public._fail('BAD_MESSAGE', 'اكتب نبذة عن خبرتك (10 إلى 800 حرف).'); end if;
+  if exists (select 1 from public.publisher_requests where user_id = uid and status = 'pending') then perform public._fail('PENDING', 'طلبك السابق ما زال قيد المراجعة.'); end if;
+  insert into public.publisher_requests(user_id, message, status) values (uid, v_msg, 'pending')
+  on conflict (user_id) do update set message = excluded.message, status = 'pending', decided_by = null, decided_at = null, decision_note = null, created_at = now();
+  return jsonb_build_object('ok', true);
+end $$;
+-- =====================================================================
+--  الجزء 6: لوحة الناشر (مانجا، فصول، صفحات، إرسال للمراجعة)
+--  الناشر يرى ويعدّل أعماله فقط. كل فحص هنا في القاعدة.
+-- =====================================================================
+
+-- يرجع المانجا إذا كانت للمستخدم الحالي (أو كان مالك الموقع)
+create or replace function public._own_manga(p_id uuid, p_uid uuid) returns public.mangas
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare m public.mangas;
+begin
+  select * into m from public.mangas where id = p_id for update;
+  if not found then perform public._fail('NOT_FOUND', 'المانجا غير موجودة.'); end if;
+  if m.publisher_id <> p_uid and public._role() <> 'owner' then
+    perform public._fail('FORBIDDEN', 'هذه المانجا ليست من أعمالك.');
+  end if;
+  return m;
+end $$;
+
+create or replace function public._own_chapter(p_id uuid, p_uid uuid) returns public.chapters
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare c public.chapters; m public.mangas;
+begin
+  select * into c from public.chapters where id = p_id for update;
+  if not found then perform public._fail('NOT_FOUND', 'الفصل غير موجود.'); end if;
+  select * into m from public.mangas where id = c.manga_id;
+  if m.publisher_id <> p_uid and public._role() <> 'owner' then
+    perform public._fail('FORBIDDEN', 'هذا الفصل ليس من أعمالك.');
+  end if;
+  return c;
+end $$;
+
+-- نشر فصل: يغيّر حالته وينبّه المتابعين
+create or replace function public._publish_chapter(p_id uuid) returns void
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare c public.chapters; m public.mangas; v_label text;
+begin
+  select * into c from public.chapters where id = p_id;
+  select * into m from public.mangas where id = c.manga_id;
+  update public.chapters set status = 'published', published_at = now(), reject_reason = null where id = p_id;
+  v_label := 'الفصل ' || public._num(c.number) || case when c.title <> '' then ' — ' || c.title else '' end;
+  if m.status = 'approved' then
+    insert into public.notifications(user_id, type, title, body, link)
+    select distinct u.id, 'new_chapter', 'فصل جديد: ' || m.title, v_label, '#/read/' || p_id::text
+      from (select user_id from public.library where manga_id = m.id and notify and (favorite or status in ('reading', 'later'))
+            union select follower_id from public.user_follows where followee_id = m.publisher_id) f
+      join public.profiles u on u.id = f.user_id
+     where u.id <> m.publisher_id and coalesce(u.notif_prefs ->> 'new_chapter', 'true') <> 'false';
+  end if;
+end $$;
+
+-- ---------- لوحة الناشر ----------
+create or replace function public.pub_dashboard() returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := public._need_role('publisher', 'owner'); items jsonb; st jsonb;
+begin
+  select coalesce(jsonb_agg(j order by (j ->> 'updated_at') desc), '[]') into items from (
+    select public._mcard(m) || jsonb_build_object(
+        'status', m.status, 'archive_kind', m.archive_kind, 'archive_reason', m.archive_reason, 'updated_at', m.updated_at,
+        'counts', (select coalesce(jsonb_object_agg(s, n), '{}') from (select status s, count(*) n from public.chapters where manga_id = m.id and status <> 'archived' group by status) q),
+        'last_chapter', (select max(number) from public.chapters where manga_id = m.id and status = 'published'),
+        'last_reason', (select reason from public.review_log where target_type = 'manga' and target_id = m.id and event in ('rejected', 'changes_requested') order by id desc limit 1),
+        'pending_reason_chapters', (select count(*) from public.chapters where manga_id = m.id and status in ('rejected', 'changes_requested'))) j
+      from public.mangas m where m.publisher_id = uid) x;
+  select jsonb_build_object(
+    'views', coalesce((select sum(views) from public.mangas where publisher_id = uid), 0),
+    'chapters_published', (select count(*) from public.chapters c join public.mangas m on m.id = c.manga_id where m.publisher_id = uid and c.status = 'published'),
+    'chapters_pending', (select count(*) from public.chapters c join public.mangas m on m.id = c.manga_id where m.publisher_id = uid and c.status = 'pending'),
+    'chapters_attention', (select count(*) from public.chapters c join public.mangas m on m.id = c.manga_id where m.publisher_id = uid and c.status in ('rejected', 'changes_requested')),
+    'followers', (select count(*) from public.user_follows where followee_id = uid),
+    'rating', coalesce((select round(avg(rating_avg) filter (where rating_count > 0), 2) from public.mangas where publisher_id = uid and status = 'approved'), 0),
+    'ratings', coalesce((select sum(rating_count) from public.mangas where publisher_id = uid), 0),
+    'comments', (select count(*) from public.comments c join public.mangas m on m.id = c.manga_id where m.publisher_id = uid),
+    'confirmed_reports', (select count(*) from public.reports where publisher_id = uid and status = 'confirmed')) into st;
+  return jsonb_build_object('mangas', items, 'stats', st, 'trust', public._trust_eff(uid), 'review', public._pub_stats(uid) || jsonb_build_object('review_mode', public._setting('review_chapters')));
+end $$;
+
+create or replace function public._clean_text_array(p jsonb, p_max int, p_len int) returns text[]
+language sql immutable as $$
+  select coalesce(array(select distinct left(btrim(x), p_len) from jsonb_array_elements_text(coalesce(p, '[]'::jsonb)) x
+                         where btrim(x) <> '' limit p_max), '{}')
+$$;
+
+-- إنشاء/تعديل مانجا. p: id?, title, alt_titles[], description, author, artist, genres[], work_status, language, team, extra{}, cover
+create or replace function public.pub_save_manga(p jsonb) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare
+  uid uuid := public._need_role('publisher', 'owner'); m public.mangas; v_id uuid; v_title text; v_genres text[]; v_alt text[]; v_extra jsonb := '{}';
+  v_cover text; k text; v_new boolean := false; v_ws text; v_lang text; bad text;
+begin
+  if p ? 'id' and nullif(p ->> 'id', '') is not null then
+    m := public._own_manga((p ->> 'id')::uuid, uid);
+    if m.status = 'pending' then perform public._fail('UNDER_REVIEW', 'المانجا قيد المراجعة ولا يمكن تعديلها الآن.'); end if;
+    if m.status = 'archived' and m.archive_kind is distinct from 'rejected' then perform public._fail('ARCHIVED', 'هذه المانجا في الأرشيف.'); end if;
+  else
+    v_new := true;
+    perform public._rate('manga_create', 20, 3600);
+  end if;
+  v_title := btrim(coalesce(p ->> 'title', m.title, ''));
+  if char_length(v_title) < 2 or char_length(v_title) > 120 then perform public._fail('BAD_TITLE', 'اسم المانجا من 2 إلى 120 حرفاً.'); end if;
+  if p ? 'genres' then v_genres := public._clean_text_array(p -> 'genres', 6, 40); else v_genres := coalesce(m.genres, '{}'); end if;
+  select g into bad from unnest(v_genres) g where g not in (select name from public.genres) limit 1;
+  if bad is not null then perform public._fail('BAD_GENRE', 'تصنيف غير معروف: ' || bad); end if;
+  v_alt := case when p ? 'alt_titles' then public._clean_text_array(p -> 'alt_titles', 5, 120) else coalesce(m.alt_titles, '{}') end;
+  v_ws := coalesce(p ->> 'work_status', m.work_status, 'ongoing');
+  if v_ws not in ('ongoing', 'completed', 'hiatus') then perform public._fail('BAD_STATUS', 'حالة المانجا غير صالحة.'); end if;
+  v_lang := lower(btrim(coalesce(p ->> 'language', m.language, 'ar')));
+  if v_lang !~ '^[a-z]{2,3}(-[a-z0-9]{2,8})?$' then perform public._fail('BAD_LANG', 'رمز اللغة غير صالح.'); end if;
+  if char_length(coalesce(p ->> 'description', '')) > 3000 then perform public._fail('BAD_DESC', 'الوصف 3000 حرف كحد أقصى.'); end if;
+  v_extra := coalesce(m.extra, '{}');
+  if p ? 'extra' then
+    v_extra := '{}';
+    foreach k in array array['original_title', 'year', 'source', 'notes'] loop
+      if nullif(btrim(coalesce(p -> 'extra' ->> k, '')), '') is not null then
+        v_extra := v_extra || jsonb_build_object(k, left(btrim(p -> 'extra' ->> k), 200));
+      end if;
+    end loop;
+  end if;
+  if v_new then
+    insert into public.mangas(publisher_id, title, alt_titles, description, author, artist, genres, work_status, language, team_name, extra)
+    values (uid, v_title, v_alt, btrim(coalesce(p ->> 'description', '')), left(btrim(coalesce(p ->> 'author', '')), 80), left(btrim(coalesce(p ->> 'artist', '')), 80),
+            v_genres, v_ws, v_lang,
+            left(btrim(coalesce(p ->> 'team', (select team_name from public.profiles where id = uid), '')), 60), v_extra)
+    returning * into m;
+  else
+    update public.mangas set title = v_title, alt_titles = v_alt,
+      description = btrim(coalesce(p ->> 'description', description)), author = left(btrim(coalesce(p ->> 'author', author)), 80),
+      artist = left(btrim(coalesce(p ->> 'artist', artist)), 80), genres = v_genres, work_status = v_ws, language = v_lang,
+      team_name = left(btrim(coalesce(p ->> 'team', team_name)), 60), extra = v_extra
+     where id = m.id returning * into m;
+  end if;
+  if p ? 'cover' then
+    v_cover := nullif(btrim(coalesce(p ->> 'cover', '')), '');
+    if v_cover is not null then
+      if v_cover not like m.id::text || '/%' or not exists (select 1 from storage.objects where bucket_id = 'covers' and name = v_cover) then
+        perform public._fail('BAD_COVER', 'صورة الغلاف غير صالحة أو لم تُرفع.');
+      end if;
+    end if;
+    update public.mangas set cover_path = v_cover where id = m.id returning * into m;
+  end if;
+  return public._mcard(m) || jsonb_build_object('status', m.status);
+end $$;
+
+-- إرسال المانجا للمراجعة: يتطلب غلافاً ووصفاً وتصنيفاً وفصلاً حقيقياً واحداً على الأقل
+create or replace function public.pub_submit_manga(p_id uuid) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare
+  uid uuid := public._need_role('publisher', 'owner'); m public.mangas; v_min int := public._setting_int('min_pages', 1); v_ready int; v_ev text; r record;
+begin
+  m := public._own_manga(p_id, uid);
+  if not (m.status in ('draft', 'changes_requested') or (m.status = 'archived' and m.archive_kind = 'rejected')) then
+    perform public._fail('BAD_STATE', 'لا يمكن إرسال المانجا وهي بهذه الحالة.');
+  end if;
+  if m.cover_path is null then perform public._fail('NO_COVER', 'أضف صورة الغلاف أولاً.'); end if;
+  if char_length(btrim(m.description)) < 20 then perform public._fail('NO_DESC', 'اكتب وصفاً للمانجا (20 حرفاً على الأقل).'); end if;
+  if cardinality(m.genres) = 0 then perform public._fail('NO_GENRE', 'اختر تصنيفاً واحداً على الأقل.'); end if;
+  -- الفصول الجاهزة (مسودات لها صفحات كافية) ترسل مع المانجا
+  for r in select * from public.chapters where manga_id = m.id and status in ('draft', 'changes_requested', 'rejected') and pages_count >= v_min loop
+    update public.chapters set status = 'pending', submitted_at = now(), reject_reason = null where id = r.id;
+    insert into public.review_log(target_type, target_id, target_title, manga_id, publisher_id, actor_id, event)
+    values ('chapter', r.id, m.title || ' — الفصل ' || public._num(r.number), m.id, m.publisher_id, uid,
+            case when exists (select 1 from public.review_log where target_type = 'chapter' and target_id = r.id) then 'resubmitted' else 'submitted' end);
+  end loop;
+  select count(*) into v_ready from public.chapters where manga_id = m.id and status in ('pending', 'published') and pages_count >= v_min;
+  if v_ready = 0 then
+    -- التراجع عن أي تغيير: نرمي خطأ فتلغى العملية كلها
+    perform public._fail('NO_CHAPTERS', 'لا يمكن إرسال مانجا بدون فصل فعلي. أضف فصلاً برفع صفحاته أولاً.');
+  end if;
+  v_ev := case when exists (select 1 from public.review_log where target_type = 'manga' and target_id = m.id) then 'resubmitted' else 'submitted' end;
+  update public.mangas set status = 'pending', submitted_at = now(), archive_kind = null, archive_reason = null, archived_at = null, archived_by = null where id = m.id;
+  insert into public.review_log(target_type, target_id, target_title, manga_id, publisher_id, actor_id, event)
+  values ('manga', m.id, m.title, m.id, m.publisher_id, uid, v_ev);
+  return jsonb_build_object('ok', true, 'status', 'pending');
+end $$;
+
+-- حذف المانجا: مسودة بلا سجل مراجعة تُحذف نهائياً، وغير ذلك تنتقل للأرشيف (مخفية عن العامة)
+create or replace function public.pub_delete_manga(p_id uuid) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := public._need_role('publisher', 'owner'); m public.mangas; v_paths jsonb;
+begin
+  m := public._own_manga(p_id, uid);
+  if m.status = 'archived' then perform public._fail('BAD_STATE', 'المانجا في الأرشيف أصلاً.'); end if;
+  if m.status = 'draft' and not exists (select 1 from public.review_log where target_type = 'manga' and target_id = m.id)
+     and not exists (select 1 from public.chapters where manga_id = m.id and status <> 'draft') then
+    select jsonb_build_object('covers', coalesce(jsonb_agg(distinct m.cover_path) filter (where m.cover_path is not null), '[]'),
+                              'pages', coalesce((select jsonb_agg(cp.path) from public.chapter_pages cp join public.chapters c on c.id = cp.chapter_id where c.manga_id = m.id), '[]')) into v_paths;
+    delete from public.mangas where id = m.id;
+    return jsonb_build_object('deleted', true, 'paths', v_paths);
+  end if;
+  update public.mangas set status = 'archived', archive_kind = 'deleted', archive_reason = 'حذفها الناشر', archived_at = now(), archived_by = uid, featured = false where id = m.id;
+  insert into public.review_log(target_type, target_id, target_title, manga_id, publisher_id, actor_id, event, reason)
+  values ('manga', m.id, m.title, m.id, m.publisher_id, uid, 'deleted', 'حذفها الناشر');
+  return jsonb_build_object('deleted', false, 'archived', true);
+end $$;
+
+-- تفاصيل مانجا للناشر مع سجل المراجعة
+create or replace function public.pub_manga_detail(p_id uuid) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := public._need_login(); m public.mangas; res jsonb;
+begin
+  select * into m from public.mangas where id = p_id;
+  if not found then return null; end if;
+  if m.publisher_id <> uid and not public._is_staff() then perform public._fail('FORBIDDEN', 'هذه المانجا ليست من أعمالك.'); end if;
+  res := public.get_manga(p_id);
+  return res || jsonb_build_object('archived_chapters', coalesce((
+      select jsonb_agg(jsonb_build_object('id', c.id, 'number', c.number, 'title', c.title, 'language', c.language, 'status', c.status, 'pages', c.pages_count, 'reason', c.reject_reason) order by c.number)
+        from public.chapters c where c.manga_id = m.id and c.status = 'archived'), '[]'),
+    'history', coalesce((
+    select jsonb_agg(jsonb_build_object('id', l.id, 'type', l.target_type, 'target_id', l.target_id, 'title', l.target_title, 'event', l.event, 'reason', l.reason, 'category', l.category, 'at', l.created_at,
+        'by', case when l.actor_id = m.publisher_id then 'publisher' else 'reviewer' end) order by l.id desc)
+      from public.review_log l where l.manga_id = m.id), '[]'));
+end $$;
+
+-- ---------- الفصول ----------
+-- p: id?, manga_id, number, title, language
+create or replace function public.pub_save_chapter(p jsonb) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare
+  uid uuid := public._need_role('publisher', 'owner'); c public.chapters; m public.mangas; v_num numeric; v_title text; v_lang text;
+begin
+  if nullif(p ->> 'id', '') is not null then
+    c := public._own_chapter((p ->> 'id')::uuid, uid);
+    if c.status not in ('draft', 'changes_requested', 'rejected') then perform public._fail('BAD_STATE', 'لا يمكن تعديل فصل قيد المراجعة أو منشور.'); end if;
+    select * into m from public.mangas where id = c.manga_id;
+  else
+    m := public._own_manga((p ->> 'manga_id')::uuid, uid);
+    perform public._rate('chapter_create', 60, 3600);
+  end if;
+  if m.status = 'archived' then perform public._fail('ARCHIVED', 'هذه المانجا في الأرشيف.'); end if;
+  begin v_num := (p ->> 'number')::numeric; exception when others then v_num := null; end;
+  if v_num is null or v_num < 0 or v_num > 99999 then perform public._fail('BAD_NUMBER', 'رقم الفصل غير صالح.'); end if;
+  v_title := left(btrim(coalesce(p ->> 'title', '')), 120);
+  v_lang := lower(btrim(coalesce(p ->> 'language', m.language, 'ar')));
+  if v_lang !~ '^[a-z]{2,3}(-[a-z0-9]{2,8})?$' then perform public._fail('BAD_LANG', 'رمز اللغة غير صالح.'); end if;
+  begin
+    if c.id is null then
+      insert into public.chapters(manga_id, number, title, language, created_by) values (m.id, v_num, v_title, v_lang, uid) returning * into c;
+    else
+      update public.chapters set number = v_num, title = v_title, language = v_lang where id = c.id returning * into c;
+    end if;
+  exception when unique_violation then
+    perform public._fail('DUP_NUMBER', 'يوجد فصل بنفس الرقم واللغة في هذه المانجا.');
+  end;
+  return jsonb_build_object('id', c.id, 'manga_id', c.manga_id, 'number', c.number, 'title', c.title, 'language', c.language, 'status', c.status, 'pages', c.pages_count);
+end $$;
+
+create or replace function public.pub_get_chapter(p_id uuid) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := public._need_login(); c public.chapters; m public.mangas;
+begin
+  select * into c from public.chapters where id = p_id;
+  if not found then return null; end if;
+  select * into m from public.mangas where id = c.manga_id;
+  if m.publisher_id <> uid and not public._is_staff() then perform public._fail('FORBIDDEN', 'هذا الفصل ليس من أعمالك.'); end if;
+  return jsonb_build_object(
+    'chapter', jsonb_build_object('id', c.id, 'manga_id', c.manga_id, 'number', c.number, 'title', c.title, 'language', c.language,
+      'status', c.status, 'reason', c.reject_reason, 'pages', c.pages_count, 'updated_at', c.updated_at),
+    'manga', public._mcard(m) || jsonb_build_object('status', m.status),
+    'pages', coalesce((select jsonb_agg(jsonb_build_object('path', path, 'w', width, 'h', height, 'bytes', bytes, 'hash', hash) order by position) from public.chapter_pages where chapter_id = c.id), '[]'),
+    'history', coalesce((select jsonb_agg(jsonb_build_object('event', l.event, 'reason', l.reason, 'category', l.category, 'at', l.created_at) order by l.id desc)
+                           from public.review_log l where l.target_type = 'chapter' and l.target_id = c.id), '[]'));
+end $$;
+
+-- حفظ ترتيب الصفحات. p_pages: [{path,w,h,bytes,hash}, ...] بالترتيب النهائي
+create or replace function public.pub_set_pages(p_chapter uuid, p_pages jsonb) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare
+  uid uuid := public._need_role('publisher', 'owner'); c public.chapters; n int; i int := 0; e jsonb; v_hashes text[] := '{}'; v_old text[]; v_new text[] := '{}'; v_path text; v_hash text;
+begin
+  c := public._own_chapter(p_chapter, uid);
+  if c.status not in ('draft', 'changes_requested', 'rejected') then perform public._fail('BAD_STATE', 'لا يمكن تعديل صفحات فصل قيد المراجعة أو منشور.'); end if;
+  if jsonb_typeof(p_pages) <> 'array' then perform public._fail('BAD_PAGES', 'قائمة الصفحات غير صالحة.'); end if;
+  n := jsonb_array_length(p_pages);
+  if n > public._setting_int('max_pages', 250) then perform public._fail('TOO_MANY', 'عدد الصفحات أكبر من المسموح (' || public._setting_int('max_pages', 250) || ').'); end if;
+  for e in select * from jsonb_array_elements(p_pages) loop
+    v_path := e ->> 'path'; v_hash := lower(coalesce(e ->> 'hash', ''));
+    if v_path is null or v_path not like c.id::text || '/%' or char_length(v_path) > 200 or v_path ~ '\.\.' then perform public._fail('BAD_PATH', 'مسار صفحة غير صالح.'); end if;
+    if v_hash !~ '^[0-9a-f]{64}$' then perform public._fail('BAD_HASH', 'بيانات صفحة ناقصة.'); end if;
+    if not exists (select 1 from storage.objects where bucket_id = 'pages' and name = v_path) then perform public._fail('MISSING_FILE', 'إحدى الصفحات لم تُرفع بنجاح. أعد رفعها.'); end if;
+    if v_hash = any(v_hashes) then perform public._fail('DUP_PAGES', 'يوجد صفحتان متطابقتان داخل الفصل. احذف المكرر.'); end if;
+    v_hashes := v_hashes || v_hash; v_new := v_new || v_path;
+  end loop;
+  select coalesce(array_agg(path), '{}') into v_old from public.chapter_pages where chapter_id = c.id;
+  delete from public.chapter_pages where chapter_id = c.id;
+  for e in select * from jsonb_array_elements(p_pages) loop
+    i := i + 1;
+    insert into public.chapter_pages(chapter_id, position, path, width, height, bytes, hash)
+    values (c.id, i, e ->> 'path', nullif(e ->> 'w', '')::int, nullif(e ->> 'h', '')::int, nullif(e ->> 'bytes', '')::int, lower(e ->> 'hash'));
+  end loop;
+  update public.chapters set pages_count = n, pages_digest = case when n = 0 then null else md5(array_to_string(v_hashes, ',')) end where id = c.id;
+  return jsonb_build_object('pages', n, 'orphans', to_jsonb(array(select x from unnest(v_old) x where x <> all(v_new))));
+end $$;
+
+create or replace function public.pub_submit_chapter(p_id uuid) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare
+  uid uuid := public._need_role('publisher', 'owner'); c public.chapters; m public.mangas; v_min int := public._setting_int('min_pages', 1); v_ev text; v_auto boolean := false;
+begin
+  c := public._own_chapter(p_id, uid);
+  select * into m from public.mangas where id = c.manga_id;
+  if c.status not in ('draft', 'changes_requested', 'rejected') then perform public._fail('BAD_STATE', 'هذا الفصل أُرسل مسبقاً.'); end if;
+  if m.status = 'archived' then perform public._fail('ARCHIVED', 'هذه المانجا في الأرشيف.'); end if;
+  if c.pages_count < v_min or c.pages_count = 0 then perform public._fail('EMPTY_CHAPTER', 'لا يمكن إرسال فصل فارغ. ارفع صفحاته أولاً.'); end if;
+  if exists (select 1 from public.chapters x where x.manga_id = c.manga_id and x.id <> c.id and x.status <> 'archived' and x.pages_digest = c.pages_digest) then
+    perform public._fail('DUP_CHAPTER', 'هذا الفصل مطابق لفصل آخر في نفس المانجا.');
+  end if;
+  perform public._rate('chapter_submit', 40, 3600);
+  v_ev := case when exists (select 1 from public.review_log where target_type = 'chapter' and target_id = c.id) then 'resubmitted' else 'submitted' end;
+  update public.chapters set status = 'pending', submitted_at = now(), reject_reason = null where id = c.id;
+  insert into public.review_log(target_type, target_id, target_title, manga_id, publisher_id, actor_id, event)
+  values ('chapter', c.id, m.title || ' — الفصل ' || public._num(c.number), m.id, m.publisher_id, uid, v_ev);
+  -- إعداد الموقع: يمكن للمالك السماح بالنشر المباشر للناشر الموثوق (الأخضر) فقط، وبعد قبول المانجا
+  if m.status = 'approved' and public._setting('review_chapters') #>> '{}' = 'new_only' and public._trust_eff(m.publisher_id) = 'green' then
+    perform public._publish_chapter(c.id);
+    insert into public.review_log(target_type, target_id, target_title, manga_id, publisher_id, actor_id, event, reason, final)
+    values ('chapter', c.id, m.title || ' — الفصل ' || public._num(c.number), m.id, m.publisher_id, null, 'auto_approved', 'نشر مباشر للناشر الموثوق حسب إعدادات الموقع', true);
+    perform public._recompute_trust(m.publisher_id);
+    v_auto := true;
+  end if;
+  return jsonb_build_object('ok', true, 'status', case when v_auto then 'published' else 'pending' end);
+end $$;
+
+-- حذف فصل: المسودة تُحذف نهائياً، وغيرها يُؤرشف
+create or replace function public.pub_delete_chapter(p_id uuid) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := public._need_role('publisher', 'owner'); c public.chapters; v_paths jsonb;
+begin
+  c := public._own_chapter(p_id, uid);
+  if c.status = 'archived' then return jsonb_build_object('deleted', false); end if;
+  if c.status in ('draft') and not exists (select 1 from public.review_log where target_type = 'chapter' and target_id = c.id) then
+    select coalesce(jsonb_agg(path), '[]') into v_paths from public.chapter_pages where chapter_id = c.id;
+    delete from public.chapters where id = c.id;
+    return jsonb_build_object('deleted', true, 'paths', v_paths);
+  end if;
+  update public.chapters set status = 'archived' where id = c.id;
+  insert into public.review_log(target_type, target_id, target_title, manga_id, publisher_id, actor_id, event, reason)
+  select 'chapter', c.id, 'الفصل ' || public._num(c.number), m.id, m.publisher_id, uid, 'deleted', 'حذفه الناشر' from public.mangas m where m.id = c.manga_id;
+  return jsonb_build_object('deleted', false, 'archived', true);
+end $$;
+-- =====================================================================
+--  الجزء 7: المراجعة، الأرشيف، البلاغات، الإشراف على التعليقات (للطاقم فقط)
+-- =====================================================================
+
+-- أصوات الجولة الحالية: كل شيء بعد آخر (إرسال/إعادة إرسال/استعادة)
+create or replace function public._votes(p_type text, p_id uuid) returns jsonb
+language sql stable security definer set search_path = public, extensions, pg_temp as $$
+  with r as (
+    select coalesce(max(id), 0) rid from public.review_log
+     where target_type = p_type and target_id = p_id and event in ('submitted', 'resubmitted', 'restored'))
+  select jsonb_build_object(
+    'approvals', count(*) filter (where l.event = 'approved'),
+    'negatives', count(*) filter (where l.event in ('rejected', 'changes_requested')),
+    'required', public._setting_int('required_approvals', 1),
+    'mine', (select l2.event from public.review_log l2 where l2.target_type = p_type and l2.target_id = p_id and l2.id > (select rid from r)
+              and l2.actor_id = auth.uid() and l2.event in ('approved', 'rejected', 'changes_requested') limit 1),
+    'by', coalesce(jsonb_agg(jsonb_build_object('name', (select display_name from public.profiles where id = l.actor_id), 'event', l.event, 'reason', l.reason)) filter (where l.id is not null), '[]'))
+    from r left join public.review_log l on l.target_type = p_type and l.target_id = p_id and l.id > r.rid and l.event in ('approved', 'rejected', 'changes_requested')
+$$;
+
+-- ملف الناشر للمراجع: الموثوقية، القبول والرفض، البلاغات المثبتة
+create or replace function public._pub_block(p_pub uuid) returns jsonb
+language sql stable security definer set search_path = public, extensions, pg_temp as $$
+  select jsonb_build_object(
+    'id', p.id, 'name', p.display_name, 'username', p.username, 'avatar', p.avatar_path, 'team', p.team_name,
+    'trust', coalesce(p.trust_override, p.trust_auto), 'trust_auto', p.trust_auto, 'trust_override', p.trust_override,
+    'trust_override_reason', p.trust_override_reason, 'stats', public._pub_stats(p.id), 'joined', p.created_at,
+    'recent', coalesce((select jsonb_agg(jsonb_build_object('type', l.target_type, 'title', l.target_title, 'event', l.event, 'reason', l.reason, 'category', l.category, 'at', l.created_at) order by l.id desc)
+                          from (select * from public.review_log where publisher_id = p.id and final order by id desc limit 10) l), '[]'),
+    'confirmed_reports', coalesce((select jsonb_agg(jsonb_build_object('label', r.target_label, 'reason', r.reason, 'note', r.handled_note, 'at', r.handled_at) order by r.handled_at desc)
+                          from (select * from public.reports where publisher_id = p.id and status = 'confirmed' order by handled_at desc limit 5) r), '[]'))
+    from public.profiles p where p.id = p_pub
+$$;
+
+-- ---------- طابور المراجعة ----------
+create or replace function public.rev_queue(p_type text default 'all', p_publisher uuid default null,
+  p_from timestamptz default null, p_to timestamptz default null, p_page int default 1) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := public._need_role('owner', 'reviewer'); v_per int := 20; v_off int := (greatest(coalesce(p_page, 1), 1) - 1) * 20; items jsonb; total int; cm int; cc int;
+begin
+  with q as (
+    select 'manga'::text as type, m.id, m.title, m.submitted_at as at, m.publisher_id, m.id as manga_id, null::numeric as number,
+           (select count(*) from public.chapters c where c.manga_id = m.id and c.status = 'pending') as pend, m.cover_path
+      from public.mangas m where m.status = 'pending'
+    union all
+    select 'chapter', c.id, m.title, c.submitted_at, m.publisher_id, m.id, c.number, c.pages_count, m.cover_path
+      from public.chapters c join public.mangas m on m.id = c.manga_id where c.status = 'pending' and m.status = 'approved')
+  select count(*), count(*) filter (where type = 'manga'), count(*) filter (where type = 'chapter') into total, cm, cc from q
+   where (p_type in ('all', type)) and (p_publisher is null or publisher_id = p_publisher)
+     and (p_from is null or at >= p_from) and (p_to is null or at <= p_to);
+  with q as (
+    select 'manga'::text as type, m.id, m.title, m.submitted_at as at, m.publisher_id, m.id as manga_id, null::numeric as number,
+           (select count(*) from public.chapters c where c.manga_id = m.id and c.status = 'pending') as pend, m.cover_path
+      from public.mangas m where m.status = 'pending'
+    union all
+    select 'chapter', c.id, m.title, c.submitted_at, m.publisher_id, m.id, c.number, c.pages_count, m.cover_path
+      from public.chapters c join public.mangas m on m.id = c.manga_id where c.status = 'pending' and m.status = 'approved')
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'type', z.type, 'id', z.id, 'title', z.title, 'number', z.number, 'at', z.at, 'cover', z.cover_path, 'manga_id', z.manga_id,
+      'count', z.pend,
+      'publisher', jsonb_build_object('id', p.id, 'name', p.display_name, 'team', p.team_name, 'trust', coalesce(p.trust_override, p.trust_auto)),
+      'votes', public._votes(z.type, z.id), 'mine', z.publisher_id = uid) order by z.at), '[]') into items from (
+    select * from q where (p_type in ('all', type)) and (p_publisher is null or publisher_id = p_publisher)
+       and (p_from is null or at >= p_from) and (p_to is null or at <= p_to)
+     order by at limit v_per offset v_off) z join public.profiles p on p.id = z.publisher_id;
+  return jsonb_build_object('items', items, 'total', total, 'manga', cm, 'chapter', cc);
+end $$;
+
+create or replace function public.rev_detail(p_type text, p_id uuid) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := public._need_role('owner', 'reviewer'); m public.mangas; ch public.chapters;
+begin
+  if p_type = 'manga' then
+    select * into m from public.mangas where id = p_id;
+    if not found then return null; end if;
+    return jsonb_build_object('type', 'manga', 'status', m.status,
+      'manga', jsonb_build_object('id', m.id, 'title', m.title, 'alt_titles', to_jsonb(m.alt_titles), 'description', m.description, 'author', m.author, 'artist', m.artist,
+        'genres', to_jsonb(m.genres), 'work_status', m.work_status, 'language', m.language, 'team', m.team_name, 'extra', m.extra, 'cover', m.cover_path,
+        'archive_kind', m.archive_kind, 'archive_reason', m.archive_reason, 'submitted_at', m.submitted_at),
+      'chapters', coalesce((select jsonb_agg(jsonb_build_object('id', c.id, 'number', c.number, 'title', c.title, 'status', c.status, 'pages', c.pages_count,
+          'preview', (select coalesce(jsonb_agg(path order by position), '[]') from (select path, position from public.chapter_pages where chapter_id = c.id order by position limit 6) pp))
+          order by c.number) from public.chapters c where c.manga_id = m.id and c.status <> 'archived'), '[]'),
+      'publisher', public._pub_block(m.publisher_id),
+      'votes', public._votes('manga', m.id), 'can_decide', m.status = 'pending' and (m.publisher_id <> uid or public._role() = 'owner'),
+      'history', coalesce((select jsonb_agg(jsonb_build_object('type', l.target_type, 'title', l.target_title, 'event', l.event, 'reason', l.reason, 'category', l.category, 'final', l.final, 'at', l.created_at,
+          'by', (select display_name from public.profiles where id = l.actor_id)) order by l.id desc) from public.review_log l where l.manga_id = m.id), '[]'),
+      'reports', coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'reason', r.reason, 'status', r.status, 'details', r.details, 'at', r.created_at) order by r.created_at desc)
+          from public.reports r where r.manga_id = m.id and r.status in ('new', 'reviewing', 'confirmed')), '[]'));
+  elsif p_type = 'chapter' then
+    select * into ch from public.chapters where id = p_id;
+    if not found then return null; end if;
+    select * into m from public.mangas where id = ch.manga_id;
+    return jsonb_build_object('type', 'chapter', 'status', ch.status,
+      'chapter', jsonb_build_object('id', ch.id, 'number', ch.number, 'title', ch.title, 'language', ch.language, 'pages', ch.pages_count, 'submitted_at', ch.submitted_at, 'reason', ch.reject_reason),
+      'manga', public._mcard(m) || jsonb_build_object('status', m.status, 'description', m.description),
+      'pages', coalesce((select jsonb_agg(jsonb_build_object('path', path, 'w', width, 'h', height) order by position) from public.chapter_pages where chapter_id = ch.id), '[]'),
+      'duplicates', coalesce((select jsonb_agg(jsonb_build_object('chapter_id', x.id, 'number', x.number, 'manga_id', x.manga_id, 'manga', mm.title))
+          from public.chapters x join public.mangas mm on mm.id = x.manga_id where x.id <> ch.id and x.pages_digest = ch.pages_digest and x.status <> 'archived' and ch.pages_digest is not null), '[]'),
+      'publisher', public._pub_block(m.publisher_id),
+      'votes', public._votes('chapter', ch.id), 'can_decide', ch.status = 'pending' and m.status = 'approved' and (m.publisher_id <> uid or public._role() = 'owner'),
+      'history', coalesce((select jsonb_agg(jsonb_build_object('event', l.event, 'reason', l.reason, 'category', l.category, 'final', l.final, 'at', l.created_at,
+          'by', (select display_name from public.profiles where id = l.actor_id)) order by l.id desc) from public.review_log l where l.target_type = 'chapter' and l.target_id = ch.id), '[]'),
+      'reports', coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'reason', r.reason, 'status', r.status, 'details', r.details, 'at', r.created_at) order by r.created_at desc)
+          from public.reports r where r.target_type = 'chapter' and r.target_id = ch.id and r.status in ('new', 'reviewing', 'confirmed')), '[]'));
+  end if;
+  return null;
+end $$;
+
+-- ---------- قرار المراجعة ----------
+-- p_decision: approved | rejected | changes_requested  (السبب إلزامي للرفض وطلب التعديل)
+create or replace function public.rev_decide(p_type text, p_id uuid, p_decision text, p_reason text default null,
+  p_category text default null, p_with_chapters boolean default true) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare
+  uid uuid := public._need_role('owner', 'reviewer'); v_role text := public._role(); m public.mangas; c public.chapters; v_pub uuid; v_title text; v_status text;
+  v_reason text := btrim(coalesce(p_reason, '')); v_cat text := nullif(btrim(coalesce(p_category, '')), ''); v_req int := greatest(public._setting_int('required_approvals', 1), 1);
+  v_votes jsonb; v_ap int; v_neg int; v_resolved boolean; ch record; v_min int := public._setting_int('min_pages', 1); v_n int;
+begin
+  if p_decision not in ('approved', 'rejected', 'changes_requested') then perform public._fail('BAD_DECISION', 'قرار غير صالح.'); end if;
+  if p_decision <> 'approved' and char_length(v_reason) < 5 then perform public._fail('REASON_REQUIRED', 'سبب الرفض أو طلب التعديل إلزامي (5 أحرف على الأقل).'); end if;
+  if v_cat is not null and v_cat not in ('quality', 'violation', 'incomplete', 'other') then perform public._fail('BAD_CATEGORY', 'تصنيف السبب غير صالح.'); end if;
+  if p_decision = 'rejected' and v_cat is null then v_cat := 'other'; end if;
+  if p_decision <> 'rejected' then v_cat := null; end if;
+  if p_type = 'manga' then
+    select * into m from public.mangas where id = p_id for update;
+    if not found then perform public._fail('NOT_FOUND', 'المانجا غير موجودة.'); end if;
+    v_pub := m.publisher_id; v_title := m.title; v_status := m.status;
+  elsif p_type = 'chapter' then
+    select * into c from public.chapters where id = p_id for update;
+    if not found then perform public._fail('NOT_FOUND', 'الفصل غير موجود.'); end if;
+    select * into m from public.mangas where id = c.manga_id for update;
+    v_pub := m.publisher_id; v_status := c.status;
+    v_title := m.title || ' — الفصل ' || public._num(c.number);
+    if m.status <> 'approved' then perform public._fail('MANGA_NOT_APPROVED', 'اقبل المانجا أولاً قبل مراجعة فصولها.'); end if;
+  else
+    perform public._fail('BAD_TYPE', 'نوع غير صالح.');
+  end if;
+  if v_status <> 'pending' then perform public._fail('BAD_STATE', 'هذا العنصر ليس بانتظار المراجعة.'); end if;
+  if v_pub = uid and v_role <> 'owner' then perform public._fail('SELF_REVIEW', 'لا يمكنك مراجعة أعمالك. اترك ذلك لمراجع آخر.'); end if;
+  v_votes := public._votes(p_type, p_id);
+  if v_votes ->> 'mine' is not null and v_role <> 'owner' then perform public._fail('ALREADY_VOTED', 'سجّلت قرارك على هذا العنصر مسبقاً.'); end if;
+  if p_type = 'manga' and p_decision = 'approved' then
+    select count(*) into v_n from public.chapters where manga_id = m.id and status in ('pending', 'published') and pages_count >= v_min and pages_count > 0;
+    if v_n = 0 then perform public._fail('NO_CONTENT', 'لا يمكن قبول مانجا بدون فصل فعلي يحتوي صفحات.'); end if;
+  end if;
+  if p_type = 'chapter' and p_decision = 'approved' and c.pages_count = 0 then perform public._fail('NO_CONTENT', 'لا يمكن قبول فصل فارغ.'); end if;
+
+  insert into public.review_log(target_type, target_id, target_title, manga_id, publisher_id, actor_id, event, reason, category)
+  values (p_type, p_id, v_title, m.id, v_pub, uid, p_decision, nullif(v_reason, ''), v_cat);
+  v_votes := public._votes(p_type, p_id);
+  v_ap := (v_votes ->> 'approvals')::int; v_neg := (v_votes ->> 'negatives')::int;
+  v_resolved := v_role = 'owner' or (p_decision = 'approved' and v_ap >= v_req) or (p_decision <> 'approved' and v_neg >= v_req);
+  if not v_resolved then
+    return jsonb_build_object('resolved', false, 'votes', v_votes);
+  end if;
+  update public.review_log set final = true where id = (select max(id) from public.review_log where target_type = p_type and target_id = p_id and actor_id = uid and event = p_decision);
+
+  if p_type = 'manga' then
+    if p_decision = 'approved' then
+      update public.mangas set status = 'approved', approved_at = now() where id = m.id;
+      if p_with_chapters then
+        for ch in select * from public.chapters where manga_id = m.id and status = 'pending' and pages_count > 0 loop
+          perform public._publish_chapter(ch.id);
+          insert into public.review_log(target_type, target_id, target_title, manga_id, publisher_id, actor_id, event, final)
+          values ('chapter', ch.id, m.title || ' — الفصل ' || public._num(ch.number), m.id, v_pub, uid, 'approved', true);
+        end loop;
+      end if;
+      perform public._refresh_manga(m.id);
+    elsif p_decision = 'rejected' then
+      update public.mangas set status = 'archived', archive_kind = 'rejected', archive_reason = v_reason, archived_at = now(), archived_by = uid, featured = false where id = m.id;
+      update public.chapters set status = 'rejected', reject_reason = v_reason where manga_id = m.id and status = 'pending';
+    else
+      update public.mangas set status = 'changes_requested' where id = m.id;
+      update public.chapters set status = 'changes_requested', reject_reason = v_reason where manga_id = m.id and status = 'pending';
+    end if;
+  else
+    if p_decision = 'approved' then
+      perform public._publish_chapter(c.id);
+    elsif p_decision = 'rejected' then
+      update public.chapters set status = 'rejected', reject_reason = v_reason where id = c.id;
+    else
+      update public.chapters set status = 'changes_requested', reject_reason = v_reason where id = c.id;
+    end if;
+  end if;
+
+  perform public._notify(v_pub, 'review_result',
+    case p_decision when 'approved' then 'تم قبول «' || v_title || '»' when 'rejected' then 'تم رفض «' || v_title || '»' else 'مطلوب تعديل على «' || v_title || '»' end,
+    case when p_decision = 'approved' then 'أصبح العمل منشوراً.' else 'السبب: ' || v_reason end,
+    case when p_type = 'manga' then '#/dash/manga/' || m.id::text else '#/dash/chapter/' || p_id::text end);
+  perform public._recompute_trust(v_pub);
+  return jsonb_build_object('resolved', true, 'status', case p_decision when 'approved' then 'approved' when 'rejected' then 'rejected' else 'changes_requested' end);
+end $$;
+
+-- سجل قرارات المراجعة
+create or replace function public.rev_history(p_decision text default 'all', p_publisher uuid default null, p_type text default 'all',
+  p_from timestamptz default null, p_to timestamptz default null, p_page int default 1) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare v_per int := 30; v_off int := (greatest(coalesce(p_page, 1), 1) - 1) * 30; items jsonb; total int;
+begin
+  perform public._need_role('owner', 'reviewer');
+  select count(*) into total from public.review_log l
+   where l.event in ('approved', 'rejected', 'changes_requested', 'auto_approved', 'restored', 'archived', 'deleted')
+     and (p_decision = 'all' or l.event = p_decision) and (p_type = 'all' or l.target_type = p_type)
+     and (p_publisher is null or l.publisher_id = p_publisher) and (p_from is null or l.created_at >= p_from) and (p_to is null or l.created_at <= p_to);
+  select coalesce(jsonb_agg(jsonb_build_object('id', l.id, 'type', l.target_type, 'target_id', l.target_id, 'title', l.target_title, 'manga_id', l.manga_id,
+      'event', l.event, 'reason', l.reason, 'category', l.category, 'final', l.final, 'at', l.created_at,
+      'publisher', (select display_name from public.profiles where id = l.publisher_id), 'publisher_id', l.publisher_id,
+      'by', (select display_name from public.profiles where id = l.actor_id)) order by l.id desc), '[]') into items from (
+    select * from public.review_log l
+     where l.event in ('approved', 'rejected', 'changes_requested', 'auto_approved', 'restored', 'archived', 'deleted')
+       and (p_decision = 'all' or l.event = p_decision) and (p_type = 'all' or l.target_type = p_type)
+       and (p_publisher is null or l.publisher_id = p_publisher) and (p_from is null or l.created_at >= p_from) and (p_to is null or l.created_at <= p_to)
+     order by l.id desc limit v_per offset v_off) l;
+  return jsonb_build_object('items', items, 'total', total);
+end $$;
+
+-- ---------- الأرشيف ----------
+create or replace function public.archive_list(p_q text default '', p_kind text default 'all', p_page int default 1) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare v_per int := 20; v_off int := (greatest(coalesce(p_page, 1), 1) - 1) * 20; items jsonb; total int; v_q text := public._like_esc(public._norm(p_q));
+begin
+  perform public._need_role('owner', 'reviewer');
+  select count(*) into total from public.mangas m where m.status = 'archived' and (p_kind = 'all' or m.archive_kind = p_kind) and (v_q = '' or m.search_text like '%' || v_q || '%');
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'id', m.id, 'title', m.title, 'cover', m.cover_path, 'kind', m.archive_kind, 'reason', m.archive_reason, 'archived_at', m.archived_at,
+      'archived_by', (select display_name from public.profiles where id = m.archived_by),
+      'publisher', jsonb_build_object('id', p.id, 'name', p.display_name, 'team', p.team_name, 'trust', coalesce(p.trust_override, p.trust_auto)),
+      'chapters', (select count(*) from public.chapters c where c.manga_id = m.id and c.status <> 'archived'),
+      'history', coalesce((select jsonb_agg(jsonb_build_object('event', l.event, 'reason', l.reason, 'category', l.category, 'at', l.created_at, 'by', (select display_name from public.profiles where id = l.actor_id)) order by l.id desc)
+                           from public.review_log l where l.manga_id = m.id and l.target_type = 'manga'), '[]')) order by m.archived_at desc), '[]') into items from (
+    select * from public.mangas m where m.status = 'archived' and (p_kind = 'all' or m.archive_kind = p_kind) and (v_q = '' or m.search_text like '%' || v_q || '%')
+     order by archived_at desc limit v_per offset v_off) m join public.profiles p on p.id = m.publisher_id;
+  return jsonb_build_object('items', items, 'total', total);
+end $$;
+
+create or replace function public.archive_restore(p_id uuid) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := public._need_role('owner', 'reviewer'); m public.mangas; v_n int; v_min int := public._setting_int('min_pages', 1);
+begin
+  select * into m from public.mangas where id = p_id for update;
+  if not found or m.status <> 'archived' then perform public._fail('NOT_FOUND', 'المانجا ليست في الأرشيف.'); end if;
+  select count(*) into v_n from public.chapters where manga_id = m.id and status <> 'archived' and pages_count >= v_min and pages_count > 0;
+  if v_n = 0 then perform public._fail('NO_CONTENT', 'لا يمكن إعادتها للمراجعة: ليس فيها فصل فعلي.'); end if;
+  update public.chapters set status = 'pending', submitted_at = now(), reject_reason = null
+   where manga_id = m.id and status in ('rejected', 'changes_requested', 'draft') and pages_count >= v_min and pages_count > 0;
+  update public.mangas set status = 'pending', submitted_at = now(), archive_kind = null, archive_reason = null, archived_at = null, archived_by = null where id = m.id;
+  insert into public.review_log(target_type, target_id, target_title, manga_id, publisher_id, actor_id, event, reason)
+  values ('manga', m.id, m.title, m.id, m.publisher_id, uid, 'restored', 'أُعيدت من الأرشيف للمراجعة');
+  perform public._audit('archive.restore', 'manga', m.id::text, jsonb_build_object('status', 'archived'), jsonb_build_object('status', 'pending'), null);
+  perform public._notify(m.publisher_id, 'review_result', 'أُعيدت «' || m.title || '» للمراجعة', 'أعادها الطاقم من الأرشيف إلى طابور المراجعة.', '#/dash/manga/' || m.id::text);
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- الحذف النهائي: للمالك فقط، ويرجع مسارات الملفات لحذفها من التخزين
+create or replace function public.archive_purge(p_id uuid) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := public._need_role('owner'); m public.mangas; v_paths jsonb;
+begin
+  select * into m from public.mangas where id = p_id for update;
+  if not found or m.status <> 'archived' then perform public._fail('NOT_FOUND', 'يمكن حذف المانجا نهائياً من الأرشيف فقط.'); end if;
+  select jsonb_build_object('covers', coalesce(jsonb_agg(distinct m.cover_path) filter (where m.cover_path is not null), '[]'),
+    'pages', coalesce((select jsonb_agg(cp.path) from public.chapter_pages cp join public.chapters c on c.id = cp.chapter_id where c.manga_id = m.id), '[]')) into v_paths;
+  perform public._audit('manga.purge', 'manga', m.id::text, jsonb_build_object('title', m.title, 'publisher_id', m.publisher_id, 'reason', m.archive_reason), null, 'حذف نهائي من الأرشيف');
+  insert into public.review_log(target_type, target_id, target_title, manga_id, publisher_id, actor_id, event, reason)
+  values ('manga', m.id, m.title, m.id, m.publisher_id, uid, 'deleted', 'حذف نهائي من الأرشيف');
+  delete from public.mangas where id = m.id;
+  return jsonb_build_object('ok', true, 'paths', v_paths);
+end $$;
+
+-- ---------- البلاغات ----------
+create or replace function public.report_list(p_status text default 'open', p_type text default 'all', p_page int default 1) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare v_per int := 25; v_off int := (greatest(coalesce(p_page, 1), 1) - 1) * 25; items jsonb; total int;
+begin
+  perform public._need_role('owner', 'reviewer');
+  select count(*) into total from public.reports r
+   where (p_status = 'all' or (p_status = 'open' and r.status in ('new', 'reviewing')) or r.status = p_status) and (p_type = 'all' or r.target_type = p_type);
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'id', r.id, 'type', r.target_type, 'target_id', r.target_id, 'label', r.target_label, 'manga_id', r.manga_id, 'reason', r.reason, 'details', r.details, 'evidence', r.evidence,
+      'status', r.status, 'at', r.created_at, 'handled_note', r.handled_note, 'handled_at', r.handled_at,
+      'handled_by', (select display_name from public.profiles where id = r.handled_by),
+      'reporter', case when r.reporter_id is null then null else (select jsonb_build_object('id', u.id, 'name', u.display_name) from public.profiles u where u.id = r.reporter_id) end,
+      'publisher', (select jsonb_build_object('id', u.id, 'name', u.display_name) from public.profiles u where u.id = r.publisher_id),
+      'same_target', (select count(*) from public.reports r2 where r2.target_type = r.target_type and r2.target_id = r.target_id)) order by r.created_at desc), '[]') into items from (
+    select * from public.reports r
+     where (p_status = 'all' or (p_status = 'open' and r.status in ('new', 'reviewing')) or r.status = p_status) and (p_type = 'all' or r.target_type = p_type)
+     order by r.created_at desc limit v_per offset v_off) r;
+  return jsonb_build_object('items', items, 'total', total);
+end $$;
+
+-- تغيير حالة البلاغ. لا يوجد حذف تلقائي: التثبيت يسجّل فقط ويؤثر على موثوقية الناشر
+create or replace function public.report_set_status(p_id uuid, p_status text, p_note text default null) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := public._need_role('owner', 'reviewer'); r public.reports; v_note text := btrim(coalesce(p_note, ''));
+begin
+  if p_status not in ('reviewing', 'confirmed', 'unconfirmed', 'closed') then perform public._fail('BAD_STATUS', 'حالة بلاغ غير صالحة.'); end if;
+  if p_status in ('confirmed', 'unconfirmed') and char_length(v_note) < 5 then perform public._fail('NOTE_REQUIRED', 'اكتب ملاحظة التحقق (5 أحرف على الأقل).'); end if;
+  select * into r from public.reports where id = p_id for update;
+  if not found then perform public._fail('NOT_FOUND', 'البلاغ غير موجود.'); end if;
+  update public.reports set status = p_status, handled_by = uid, handled_at = now(), handled_note = nullif(v_note, '') where id = p_id;
+  perform public._audit('report.' || p_status, 'report', p_id::text, jsonb_build_object('status', r.status), jsonb_build_object('status', p_status, 'target', r.target_type || ':' || r.target_id::text), v_note);
+  if p_status = 'confirmed' and r.publisher_id is not null then
+    perform public._notify(r.publisher_id, 'publisher_activity', 'تم التحقق من بلاغ يخص أحد أعمالك', 'بخصوص «' || coalesce(r.target_label, '') || '». تواصل مع الإدارة إن أردت التوضيح.', '#/dash');
+    perform public._recompute_trust(r.publisher_id);
+  elsif r.publisher_id is not null then
+    perform public._recompute_trust(r.publisher_id);
+  end if;
+  if r.reporter_id is not null and p_status in ('confirmed', 'unconfirmed', 'closed') then
+    perform public._notify(r.reporter_id, 'system', 'تمت معالجة بلاغك', 'بلاغك بخصوص «' || coalesce(r.target_label, '') || '» ' ||
+      case p_status when 'confirmed' then 'تم التحقق منه. شكراً لك.' when 'unconfirmed' then 'لم نتمكن من تثبيته بعد الفحص.' else 'أُغلق.' end, null);
+  end if;
+  return jsonb_build_object('ok', true, 'status', p_status);
+end $$;
+
+-- ---------- الإشراف على التعليقات ----------
+create or replace function public.comment_mod_list(p_filter text default 'reported', p_page int default 1) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := public._need_role('owner', 'reviewer'); v_per int := 25; v_off int := (greatest(coalesce(p_page, 1), 1) - 1) * 25; items jsonb; total int;
+begin
+  select count(*) into total from public.comments c
+   where case p_filter when 'hidden' then c.hidden
+           when 'reported' then exists (select 1 from public.reports r where r.target_type = 'comment' and r.target_id = c.id and r.status in ('new', 'reviewing'))
+           else true end;
+  select coalesce(jsonb_agg(public._comment_json(c, uid, true) || jsonb_build_object(
+      'manga_title', (select title from public.mangas where id = c.manga_id),
+      'reports', (select count(*) from public.reports r where r.target_type = 'comment' and r.target_id = c.id and r.status in ('new', 'reviewing'))) order by c.created_at desc), '[]') into items from (
+    select * from public.comments c
+     where case p_filter when 'hidden' then c.hidden
+             when 'reported' then exists (select 1 from public.reports r where r.target_type = 'comment' and r.target_id = c.id and r.status in ('new', 'reviewing'))
+             else true end
+     order by c.created_at desc limit v_per offset v_off) c;
+  return jsonb_build_object('items', items, 'total', total);
+end $$;
+
+create or replace function public.comment_hide(p_id uuid, p_reason text) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := public._need_role('owner', 'reviewer'); c public.comments; v_reason text := btrim(coalesce(p_reason, ''));
+begin
+  if char_length(v_reason) < 3 then perform public._fail('REASON_REQUIRED', 'اكتب سبب الإخفاء.'); end if;
+  select * into c from public.comments where id = p_id;
+  if not found then perform public._fail('NOT_FOUND', 'التعليق غير موجود.'); end if;
+  update public.comments set hidden = true, hidden_by = uid, hidden_reason = v_reason, hidden_at = now() where id = p_id;
+  perform public._audit('comment.hide', 'comment', p_id::text, jsonb_build_object('body', left(c.body, 200)), null, v_reason);
+  return jsonb_build_object('ok', true);
+end $$;
+
+create or replace function public.comment_unhide(p_id uuid) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := public._need_role('owner', 'reviewer');
+begin
+  update public.comments set hidden = false, hidden_by = null, hidden_reason = null, hidden_at = null where id = p_id;
+  perform public._audit('comment.unhide', 'comment', p_id::text, null, null, null);
+  return jsonb_build_object('ok', true);
+end $$;
+-- =====================================================================
+--  الجزء 8: لوحة المالك. كل دالة هنا تتحقق من دور المالك داخل القاعدة وتسجّل في سجل العمليات.
+-- =====================================================================
+
+create or replace function public.admin_users(p_q text default '', p_role text default 'all', p_page int default 1) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare v_per int := 30; v_off int := (greatest(coalesce(p_page, 1), 1) - 1) * 30; items jsonb; total int; v_q text := public._like_esc(lower(btrim(coalesce(p_q, ''))));
+begin
+  perform public._need_role('owner');
+  select count(*) into total from public.profiles p join auth.users u on u.id = p.id
+   where (p_role = 'all' or p.role = p_role)
+     and (v_q = '' or lower(p.display_name) like '%' || v_q || '%' or p.username like '%' || v_q || '%' or lower(u.email) like '%' || v_q || '%');
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'id', x.id, 'username', x.username, 'name', x.display_name, 'email', x.email, 'role', x.role, 'created_at', x.created_at, 'last_seen', x.last_seen,
+      'suspended', x.suspended_until is not null and x.suspended_until > now(), 'suspended_until', x.suspended_until, 'suspend_reason', x.suspend_reason,
+      'mangas', (select count(*) from public.mangas where publisher_id = x.id),
+      'comments', (select count(*) from public.comments where user_id = x.id)) order by x.created_at desc), '[]') into items from (
+    select p.*, u.email from public.profiles p join auth.users u on u.id = p.id
+     where (p_role = 'all' or p.role = p_role)
+       and (v_q = '' or lower(p.display_name) like '%' || v_q || '%' or p.username like '%' || v_q || '%' or lower(u.email) like '%' || v_q || '%')
+     order by p.created_at desc limit v_per offset v_off) x;
+  return jsonb_build_object('items', items, 'total', total);
+end $$;
+
+create or replace function public.admin_set_role(p_user uuid, p_role text, p_reason text default null) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := public._need_role('owner'); t public.profiles;
+begin
+  if p_role not in ('reviewer', 'publisher', 'user') then perform public._fail('BAD_ROLE', 'رتبة غير صالحة. رتبة المالك لا تُمنح.'); end if;
+  select * into t from public.profiles where id = p_user for update;
+  if not found then perform public._fail('NOT_FOUND', 'المستخدم غير موجود.'); end if;
+  if t.role = 'owner' then perform public._fail('FORBIDDEN', 'لا يمكن تغيير رتبة المالك.'); end if;
+  perform set_config('mw.priv', '1', true);
+  update public.profiles set role = p_role where id = p_user;
+  perform public._audit('user.role', 'user', p_user::text, jsonb_build_object('role', t.role), jsonb_build_object('role', p_role), p_reason);
+  perform public._notify(p_user, 'system', 'تغيّرت رتبتك', 'رتبتك الآن: ' || case p_role when 'reviewer' then 'مراجع' when 'publisher' then 'ناشر' else 'مستخدم' end, null);
+  return jsonb_build_object('ok', true, 'role', p_role);
+end $$;
+
+-- p_hours: 0 = رفع الإيقاف، null = إيقاف مفتوح
+create or replace function public.admin_suspend(p_user uuid, p_hours int, p_reason text default null) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := public._need_role('owner'); t public.profiles; v_until timestamptz;
+begin
+  select * into t from public.profiles where id = p_user for update;
+  if not found then perform public._fail('NOT_FOUND', 'المستخدم غير موجود.'); end if;
+  if t.role = 'owner' then perform public._fail('FORBIDDEN', 'لا يمكن إيقاف المالك.'); end if;
+  if coalesce(p_hours, 1) <> 0 and char_length(btrim(coalesce(p_reason, ''))) < 3 then perform public._fail('REASON_REQUIRED', 'اكتب سبب الإيقاف.'); end if;
+  v_until := case when p_hours is null then now() + interval '100 years' when p_hours = 0 then null else now() + make_interval(hours => least(p_hours, 24 * 365)) end;
+  perform set_config('mw.priv', '1', true);
+  update public.profiles set suspended_until = v_until, suspend_reason = case when v_until is null then null else btrim(p_reason) end where id = p_user;
+  perform public._audit(case when v_until is null then 'user.unsuspend' else 'user.suspend' end, 'user', p_user::text,
+    jsonb_build_object('suspended_until', t.suspended_until), jsonb_build_object('suspended_until', v_until), p_reason);
+  return jsonb_build_object('ok', true, 'suspended_until', v_until);
+end $$;
+
+-- ---------- الدعوات ----------
+create or replace function public.invite_create(p_role text, p_note text default '', p_days int default 7) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := public._need_role('owner'); v_code text; v_id uuid; v_exp timestamptz;
+begin
+  if p_role not in ('reviewer', 'publisher', 'user') then perform public._fail('BAD_ROLE', 'رتبة الدعوة غير صالحة.'); end if;
+  v_exp := now() + make_interval(days => least(greatest(coalesce(p_days, 7), 1), 90));
+  v_code := upper(encode(extensions.gen_random_bytes(10), 'hex'));
+  insert into public.invites(code_hash, role, note, created_by, expires_at)
+  values (encode(extensions.digest(v_code, 'sha256'), 'hex'), p_role, left(btrim(coalesce(p_note, '')), 80), uid, v_exp) returning id into v_id;
+  perform public._audit('invite.create', 'invite', v_id::text, null, jsonb_build_object('role', p_role), p_note);
+  return jsonb_build_object('id', v_id, 'role', p_role, 'expires_at', v_exp,
+    'code', substr(v_code, 1, 5) || '-' || substr(v_code, 6, 5) || '-' || substr(v_code, 11, 5) || '-' || substr(v_code, 16, 5));
+end $$;
+
+create or replace function public.invite_list() returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+begin
+  perform public._need_role('owner');
+  return coalesce((select jsonb_agg(jsonb_build_object('id', i.id, 'role', i.role, 'note', i.note, 'created_at', i.created_at, 'expires_at', i.expires_at,
+      'used', i.used_at is not null, 'used_by', (select display_name from public.profiles where id = i.used_by), 'revoked', i.revoked_at is not null,
+      'expired', i.used_at is null and i.revoked_at is null and i.expires_at <= now()) order by i.created_at desc)
+    from (select * from public.invites order by created_at desc limit 100) i), '[]'::jsonb);
+end $$;
+
+create or replace function public.invite_revoke(p_id uuid) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+begin
+  perform public._need_role('owner');
+  update public.invites set revoked_at = now() where id = p_id and used_at is null and revoked_at is null;
+  perform public._audit('invite.revoke', 'invite', p_id::text, null, null, null);
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- ---------- طلبات الانضمام كناشر ----------
+create or replace function public.pubreq_list() returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+begin
+  perform public._need_role('owner');
+  return coalesce((select jsonb_agg(jsonb_build_object('user_id', r.user_id, 'name', p.display_name, 'username', p.username, 'message', r.message, 'status', r.status, 'at', r.created_at, 'note', r.decision_note) order by (r.status = 'pending') desc, r.created_at desc)
+    from (select * from public.publisher_requests order by created_at desc limit 100) r join public.profiles p on p.id = r.user_id), '[]'::jsonb);
+end $$;
+
+create or replace function public.pubreq_decide(p_user uuid, p_approve boolean, p_note text default null) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := public._need_role('owner'); r public.publisher_requests;
+begin
+  select * into r from public.publisher_requests where user_id = p_user for update;
+  if not found or r.status <> 'pending' then perform public._fail('NOT_FOUND', 'لا يوجد طلب معلّق لهذا المستخدم.'); end if;
+  if not p_approve and char_length(btrim(coalesce(p_note, ''))) < 3 then perform public._fail('REASON_REQUIRED', 'اكتب سبب الرفض.'); end if;
+  update public.publisher_requests set status = case when p_approve then 'approved' else 'rejected' end, decided_by = uid, decided_at = now(), decision_note = nullif(btrim(coalesce(p_note, '')), '') where user_id = p_user;
+  if p_approve then
+    perform set_config('mw.priv', '1', true);
+    update public.profiles set role = 'publisher' where id = p_user and role = 'user';
+  end if;
+  perform public._audit('pubreq.' || case when p_approve then 'approve' else 'reject' end, 'user', p_user::text, null, null, p_note);
+  perform public._notify(p_user, 'system', case when p_approve then 'تم قبول طلبك كناشر' else 'لم يُقبل طلب النشر' end,
+    case when p_approve then 'يمكنك الآن إضافة مانجا من لوحة الناشر.' else coalesce(nullif(btrim(p_note), ''), '') end, case when p_approve then '#/dash' else null end);
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- ---------- إعدادات الموقع ----------
+create or replace function public.settings_get() returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+begin
+  perform public._need_role('owner');
+  return (select jsonb_object_agg(key, value) from public.site_settings where key <> 'ip_salt');
+end $$;
+
+create or replace function public.settings_set(p_key text, p_value jsonb) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := public._need_role('owner'); old jsonb; v jsonb := p_value;
+begin
+  if p_key not in ('site_name', 'open_signup', 'review_chapters', 'required_approvals', 'min_pages', 'max_pages', 'comments_enabled',
+                   'trust_purple_min', 'trust_green_min', 'trust_purple_rate', 'trust_green_rate', 'trust_red_strikes') then
+    perform public._fail('BAD_KEY', 'إعداد غير معروف.');
+  end if;
+  if p_key in ('open_signup', 'comments_enabled') and jsonb_typeof(v) <> 'boolean' then perform public._fail('BAD_VALUE', 'القيمة يجب أن تكون تشغيل أو إيقاف.'); end if;
+  if p_key = 'review_chapters' and (v #>> '{}') not in ('all', 'new_only') then perform public._fail('BAD_VALUE', 'قيمة غير صالحة.'); end if;
+  if p_key = 'site_name' and (jsonb_typeof(v) <> 'string' or char_length(v #>> '{}') not between 2 and 40) then perform public._fail('BAD_VALUE', 'اسم الموقع من 2 إلى 40 حرفاً.'); end if;
+  if p_key in ('required_approvals') and (jsonb_typeof(v) <> 'number' or (v #>> '{}')::numeric not between 1 and 5) then perform public._fail('BAD_VALUE', 'من 1 إلى 5.'); end if;
+  if p_key in ('min_pages') and (jsonb_typeof(v) <> 'number' or (v #>> '{}')::numeric not between 1 and 50) then perform public._fail('BAD_VALUE', 'من 1 إلى 50.'); end if;
+  if p_key in ('max_pages') and (jsonb_typeof(v) <> 'number' or (v #>> '{}')::numeric not between 5 and 500) then perform public._fail('BAD_VALUE', 'من 5 إلى 500.'); end if;
+  if p_key in ('trust_purple_min', 'trust_green_min', 'trust_red_strikes') and (jsonb_typeof(v) <> 'number' or (v #>> '{}')::numeric not between 1 and 500) then perform public._fail('BAD_VALUE', 'قيمة رقمية من 1 إلى 500.'); end if;
+  if p_key in ('trust_purple_rate', 'trust_green_rate') and (jsonb_typeof(v) <> 'number' or (v #>> '{}')::numeric not between 0.1 and 1) then perform public._fail('BAD_VALUE', 'نسبة من 0.1 إلى 1.'); end if;
+  select value into old from public.site_settings where key = p_key;
+  insert into public.site_settings(key, value, updated_by) values (p_key, v, uid)
+  on conflict (key) do update set value = excluded.value, updated_at = now(), updated_by = uid;
+  perform public._audit('settings.' || p_key, 'setting', p_key, to_jsonb(old), v, null);
+  -- تغيير عتبات الثقة يسري فوراً على كل الناشرين، لا عند قرارهم القادم فقط
+  if p_key like 'trust\_%' then perform public._recompute_trust(id) from public.profiles where role = 'publisher'; end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+create or replace function public.genre_set(p_name text, p_remove boolean default false) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := public._need_role('owner'); v_name text := btrim(coalesce(p_name, ''));
+begin
+  if char_length(v_name) < 2 or char_length(v_name) > 40 then perform public._fail('BAD_NAME', 'اسم التصنيف من 2 إلى 40 حرفاً.'); end if;
+  if p_remove then
+    if exists (select 1 from public.mangas where v_name = any(genres)) then perform public._fail('IN_USE', 'التصنيف مستخدم في مانجا موجودة ولا يمكن حذفه.'); end if;
+    delete from public.genres where name = v_name;
+  else
+    insert into public.genres(name, sort) values (v_name, (select coalesce(max(sort), 0) + 1 from public.genres)) on conflict do nothing;
+  end if;
+  perform public._audit('genre.' || case when p_remove then 'remove' else 'add' end, 'genre', v_name, null, null, null);
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- ---------- الناشرون والموثوقية ----------
+create or replace function public.admin_publishers(p_q text default '', p_trust text default 'all', p_page int default 1) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare v_per int := 30; v_off int := (greatest(coalesce(p_page, 1), 1) - 1) * 30; items jsonb; total int; v_q text := public._like_esc(lower(btrim(coalesce(p_q, ''))));
+begin
+  perform public._need_role('owner', 'reviewer');
+  select count(*) into total from public.profiles p where p.role = 'publisher' and (p_trust = 'all' or coalesce(p.trust_override, p.trust_auto) = p_trust)
+     and (v_q = '' or lower(p.display_name) like '%' || v_q || '%' or p.username like '%' || v_q || '%');
+  select coalesce(jsonb_agg(public._pub_block(x.id) || jsonb_build_object('mangas', (select count(*) from public.mangas where publisher_id = x.id)) order by x.created_at desc), '[]') into items from (
+    select * from public.profiles p where p.role = 'publisher' and (p_trust = 'all' or coalesce(p.trust_override, p.trust_auto) = p_trust)
+       and (v_q = '' or lower(p.display_name) like '%' || v_q || '%' or p.username like '%' || v_q || '%')
+     order by p.created_at desc limit v_per offset v_off) x;
+  return jsonb_build_object('items', items, 'total', total);
+end $$;
+
+-- تعديل الموثوقية يدوياً (المالك فقط، بسبب مكتوب). p_level = null يعيد الحساب التلقائي.
+create or replace function public.trust_override(p_user uuid, p_level text, p_reason text) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := public._need_role('owner'); t public.profiles; v_reason text := btrim(coalesce(p_reason, ''));
+begin
+  if p_level is not null and p_level not in ('white', 'purple', 'green', 'red') then perform public._fail('BAD_LEVEL', 'مستوى غير صالح.'); end if;
+  if char_length(v_reason) < 5 then perform public._fail('REASON_REQUIRED', 'سبب التعديل إلزامي (5 أحرف على الأقل).'); end if;
+  select * into t from public.profiles where id = p_user for update;
+  if not found or t.role <> 'publisher' then perform public._fail('NOT_FOUND', 'هذا ليس حساب ناشر.'); end if;
+  perform set_config('mw.priv', '1', true);
+  update public.profiles set trust_override = p_level, trust_override_reason = case when p_level is null then null else v_reason end,
+         trust_override_by = uid, trust_override_at = now() where id = p_user;
+  perform public._audit('trust.override', 'user', p_user::text, jsonb_build_object('override', t.trust_override, 'auto', t.trust_auto), jsonb_build_object('override', p_level), v_reason);
+  return jsonb_build_object('ok', true, 'trust', coalesce(p_level, t.trust_auto));
+end $$;
+
+-- ---------- المانجا والفصول (إدارة) ----------
+create or replace function public.admin_manga_list(p_q text default '', p_status text default 'all', p_page int default 1) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare v_per int := 30; v_off int := (greatest(coalesce(p_page, 1), 1) - 1) * 30; items jsonb; total int; v_q text := public._like_esc(public._norm(p_q));
+begin
+  perform public._need_role('owner');
+  select count(*) into total from public.mangas m where (p_status = 'all' or m.status = p_status) and (v_q = '' or m.search_text like '%' || v_q || '%');
+  select coalesce(jsonb_agg(public._mcard(m) || jsonb_build_object('status', m.status, 'archive_kind', m.archive_kind, 'created_at', m.created_at,
+      'pending_chapters', (select count(*) from public.chapters c where c.manga_id = m.id and c.status = 'pending')) order by m.created_at desc), '[]') into items from (
+    select * from public.mangas m where (p_status = 'all' or m.status = p_status) and (v_q = '' or m.search_text like '%' || v_q || '%')
+     order by m.created_at desc limit v_per offset v_off) m;
+  return jsonb_build_object('items', items, 'total', total);
+end $$;
+
+create or replace function public.admin_manga_action(p_id uuid, p_action text, p_reason text default null) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := public._need_role('owner'); m public.mangas; v_reason text := btrim(coalesce(p_reason, ''));
+begin
+  select * into m from public.mangas where id = p_id for update;
+  if not found then perform public._fail('NOT_FOUND', 'المانجا غير موجودة.'); end if;
+  if p_action = 'feature' or p_action = 'unfeature' then
+    if m.status <> 'approved' then perform public._fail('BAD_STATE', 'يمكن تمييز المانجا المنشورة فقط.'); end if;
+    update public.mangas set featured = (p_action = 'feature') where id = p_id;
+  elsif p_action = 'archive' then
+    if char_length(v_reason) < 5 then perform public._fail('REASON_REQUIRED', 'سبب الأرشفة إلزامي.'); end if;
+    if m.status = 'archived' then perform public._fail('BAD_STATE', 'المانجا في الأرشيف أصلاً.'); end if;
+    update public.mangas set status = 'archived', archive_kind = 'deleted', archive_reason = v_reason, archived_at = now(), archived_by = uid, featured = false where id = p_id;
+    insert into public.review_log(target_type, target_id, target_title, manga_id, publisher_id, actor_id, event, reason)
+    values ('manga', m.id, m.title, m.id, m.publisher_id, uid, 'archived', v_reason);
+    perform public._notify(m.publisher_id, 'review_result', 'نُقلت «' || m.title || '» للأرشيف', 'السبب: ' || v_reason, '#/dash/manga/' || m.id::text);
+  else
+    perform public._fail('BAD_ACTION', 'إجراء غير معروف.');
+  end if;
+  perform public._audit('manga.' || p_action, 'manga', p_id::text, jsonb_build_object('status', m.status, 'featured', m.featured), null, v_reason);
+  return jsonb_build_object('ok', true);
+end $$;
+
+create or replace function public.admin_chapter_action(p_id uuid, p_action text, p_reason text default '') returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := public._need_role('owner'); c public.chapters; m public.mangas; v_reason text := btrim(coalesce(p_reason, ''));
+begin
+  if p_action not in ('archive', 'restore') then perform public._fail('BAD_ACTION', 'إجراء غير معروف.'); end if;
+  if p_action = 'archive' and char_length(v_reason) < 5 then perform public._fail('REASON_REQUIRED', 'سبب الإجراء إلزامي.'); end if;
+  select * into c from public.chapters where id = p_id for update;
+  if not found then perform public._fail('NOT_FOUND', 'الفصل غير موجود.'); end if;
+  select * into m from public.mangas where id = c.manga_id;
+  if p_action = 'archive' then
+    update public.chapters set status = 'archived', reject_reason = v_reason where id = p_id;
+    insert into public.review_log(target_type, target_id, target_title, manga_id, publisher_id, actor_id, event, reason)
+    values ('chapter', c.id, m.title || ' — الفصل ' || public._num(c.number), m.id, m.publisher_id, uid, 'archived', v_reason);
+    perform public._audit('chapter.archive', 'chapter', p_id::text, jsonb_build_object('status', c.status), jsonb_build_object('status', 'archived'), v_reason);
+    perform public._notify(m.publisher_id, 'review_result', 'أُخفي فصل من «' || m.title || '»', 'السبب: ' || v_reason, '#/dash/manga/' || m.id::text);
+  else
+    if c.status <> 'archived' then perform public._fail('BAD_STATE', 'هذا الفصل ليس في الأرشيف.'); end if;
+    if m.status = 'archived' then perform public._fail('BAD_STATE', 'المانجا نفسها مؤرشفة؛ استعدها من الأرشيف أولاً.'); end if;
+    if exists (select 1 from public.chapters x where x.manga_id = c.manga_id and x.language = c.language and x.number = c.number and x.status <> 'archived' and x.id <> c.id) then
+      perform public._fail('DUP_NUMBER', 'يوجد الآن فصل آخر بنفس الرقم واللغة في هذه المانجا، فلا يمكن استعادة هذا الفصل.');
+    end if;
+    update public.chapters set status = 'pending', reject_reason = null where id = p_id;
+    insert into public.review_log(target_type, target_id, target_title, manga_id, publisher_id, actor_id, event, reason)
+    values ('chapter', c.id, m.title || ' — الفصل ' || public._num(c.number), m.id, m.publisher_id, uid, 'restored', 'أُعيد من الأرشيف للمراجعة');
+    perform public._audit('chapter.restore', 'chapter', p_id::text, jsonb_build_object('status', 'archived'), jsonb_build_object('status', 'pending'), nullif(v_reason, ''));
+    perform public._notify(m.publisher_id, 'review_result', 'أُعيد فصل من «' || m.title || '» إلى المراجعة', 'سيُراجَع الفصل من جديد قبل ظهوره للقرّاء.', '#/dash/manga/' || m.id::text);
+  end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- ---------- سجل العمليات والإحصاءات ----------
+create or replace function public.audit_list(p_page int default 1, p_action text default '', p_actor uuid default null) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare v_per int := 40; v_off int := (greatest(coalesce(p_page, 1), 1) - 1) * 40; items jsonb; total int;
+begin
+  perform public._need_role('owner');
+  select count(*) into total from public.audit_log a where (coalesce(p_action, '') = '' or a.action like p_action || '%') and (p_actor is null or a.actor_id = p_actor);
+  select coalesce(jsonb_agg(jsonb_build_object('id', a.id, 'actor', a.actor_name, 'actor_id', a.actor_id, 'role', a.actor_role, 'action', a.action, 'target_type', a.target_type, 'target_id', a.target_id,
+      'before', a.before, 'after', a.after, 'reason', a.reason, 'at', a.created_at) order by a.id desc), '[]') into items from (
+    select * from public.audit_log a where (coalesce(p_action, '') = '' or a.action like p_action || '%') and (p_actor is null or a.actor_id = p_actor)
+     order by a.id desc limit v_per offset v_off) a;
+  return jsonb_build_object('items', items, 'total', total);
+end $$;
+
+create or replace function public.admin_stats() returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+begin
+  perform public._need_role('owner');
+  return jsonb_build_object(
+    'users', (select jsonb_object_agg(role, n) from (select role, count(*) n from public.profiles group by role) q),
+    'mangas', (select coalesce(jsonb_object_agg(status, n), '{}') from (select status, count(*) n from public.mangas group by status) q),
+    'chapters', (select coalesce(jsonb_object_agg(status, n), '{}') from (select status, count(*) n from public.chapters group by status) q),
+    'pending_manga', (select count(*) from public.mangas where status = 'pending'),
+    'pending_chapters', (select count(*) from public.chapters c join public.mangas m on m.id = c.manga_id where c.status = 'pending' and m.status = 'approved'),
+    'open_reports', (select count(*) from public.reports where status in ('new', 'reviewing')),
+    'comments', (select count(*) from public.comments),
+    'hidden_comments', (select count(*) from public.comments where hidden),
+    'ratings', (select count(*) from public.ratings),
+    'views_total', (select coalesce(sum(views), 0) from public.mangas),
+    'views_7d', (select coalesce(sum(views), 0) from public.daily_views where day >= current_date - 7),
+    'signups_7d', (select count(*) from public.profiles where created_at > now() - interval '7 days'),
+    'publisher_requests', (select count(*) from public.publisher_requests where status = 'pending'),
+    'trust', (select coalesce(jsonb_object_agg(t, n), '{}') from (select coalesce(trust_override, trust_auto) t, count(*) n from public.profiles where role = 'publisher' group by 1) q));
+end $$;
+
+-- حالة الخادم (للمالك): حجم القاعدة والتخزين ونشاط حديث
+create or replace function public.admin_health() returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare v_storage bigint := 0;
+begin
+  perform public._need_role('owner');
+  begin
+    select coalesce(sum((metadata ->> 'size')::bigint), 0) into v_storage from storage.objects;
+  exception when others then v_storage := null;
+  end;
+  return jsonb_build_object(
+    'ok', true, 'time', now(),
+    'db_bytes', pg_database_size(current_database()),
+    'storage_bytes', v_storage,
+    'storage_files', (select count(*) from storage.objects),
+    'actions_last_hour', (select count(*) from public.rate_events where at > now() - interval '1 hour'),
+    'last_audit', (select max(created_at) from public.audit_log),
+    'last_signup', (select max(created_at) from public.profiles),
+    'version', '4.0');
+end $$;
+-- =====================================================================
+--  الجزء 9: التخزين (الصور). الأغلفة والصور الشخصية عامة، وصفحات الفصول خاصة
+--  ولا تُقرأ إلا بروابط موقّعة مؤقتة، والقاعدة تقرر من يقرأ ومن يكتب.
+-- =====================================================================
+insert into storage.buckets(id, name, public, file_size_limit, allowed_mime_types) values
+  ('covers',  'covers',  true,  1500000, array['image/webp', 'image/jpeg', 'image/png']),
+  ('avatars', 'avatars', true,   500000, array['image/webp', 'image/jpeg', 'image/png']),
+  ('pages',   'pages',   false, 3000000, array['image/webp', 'image/jpeg', 'image/png'])
+on conflict (id) do update set public = excluded.public, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+
+-- من يقرأ؟ الأغلفة والصور الشخصية للجميع. الصفحات: للقراء فقط إذا كان الفصل والمانجا منشورين،
+-- وللطاقم، وللناشر صاحب العمل.
+create or replace function public._st_can_read(p_bucket text, p_name text) returns boolean
+language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
+declare seg text; v_chapter uuid; ok boolean := false;
+begin
+  if p_bucket in ('covers', 'avatars') then return true; end if;
+  if p_bucket <> 'pages' then return false; end if;
+  seg := (storage.foldername(p_name))[1];
+  begin v_chapter := seg::uuid; exception when others then return false; end;
+  select true into ok from public.chapters c join public.mangas m on m.id = c.manga_id
+   where c.id = v_chapter and c.status = 'published' and m.status = 'approved';
+  if ok then return true; end if;
+  if public._is_staff() then return true; end if;
+  select true into ok from public.chapters c join public.mangas m on m.id = c.manga_id
+   where c.id = v_chapter and m.publisher_id = auth.uid() and c.status <> 'archived';
+  return coalesce(ok, false);
+end $$;
+
+-- من يرفع؟ الناشر لأعماله فقط وبالحالات القابلة للتعديل فقط.
+create or replace function public._st_can_write(p_bucket text, p_name text) returns boolean
+language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := auth.uid(); seg text := (storage.foldername(p_name))[1]; v_role text := public._role(); ok boolean := false;
+begin
+  if uid is null or v_role is null then return false; end if;
+  if array_length(storage.foldername(p_name), 1) is distinct from 1 then return false; end if;
+  if p_bucket = 'avatars' then return seg = uid::text; end if;
+  if v_role not in ('publisher', 'owner') then return false; end if;
+  begin
+    if p_bucket = 'covers' then
+      select true into ok from public.mangas m where m.id = seg::uuid and (m.publisher_id = uid or v_role = 'owner')
+         and (m.status in ('draft', 'changes_requested', 'approved') or (m.status = 'archived' and m.archive_kind = 'rejected'));
+    elsif p_bucket = 'pages' then
+      select true into ok from public.chapters c join public.mangas m on m.id = c.manga_id
+       where c.id = seg::uuid and (m.publisher_id = uid or v_role = 'owner') and c.status in ('draft', 'changes_requested', 'rejected') and m.status <> 'pending';
+      if not coalesce(ok, false) then
+        -- فصل مرفوض أو مسودة داخل مانجا قيد المراجعة لا يُعدّل
+        return false;
+      end if;
+    end if;
+  exception when others then return false;
+  end;
+  return coalesce(ok, false);
+end $$;
+
+-- الحذف: الناشر يحذف ملفاته غير المستخدمة (يتامى) أو ما يسمح به التعديل، والمالك يحذف أي شيء.
+create or replace function public._st_can_delete(p_bucket text, p_name text, p_owner text) returns boolean
+language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := auth.uid();
+begin
+  if uid is null then return false; end if;
+  if public._role() = 'owner' then return true; end if;
+  if public._st_can_write(p_bucket, p_name) then return true; end if;
+  if p_owner is distinct from uid::text then return false; end if;
+  if p_bucket = 'pages' then return not exists (select 1 from public.chapter_pages where path = p_name); end if;
+  if p_bucket = 'covers' then return not exists (select 1 from public.mangas where cover_path = p_name); end if;
+  return false;
+end $$;
+
+drop policy if exists mw_read on storage.objects;
+drop policy if exists mw_insert on storage.objects;
+drop policy if exists mw_update on storage.objects;
+drop policy if exists mw_delete on storage.objects;
+create policy mw_read   on storage.objects for select to anon, authenticated using (public._st_can_read(bucket_id, name));
+create policy mw_insert on storage.objects for insert to authenticated with check (public._st_can_write(bucket_id, name));
+create policy mw_update on storage.objects for update to authenticated using (public._st_can_write(bucket_id, name)) with check (public._st_can_write(bucket_id, name));
+create policy mw_delete on storage.objects for delete to authenticated using (public._st_can_delete(bucket_id, name, owner_id));
+-- =====================================================================
+--  الجزء 10: الصلاحيات النهائية. الافتراضي: لا أحد يستدعي شيئاً.
+--  فقط الدوال المذكورة أدناه تُفتح، والجداول لا يصل إليها المتصفح مباشرة أبداً.
+-- =====================================================================
+alter default privileges in schema public revoke all on tables from anon, authenticated;
+alter default privileges in schema public revoke all on sequences from anon, authenticated;
+alter default privileges in schema public revoke execute on functions from anon, authenticated, public;
+revoke all on all tables in schema public from anon, authenticated;
+revoke all on all sequences in schema public from anon, authenticated;
+revoke execute on all functions in schema public from public, anon, authenticated;
+grant usage on schema public to anon, authenticated;
+
+do $$
+declare
+  f record;
+  v_public text[] := array['home_data','search_manga','get_manga','get_chapter','track_view','list_comments','get_publisher','get_profile',
+                           'submit_report','signup_status','site_info','health','continue_reading'];
+  v_users text[] := array['my_profile','update_profile','rate_manga','unrate_manga','add_comment','edit_comment','delete_comment','like_comment',
+                          'lib_set','lib_list','progress_save','follow_toggle','notif_list','notif_read','request_publisher',
+                          'pub_dashboard','pub_save_manga','pub_submit_manga','pub_delete_manga','pub_manga_detail',
+                          'pub_save_chapter','pub_get_chapter','pub_set_pages','pub_submit_chapter','pub_delete_chapter',
+                          'rev_queue','rev_detail','rev_decide','rev_history','archive_list','archive_restore','archive_purge',
+                          'report_list','report_set_status','comment_mod_list','comment_hide','comment_unhide',
+                          'admin_users','admin_set_role','admin_suspend','invite_create','invite_list','invite_revoke',
+                          'pubreq_list','pubreq_decide','settings_get','settings_set','genre_set','admin_publishers','trust_override',
+                          'admin_manga_list','admin_manga_action','admin_chapter_action','audit_list','admin_stats','admin_health'];
+  v_storage text[] := array['_st_can_read','_st_can_write','_st_can_delete'];
+begin
+  for f in select p.oid::regprocedure as sig, p.proname from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'public' loop
+    if f.proname = any(v_public) then
+      execute format('grant execute on function %s to anon, authenticated', f.sig);
+    elsif f.proname = any(v_users) then
+      execute format('grant execute on function %s to authenticated', f.sig);
+    elsif f.proname = any(v_storage) then
+      execute format('grant execute on function %s to anon, authenticated', f.sig);
+    end if;
+  end loop;
+end $$;
+-- دوال التخزين تعمل باسم المستخدم داخل سياسات storage، فتحتاج أن تصل لـ auth.uid()
+grant usage on schema extensions to anon, authenticated;
+
+-- أعد تحميل مخطط الواجهة البرمجية حتى تظهر الدوال فوراً
+notify pgrst, 'reload schema';
