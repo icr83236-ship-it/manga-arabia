@@ -10,6 +10,15 @@ const L = require('./lib.cjs'); const { ok } = L; const fs = require('fs');
   ok(inst === want, 'الأمر المنسوخ يطابق ملف المثبّت المفحوص (' + inst.length + ' حرفاً)');
   ok(inst.length < 1500 && !inst.includes('__BASE__') && ['01_core', '10_grants', 'http_get'].every(x => inst.includes(x)), 'الأمر قصير ويشمل كل الملفات');
   ok((await p.innerText('#instkb')).includes('KB'), 'يعرض حجم الأمر');
+  // تنظيف ما يلصقه المستخدم في خانة الرابط
+  const REF = 'qdtibsevlttwwbqyuqia', GOOD = 'https://' + REF + '.supabase.co', PROD = /^https:\/\/[a-z0-9-]{8,40}\.supabase\.co$/i;
+  const nu = s => p.evaluate(x => normUrl(x), s);
+  const cases = { 'الرابط كما هو': GOOD, 'شرطة مائلة بالنهاية': GOOD + '/', 'مسافات حوله': '  ' + GOOD + ' \n', 'علامة اتجاه مخفية': '‎' + GOOD + '‏', 'بين علامات ```': '```\n' + GOOD + '\n```', 'بين علامتي اقتباس': '"' + GOOD + '"', 'رمز المشروع فقط': REF, 'رمز المشروع بأحرف كبيرة ومسافة': ' ' + REF.toUpperCase() + ' ', 'رابط لوحة التحكم': 'https://supabase.com/dashboard/project/' + REF + '/settings/general', 'رابط مع مسار': GOOD + '/rest/v1/', 'بدون https': REF + '.supabase.co' };
+  for (const [k, v] of Object.entries(cases)) { const r = await nu(v); ok(r === GOOD && PROD.test(r), `تنظيف الرابط (${k}) ← ${r}`); }
+  ok((await nu('https://abc.example.com')) === 'https://abc.example.com', 'رابط غريب لا يُحوَّل لرابط Supabase');
+  await p.goto(L.APP + 'setup_test.html?p=' + REF); await p.waitForSelector('#cpinst');
+  ok((await p.inputValue('#u')) === GOOD, 'الرابط ?p=رمز يملأ الخانة تلقائياً');
+  await p.goto(L.APP + 'setup_test.html'); await p.waitForSelector('#cpinst');
   await p.click('#cpinst'); await p.click('details:has(#parts) > summary'); await p.waitForSelector('#parts .btn', { state: 'visible' });
   ok(await p.locator('#parts .btn').count() === 4, 'أربعة أزرار نسخ للأجزاء');
   const sqlAll = fs.readFileSync(__dirname + '/../schema.sql', 'utf8');
@@ -26,7 +35,7 @@ const L = require('./lib.cjs'); const { ok } = L; const fs = require('fs');
   ok((await p.locator('#parts textarea').first().inputValue()).includes('create'), 'عرض النص اليدوي يعمل');
   const anon = fs.readFileSync(__dirname + '/.anon', 'utf8').trim(); const pub = process.env.PUBLISHABLE && fs.existsSync(__dirname + '/.pub') ? fs.readFileSync(__dirname + '/.pub', 'utf8').trim() : '';
   const chk = async (u, k) => { await p.fill('#u', u); await p.fill('#k', k); await p.click('#chk'); await p.waitForTimeout(1500); return p.innerText('#res'); };
-  let r = await chk('https://abc.example.com', anon); ok(r.includes('رابط المشروع غير صحيح'), 'رابط خاطئ يُرفض');
+  let r = await chk('https://abc.example.com', anon); ok(r.includes('رابط المشروع غير صحيح') && r.includes('abc.example.com'), 'رابط خاطئ يُرفض ويُبيَّن ما وصل');
   r = await chk('http://127.0.0.1:54321', 'short'); ok(r.includes('المفتاح غير صحيح'), 'مفتاح قصير يُرفض');
   r = await chk('http://127.0.0.1:54321', 'sb_secret_' + 'a'.repeat(30)); ok(r.includes('مفتاح سرّي'), 'مفتاح secret يُرفض ولا يُرسل');
   const fakeSR = 'eyJhbGciOiJIUzI1NiJ9.' + Buffer.from(JSON.stringify({ role: 'service_role' })).toString('base64url') + '.' + 'x'.repeat(20);

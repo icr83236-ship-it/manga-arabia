@@ -55,7 +55,7 @@ details summary{cursor:pointer;color:var(--mu);margin-top:6px}
 <div class="card" data-step="4"><label class="tick"><input type="checkbox"> تمّت</label><h2><span class="n">4</span>انسخ مفاتيح الاتصال وافحصها</h2>
 <p>من <b><bdi dir="ltr">Project Settings › API Keys</bdi></b> (أو <b><bdi dir="ltr">API</bdi></b>) انسخ: <b><bdi dir="ltr">Project URL</bdi></b> و<b><bdi dir="ltr">Publishable key</bdi></b> (أو المفتاح القديم المسمّى <b><bdi dir="ltr">anon public</bdi></b>).</p>
 <div class="warn sm">⚠️ لا تنسخ مفتاح <b><bdi dir="ltr">secret</bdi></b> ولا <b><bdi dir="ltr">service_role</bdi></b> أبداً، ولا ترسلهما لأي أحد. المفتاح العام وحده هو المطلوب.</div>
-<label for="u">Project URL</label><input id="u" placeholder="https://xxxxxxxx.supabase.co" autocomplete="off" autocapitalize="off" spellcheck="false">
+<label for="u">Project URL (أو رمز المشروع Project ID فقط)</label><input id="u" placeholder="https://xxxxxxxx.supabase.co" autocomplete="off" autocapitalize="off" spellcheck="false">
 <label for="k">Publishable key أو anon public</label><input id="k" placeholder="sb_publishable_... أو eyJ..." autocomplete="off" autocapitalize="off" spellcheck="false">
 <div class="row"><button class="btn" id="chk">افحص الاتصال</button><button class="btn g" id="cpmsg" disabled>انسخ الرسالة لإرسالها لي</button></div>
 <div class="res" id="res"></div></div>
@@ -109,10 +109,17 @@ document.querySelectorAll('.card[data-step]').forEach(function (c) {
 });
 function jwtRole(k) { try { return JSON.parse(atob(k.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).role || ''; } catch (e) { return ''; } }
 var last = null;
+// تنظيف ما يُلصق: مسافات، علامات اتجاه مخفية، علامات اقتباس، ورمز المشروع وحده أو رابط لوحة التحكم
+function clean(s) { return String(s || '').replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff\s"'\x60<>]/g, ''); }
+function normUrl(s) {
+  s = clean(s); var m = s.match(/([a-z0-9]{20})\.supabase\.co/i) || s.match(/\/project\/([a-z0-9]{20})/i) || s.match(/^([a-z0-9]{20})$/i);
+  return m ? 'https://' + m[1].toLowerCase() + '.supabase.co' : s.replace(/\/+$/, '');
+}
+try { var qp = new URLSearchParams(location.search).get('p'); if (qp) $('#u').value = normUrl(qp); } catch (e) { }
 $('#chk').onclick = async function () {
-  var res = $('#res'), url = $('#u').value.trim().replace(/\/+$/, ''), key = $('#k').value.trim(); res.innerHTML = ''; last = null; $('#cpmsg').disabled = true;
+  var res = $('#res'), url = normUrl($('#u').value), key = clean(String($('#k').value).replace(/^\s*Bearer\s+/i, '')); $('#u').value = url; res.innerHTML = ''; last = null; $('#cpmsg').disabled = true;
   var add = function (c, t) { var d = document.createElement('div'); d.className = c; d.textContent = t; res.appendChild(d); };
-  if (!/^https:\/\/[a-z0-9-]{8,40}\.supabase\.co$/i.test(url)) return add('x', '✗ رابط المشروع غير صحيح. شكله: https://xxxxxxxx.supabase.co (بدون أي شيء بعد .co)');
+  if (!/^https:\/\/[a-z0-9-]{8,40}\.supabase\.co$/i.test(url)) return add('x', '✗ رابط المشروع غير صحيح. وصلني: «' + url.slice(0, 50) + '». شكله الصحيح: https://xxxxxxxxxxxxxxxxxxxx.supabase.co. يمكنك لصق رمز المشروع (Project ID) وحده وأنا أكمله.');
   if (!/^[A-Za-z0-9._-]{20,}$/.test(key)) return add('x', '✗ المفتاح غير صحيح (انسخه كاملاً بلا مسافات).');
   if (/^sb_secret_/.test(key) || jwtRole(key) === 'service_role') return add('x', '✗ هذا مفتاح سرّي (secret / service_role). لا تكتبه هنا ولا ترسله لأحد. ارجع وانسخ المفتاح العام (Publishable أو anon public) وانتبه أن تغيّر المفتاح في Supabase إن كنت أرسلته لأي جهة.');
   var H = { apikey: key, 'content-type': 'application/json' }; if (/^eyJ/.test(key)) H.authorization = 'Bearer ' + key;
@@ -129,7 +136,7 @@ $('#chk').onclick = async function () {
   try {
     var r2 = await fetch(url + '/rest/v1/rpc/site_info', { method: 'POST', headers: H, body: '{}' });
     if (r2.ok) { var si = await r2.json(); add('y', '✓ قاعدة البيانات مثبّتة (نسخة ' + si.version + ')'); add(si.has_owner ? 'w' : 'y', si.has_owner ? '• يوجد مالك للموقع بالفعل' : '✓ لا يوجد مالك بعد (هذا طبيعي قبل الخطوة 5)'); }
-    else { okAll = false; add('x', r2.status === 404 ? '✗ قاعدة البيانات لم تُثبَّت (أو لم تكتمل). نفّذ الأجزاء 1 إلى 4 بالترتيب في الخطوة 3.' : '✗ فشل فحص قاعدة البيانات (رمز ' + r2.status + ').'); }
+    else { okAll = false; add('x', r2.status === 404 ? '✗ قاعدة البيانات لم تُثبَّت (أو لم تكتمل). نفّذ أمر الخطوة 3 (انسخه والصقه في SQL Editor واضغط Run).' : '✗ فشل فحص قاعدة البيانات (رمز ' + r2.status + ').'); }
   } catch (e) { okAll = false; add('x', '✗ تعذّر فحص قاعدة البيانات.'); }
   try {
     var r3 = await fetch(url + '/storage/v1/object/public/covers/check.txt', { headers: H }); var t3 = await r3.text();
