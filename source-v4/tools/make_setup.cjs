@@ -67,8 +67,8 @@ details summary{cursor:pointer;color:var(--mu);margin-top:6px}
 <div class="card" data-step="4"><label class="tick"><input type="checkbox"> تمّت</label><h2><span class="n">4</span>انسخ مفاتيح الاتصال وافحصها</h2>
 <p>من <b>Project Settings ← API Keys</b> (أو <b>API</b>) انسخ: <b>Project URL</b> و<b>Publishable key</b> (أو المفتاح القديم المسمّى <b>anon public</b>).</p>
 <div class="warn sm">⚠️ لا تنسخ مفتاح <b>secret</b> ولا <b>service_role</b> أبداً، ولا ترسلهما لأي أحد. المفتاح العام وحده هو المطلوب.</div>
-<label for="u">Project URL (أو رمز المشروع Project ID فقط)</label><input id="u" placeholder="https://xxxxxxxx.supabase.co" autocomplete="off" autocapitalize="off" spellcheck="false">
-<label for="k">Publishable key أو anon public</label><input id="k" placeholder="sb_publishable_... أو eyJ..." autocomplete="off" autocapitalize="off" spellcheck="false">
+<label for="u">Project URL (أو رمز المشروع Project ID فقط)</label><input id="u" dir="ltr" placeholder="https://xxxxxxxx.supabase.co" autocomplete="off" autocapitalize="off" spellcheck="false">
+<label for="k">Publishable key أو anon public</label><input id="k" dir="ltr" placeholder="sb_publishable_... أو eyJ..." autocomplete="off" autocapitalize="off" spellcheck="false">
 <div class="row"><button class="btn" id="chk">افحص الاتصال</button><button class="btn g" id="cpmsg" disabled>انسخ الرسالة لإرسالها لي</button></div>
 <div class="res" id="res"></div></div>
 
