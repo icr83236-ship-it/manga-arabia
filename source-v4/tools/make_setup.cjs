@@ -5,11 +5,15 @@ const rd = f => fs.readFileSync(path.join(root, 'sql', f), 'utf8');
 const groups = [['01_core.sql', '02_helpers.sql', '03_auth.sql'], ['04_public.sql', '05_user.sql'], ['06_publisher.sql', '07_review.sql'], ['08_admin.sql', '09_storage.sql', '10_grants.sql']];
 const parts = groups.map(g => g.map(rd).join('\n'));
 const SITE = process.env.SITE_URL || 'https://icr83236-ship-it.github.io/manga-arabia/';
+const FILES = fs.readdirSync(path.join(root, 'sql')).filter(f => /^\d\d_.*\.sql$/.test(f)).sort().map(f => f.replace(/\.sql$/, ''));
+const installer = fs.readFileSync(path.join(__dirname, 'installer.sql'), 'utf8').replace('__BASE__', SITE + 'source-v4/sql/').trim();
+if (installer.indexOf(FILES.map(f => "'" + f + "'").join(',')) < 0) throw new Error('قائمة الملفات في installer.sql لا تطابق مجلد sql');
+const instJson = JSON.stringify(installer).replace(/</g, '\\u003c');
 const json = JSON.stringify(parts).replace(/</g, '\\u003c').split(String.fromCharCode(0x2028)).join('\\u2028').split(String.fromCharCode(0x2029)).join('\\u2029');
 const html = `<!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://*.supabase.co; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' https://*.supabase.co; img-src data:; base-uri 'none'; form-action 'none'">
 <title>تجهيز عالم المانجا</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600&family=Lalezar&display=swap" rel="stylesheet">
 <style>
@@ -33,7 +37,7 @@ textarea{height:140px;font:12px/1.5 ui-monospace,Menlo,monospace}
 label{display:block;margin-top:10px;font-weight:600}
 .res{margin-top:10px}.res div{padding:6px 0;border-bottom:1px dashed var(--line)}
 .y{color:var(--ok)}.x{color:var(--bad)}.w{color:var(--yl)}
-code{direction:ltr;unicode-bidi:embed;background:#0c0e27;padding:2px 6px;border-radius:6px;font-size:14px}
+code{direction:ltr;unicode-bidi:isolate;display:inline-block;white-space:nowrap;max-width:100%;overflow-x:auto;background:#0c0e27;padding:2px 6px;border-radius:6px;font-size:14px}
 .warn{border:1px solid var(--yl);border-radius:12px;padding:10px 12px;background:#2a2610;margin-top:10px}
 details summary{cursor:pointer;color:var(--mu);margin-top:6px}
 .tick{float:left;font-size:14px;color:var(--mu)}.tick input{width:auto;vertical-align:middle;margin-inline-start:6px}
@@ -49,11 +53,16 @@ details summary{cursor:pointer;color:var(--mu);margin-top:6px}
 <p>من القائمة: <b>Authentication ← Sign In / Providers ← Email</b>، أطفئ خيار <b>Confirm email</b> ثم <b>Save</b>. السبب: الموقع يقبل الحسابات بدعوات فقط، ولا يرسل رسائل بريد.</p>
 <p class="mu sm">لو اختلف اسم الخيار قليلاً عندك فابحث عن خيار تأكيد البريد الإلكتروني للمستخدمين الجدد وأطفئه. الفحص في الخطوة 4 يخبرك إن كان ما زال مفعّلاً.</p></div>
 
-<div class="card" data-step="3"><label class="tick"><input type="checkbox"> تمّت</label><h2><span class="n">3</span>ثبّت قاعدة البيانات (4 أجزاء)</h2>
-<p>من القائمة اليسرى: <b>SQL Editor ← New query</b>. لكل جزء: اضغط «نسخ»، ثم الصقه في المحرر (احذف أي نص قديم أولاً)، ثم اضغط <b>Run</b>. نفّذ الأجزاء <b>بالترتيب</b> 1 ثم 2 ثم 3 ثم 4.</p>
-<p>النتيجة الصحيحة: <code>Success. No rows returned</code>. وإن ظهر تحذير عن «destructive operations» فاختر <b>Run this query</b>.</p>
-<div id="parts"></div>
-<div class="warn sm">إن ظهر خطأ أحمر في أي جزء: لا تكمل. صوّر الشاشة وأرسلها لي. (لو نفّذت جزءاً مرتين فلا مشكلة، يمكن إعادة التنفيذ.)</div></div>
+<div class="card" data-step="3"><label class="tick"><input type="checkbox"> تمّت</label><h2><span class="n">3</span>ثبّت قاعدة البيانات (أمر واحد)</h2>
+<p>من القائمة اليسرى: <b>SQL Editor ← New query</b>. اضغط «نسخ الأمر» أدناه، ثم الصقه في المحرر (احذف أي نص قديم أولاً)، ثم اضغط <b>Run</b>. الأمر قصير، وهو يسحب ملفات القاعدة من مستودعك وينفذها كلها تلقائياً (إما تنجح كلها أو لا يتغير شيء).</p>
+<p>النتيجة الصحيحة: <code>Success. No rows returned</code>. قد يستغرق ثوانٍ قليلة.</p>
+<div class="row"><button class="btn" id="cpinst">نسخ الأمر</button><span class="mu sm" id="instkb"></span></div>
+<details><summary>عرض نص الأمر (للنسخ اليدوي)</summary><textarea id="insttxt" readonly></textarea></details>
+<div class="res" id="filechk"></div>
+<div class="warn sm">إن ظهر خطأ أحمر: لا تكمل. صوّر الشاشة وأرسلها لي. (يمكن إعادة تشغيل الأمر أكثر من مرة بدون أي ضرر، ولا يمسح بياناتك.)</div>
+<details style="margin-top:12px"><summary>الطريقة اليدوية بأجزاء كبيرة (فقط إن فشلت الطريقة أعلاه)</summary>
+<p class="sm mu">انسخ كل جزء والصقه ونفّذه بالترتيب 1 ثم 2 ثم 3 ثم 4. الأجزاء كبيرة وقد تعلّق بعض المتصفحات.</p>
+<div id="parts"></div></details></div>
 
 <div class="card" data-step="4"><label class="tick"><input type="checkbox"> تمّت</label><h2><span class="n">4</span>انسخ مفاتيح الاتصال وافحصها</h2>
 <p>من <b>Project Settings ← API Keys</b> (أو <b>API</b>) انسخ: <b>Project URL</b> و<b>Publishable key</b> (أو المفتاح القديم المسمّى <b>anon public</b>).</p>
@@ -75,7 +84,7 @@ details summary{cursor:pointer;color:var(--mu);margin-top:6px}
 </div>
 <script>
 'use strict';
-var PARTS = ${json}, SITE = ${JSON.stringify(SITE)};
+var PARTS = ${json}, SITE = ${JSON.stringify(SITE)}, INST = ${instJson}, FILES = ${JSON.stringify(FILES)};
 var $ = function (s) { return document.querySelector(s); };
 function copy(t, b) {
   var done = function () { if (b) { var o = b.textContent; b.textContent = 'تم النسخ ✓'; setTimeout(function () { b.textContent = o; }, 1800); } };
@@ -92,6 +101,17 @@ PARTS.forEach(function (p, i) {
   ds.ontoggle = function () { if (ds.open && !ta.value) ta.value = PARTS[i]; };
   $('#parts').appendChild(d); $('#parts').appendChild(ds);
 });
+$('#insttxt').value = INST; $('#instkb').dir = 'ltr'; $('#instkb').textContent = (new Blob([INST]).size / 1024).toFixed(1) + ' KB';
+$('#cpinst').onclick = function () { copy(INST, this); };
+(async function () {
+  var box = $('#filechk'), bad = 0;
+  for (var i = 0; i < FILES.length; i++) {
+    try { var r = await fetch('source-v4/sql/' + FILES[i] + '.sql', { cache: 'no-store' }); var t = await r.text(); if (!r.ok || t.length < 500) bad++; } catch (e) { bad++; }
+  }
+  var d = document.createElement('div'); d.className = bad ? 'x' : 'y';
+  d.textContent = bad ? '✗ ' + bad + ' من ملفات القاعدة غير متاحة على الموقع الآن (قد يحتاج GitHub دقيقة ليظهرها). انتظر قليلاً وأعد تحميل الصفحة قبل التشغيل.' : '✓ ملفات القاعدة (' + FILES.length + ') متاحة وجاهزة للسحب';
+  box.appendChild(d);
+})();
 document.querySelectorAll('[data-copy]').forEach(function (b) { b.onclick = function () { copy(b.getAttribute('data-copy'), b); }; });
 // تذكّر الخطوات المنجزة
 document.querySelectorAll('.card[data-step]').forEach(function (c) {

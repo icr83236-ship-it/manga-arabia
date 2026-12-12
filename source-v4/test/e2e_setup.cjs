@@ -2,7 +2,15 @@
 const L = require('./lib.cjs'); const { ok } = L; const fs = require('fs');
 (async () => {
   const c = await L.ctx('phone'); await c.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: L.APP }).catch(() => { });
-  const p = await L.page(c, 's'); await p.goto(L.APP + 'setup_test.html'); await p.waitForSelector('#parts .btn');
+  const p = await L.page(c, 's'); await p.goto(L.APP + 'setup_test.html'); await p.waitForSelector('#cpinst');
+  await p.waitForSelector('#filechk div', { timeout: 15000 });
+  ok((await p.innerText('#filechk')).includes('متاحة وجاهزة'), 'فحص ملفات القاعدة على الموقع يعمل: ' + (await p.innerText('#filechk')).slice(0, 60));
+  await p.click('#cpinst'); const inst = await p.evaluate(() => navigator.clipboard.readText());
+  const want = fs.readFileSync(__dirname + '/../tools/installer.sql', 'utf8').replace('__BASE__', 'https://icr83236-ship-it.github.io/manga-arabia/source-v4/sql/').trim();
+  ok(inst === want, 'الأمر المنسوخ يطابق ملف المثبّت المفحوص (' + inst.length + ' حرفاً)');
+  ok(inst.length < 1500 && !inst.includes('__BASE__') && ['01_core', '10_grants', 'http_get'].every(x => inst.includes(x)), 'الأمر قصير ويشمل كل الملفات');
+  ok((await p.innerText('#instkb')).includes('KB'), 'يعرض حجم الأمر');
+  await p.click('#cpinst'); await p.click('details:has(#parts) > summary'); await p.waitForSelector('#parts .btn', { state: 'visible' });
   ok(await p.locator('#parts .btn').count() === 4, 'أربعة أزرار نسخ للأجزاء');
   const sqlAll = fs.readFileSync(__dirname + '/../schema.sql', 'utf8');
   let got = '';
@@ -30,7 +38,7 @@ const L = require('./lib.cjs'); const { ok } = L; const fs = require('fs');
   await p.click('#cpmsg'); const msg = await p.evaluate(() => navigator.clipboard.readText()); ok(msg.includes('رابط المشروع: http://127.0.0.1:54321') && msg.includes(anon), 'الرسالة المنسوخة تحوي الرابط والمفتاح');
   if (pub) { r = await chk('http://127.0.0.1:54321', pub); ok(r.includes('✅ كل شيء جاهز'), 'فحص ناجح بالمفتاح الجديد (publishable)'); }
   await p.fill('#oc', 'abcde-12345-fghij-67890'); ok((await p.getAttribute('#join', 'href')).endsWith('#/join?code=ABCDE12345FGHIJ67890'), 'رابط الانضمام يحمل الرمز منظّفاً');
-  await p.locator('.card[data-step="1"] .tick input').check(); await p.reload(); await p.waitForSelector('#parts .btn');
+  await p.locator('.card[data-step="1"] .tick input').check(); await p.reload(); await p.waitForSelector('#parts .btn', { state: 'attached' });
   ok(await p.locator('.card[data-step="1"].done').count() === 1, 'تذكّر الخطوات المنجزة بعد إعادة التحميل');
   const ov = await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1); ok(ov, 'لا تمدد أفقي على الموبايل');
   await p.screenshot({ path: __dirname + '/shots/setup_phone.png', fullPage: true });
