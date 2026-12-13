@@ -628,4 +628,30 @@ rpc(REV, 'rev_decide', { p_type: 'chapter', p_id: co.id, p_decision: 'approved' 
 eq(rpc(null, 'search_manga', { p_q: 'بفصل واحد' }).total, 1, 'تظهر بعد نشر أول فصل فعلي');
 expectErr(() => rpc(PUB4, 'pub_submit_chapter', { p_id: co.id }), 'BAD_STATE', 'لا إعادة إرسال فصل منشور');
 
+// ===================================================================
+section('18. حذف الحساب من المستخدم نفسه');
+expectErr(() => rpc(null, 'delete_my_account'), 'permission denied', 'الزائر لا يحذف حساباً');
+expectErr(() => rpc(OWNER, 'delete_my_account'), 'OWNER_CANNOT_DELETE', 'المالك لا يحذف حسابه من هنا');
+expectErr(() => rpc(PUB, 'delete_my_account'), 'HAS_WORKS', 'ناشر لديه أعمال لا يحذف قبل أن تتولى الإدارة أعماله');
+ok(admin(`select count(*) from auth.users where id='${PUB}'`) === '1', 'حساب الناشر ما زال موجوداً');
+const DEL = signup('del@x.com', { invite_code: rpc(OWNER, 'invite_create', { p_role: 'user' }).code, name: 'قارئ سيغادر', username: 'leaver' });
+const votes0 = +admin(`select rating_count from public.mangas where id='${m3.id}'`);
+rpc(DEL, 'rate_manga', { p_manga: m3.id, p_stars: 3 });
+eq(+admin(`select rating_count from public.mangas where id='${m3.id}'`), votes0 + 1, 'تقييمه محسوب قبل الحذف');
+const cdel = rpc(DEL, 'add_comment', { p_manga: m3.id, p_chapter: null, p_parent: null, p_body: 'تعليق سيُحذف مع الحساب' });
+rpc(DEL, 'lib_set', { p_manga: m3.id, p_patch: { favorite: true } });
+ok(admin(`select count(*) from public.profiles where id='${DEL}'`) === '1', 'الحساب موجود قبل الحذف');
+r = rpc(DEL, 'delete_my_account'); eq(r.ok, true, 'الحذف الذاتي ينجح');
+ok(admin(`select count(*) from auth.users where id='${DEL}'`) === '0', 'اختفى من المصادقة (البريد وكلمة المرور)');
+ok(admin(`select count(*) from public.profiles where id='${DEL}'`) === '0', 'واختفى الملف الشخصي');
+ok(admin(`select count(*) from public.comments where id='${cdel.id}'`) === '0', 'وتعليقاته');
+ok(admin(`select count(*) from public.ratings where user_id='${DEL}'`) === '0', 'وتقييماته');
+ok(admin(`select count(*) from public.library where user_id='${DEL}'`) === '0', 'ومكتبته');
+ok(admin(`select count(*) from public.audit_log where action='account.self_delete' and target_id='${DEL}'`) === '1', 'الحذف مسجّل في سجل الإدارة');
+eq(+admin(`select rating_count from public.mangas where id='${m3.id}'`), votes0, 'عدّاد التقييمات رجع كما كان (يُحدَّث تلقائياً)');
+eq(rpc(DEL, 'my_profile'), null, 'الهوية القديمة لا تُرجع ملفاً بعد الحذف');
+let stillWorks = true; try { rpc(DEL, 'rate_manga', { p_manga: m3.id, p_stars: 5 }); } catch (e) { stillWorks = false; }
+ok(!stillWorks, 'ولا تستطيع الهوية القديمة التقييم أو الكتابة');
+ok(admin(`select count(*) from public.profiles where role='owner'`) === '1', 'المالك لم يتأثر');
+
 H.summary();

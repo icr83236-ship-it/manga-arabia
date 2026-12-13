@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-jK55fgDBGB1NU/CbQOQ0sxfCMbRbllAwK5XBgb8mZbc=' 'sha256-ISVckjctp/xnCIPtrI/KlwAg/vfGBlmiWoXZNZ6kbjE='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://qdtibsevlttwwbqyuqia.supabase.co; connect-src https://qdtibsevlttwwbqyuqia.supabase.co; base-uri 'none'; object-src 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-jK55fgDBGB1NU/CbQOQ0sxfCMbRbllAwK5XBgb8mZbc=' 'sha256-ber7ZpvN+OzSNIRWNccJyrrCH8Omh72MUc9AW6SUnoA='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://qdtibsevlttwwbqyuqia.supabase.co; connect-src https://qdtibsevlttwwbqyuqia.supabase.co; base-uri 'none'; object-src 'none'; form-action 'none'">
 <meta name="theme-color" content="#0d1230">
 <meta name="color-scheme" content="dark light">
 <meta name="referrer" content="strict-origin-when-cross-origin">
@@ -1299,6 +1299,10 @@ route('/settings', async ctx => {
       ${sw('new_chapter', 'صدور فصل جديد من مانجا في مكتبتي', np.new_chapter !== false)}${sw('comment_reply', 'رد أحد على تعليقي', np.comment_reply !== false)}${sw('review_result', 'قرار مراجعة أعمالي', np.review_result !== false)}${sw('publisher_activity', 'نشاط الناشرين الذين أتابعهم', np.publisher_activity !== false)}
       <button class="btn primary" type="submit" style="margin-top:12px">حفظ</button></form>
     <form class="panel" data-form="changePw" autocomplete="off"><h2>كلمة المرور</h2><div class="field"><label for="pw1">كلمة مرور جديدة</label><input id="pw1" name="p1" type="password" minlength="8" required dir="ltr" autocomplete="new-password"></div><div class="field"><label for="pw2">تأكيد كلمة المرور</label><input id="pw2" name="p2" type="password" minlength="8" required dir="ltr" autocomplete="new-password"></div><button class="btn" type="submit">تغيير كلمة المرور</button></form>
+    ${me.role === 'owner' ? H`<div class="panel"><h2>حذف الحساب</h2><p class="muted small">حساب المالك لا يُحذف من هنا.</p></div>` : H`<form class="panel" data-form="delAccount" autocomplete="off"><h2>حذف الحساب</h2>
+      <p class="muted small">يحذف حسابك وبريدك ومكتبتك وتقييماتك وتعليقاتك نهائياً ولا يمكن التراجع. بدون ذلك يبقى حسابك محفوظاً دائماً. كلمة المرور تُحفظ مشفّرة ولا يراها أحد.</p>
+      <div class="field"><label for="dpw">كلمة المرور الحالية</label><input id="dpw" name="pw" type="password" required dir="ltr" autocomplete="current-password"></div>
+      <button class="btn bad" type="submit">حذف حسابي نهائياً</button></form>`}
     <div class="panel"><h2>المظهر والقراءة</h2><div class="row wrap-r"><button class="btn" data-act="theme">${ic('moon')} تبديل المظهر (فاتح / داكن)</button><button class="btn" data-act="resetRead">إعادة إعدادات القراءة</button></div><p class="muted small" style="margin-top:10px">البريد: <span class="kbd">${me.email || ''}</span> · الرتبة: ${ROLE_AR[me.role]}</p></div>
     <div class="row"><button class="btn bad" data-act="logout">${ic('logout')} تسجيل الخروج</button></div>
   </div></div>`);
@@ -1314,6 +1318,15 @@ FORM.savePrivacy = async (f, v) => {
 FORM.changePw = async (f, v) => {
   if (v.p1 !== v.p2) throw mkErr('كلمتا المرور غير متطابقتين.', 'MISMATCH');
   await setPassword(v.p1); f.reset(); toast('تم تغيير كلمة المرور', 'ok');
+};
+FORM.delAccount = async (f, v) => {
+  const w = loginLock(); if (w) throw mkErr(`محاولات كثيرة خاطئة. انتظر ${w} ثانية ثم حاول.`, 'LOCK', 0);
+  const r = await rawFetch('POST', '/auth/v1/token?grant_type=password', { body: { email: String(me.email || '').toLowerCase(), password: v.pw }, noAuth: true });
+  if (!r.ok) { if (r.status === 400 || r.status === 422) loginFailed(); throw mkErr('كلمة المرور غير صحيحة.', 'BAD_PW'); }
+  if (!await confirmDlg('سيُحذف حسابك نهائياً ولا يمكن استرجاعه. هل أنت متأكد؟', { danger: true, ok: 'حذف حسابي', title: 'حذف الحساب' })) return;
+  const old = me.avatar; await rpc('delete_my_account');
+  if (old) { try { await storageRemove('avatars', [old]); } catch { } }
+  loginOk(); setSession(null); me = null; authChanged('logout'); go('#/'); toast('تم حذف حسابك نهائياً', 'ok');
 };
 document.addEventListener('change', e => {
   const el = e.target.closest('[data-file="avatar"]'); if (!el || !el.files[0]) return; const file = el.files[0]; el.value = '';

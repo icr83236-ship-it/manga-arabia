@@ -99,6 +99,22 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
+-- المستخدم يحذف حسابه نهائياً (البريد والمكتبة والتقييمات والتعليقات). المالك وأصحاب الأعمال لا يحذفون من هنا.
+create or replace function public.delete_my_account() returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := public._need_login(); p public.profiles;
+begin
+  select * into p from public.profiles where id = uid;
+  if not found then perform public._fail('NOT_FOUND', 'الحساب غير موجود.'); end if;
+  if p.role = 'owner' then perform public._fail('OWNER_CANNOT_DELETE', 'حساب المالك لا يُحذف من هنا.'); end if;
+  if exists (select 1 from public.mangas where publisher_id = uid) then
+    perform public._fail('HAS_WORKS', 'لديك أعمال على الموقع. تواصل مع الإدارة لحذفها أولاً ثم احذف حسابك.');
+  end if;
+  perform public._audit('account.self_delete', 'user', uid::text, jsonb_build_object('username', p.username, 'role', p.role), null, 'حذف ذاتي');
+  delete from auth.users where id = uid;
+  return jsonb_build_object('ok', true);
+end $$;
+
 create or replace function public.like_comment(p_id uuid) returns jsonb
 language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare uid uuid := public._need_user(); c public.comments; liked boolean;
