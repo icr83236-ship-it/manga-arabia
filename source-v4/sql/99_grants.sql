@@ -1,5 +1,5 @@
 -- =====================================================================
---  الجزء 10: الصلاحيات النهائية. الافتراضي: لا أحد يستدعي شيئاً.
+--  الجزء 99: الصلاحيات النهائية (يعمل دائماً آخراً، بعد كل ملفات الميزات). الافتراضي: لا أحد يستدعي شيئاً.
 --  فقط الدوال المذكورة أدناه تُفتح، والجداول لا يصل إليها المتصفح مباشرة أبداً.
 -- =====================================================================
 alter default privileges in schema public revoke all on tables from anon, authenticated;
@@ -14,7 +14,8 @@ do $$
 declare
   f record;
   v_public text[] := array['home_data','search_manga','get_manga','get_chapter','track_view','list_comments','get_publisher','get_profile',
-                           'submit_report','signup_status','site_info','health','continue_reading'];
+                           'submit_report','signup_status','site_info','health','continue_reading',
+                           'reel_list','reel_get','reel_view'];
   v_users text[] := array['my_profile','update_profile','rate_manga','unrate_manga','add_comment','edit_comment','delete_comment','delete_my_account','like_comment',
                           'lib_set','lib_list','progress_save','follow_toggle','notif_list','notif_read','request_publisher',
                           'pub_dashboard','pub_save_manga','pub_submit_manga','pub_delete_manga','pub_manga_detail',
@@ -23,7 +24,10 @@ declare
                           'report_list','report_set_status','comment_mod_list','comment_hide','comment_unhide',
                           'admin_users','admin_set_role','admin_suspend','invite_create','invite_list','invite_revoke',
                           'pubreq_list','pubreq_decide','settings_get','settings_set','genre_set','admin_publishers','trust_override',
-                          'admin_manga_list','admin_manga_action','admin_chapter_action','audit_list','admin_stats','admin_health'];
+                          'admin_manga_list','admin_manga_action','admin_chapter_action','audit_list','admin_stats','admin_health',
+                          'dm_start','dm_list','dm_messages','dm_send','dm_delete_message','dm_clear','user_block','block_list',
+                          'reel_publish','reel_like','reel_delete','reel_hide','reel_unhide',
+                          'ai_todo','ai_status','ai_note_list','ai_note_action','ai_requeue'];
   v_storage text[] := array['_st_can_read','_st_can_write','_st_can_delete'];
 begin
   for f in select p.oid::regprocedure as sig, p.proname from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'public' loop

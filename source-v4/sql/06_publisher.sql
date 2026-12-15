@@ -144,7 +144,7 @@ end $$;
 create or replace function public.pub_submit_manga(p_id uuid) returns jsonb
 language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
-  uid uuid := public._need_role('publisher', 'owner'); m public.mangas; v_min int := public._setting_int('min_pages', 1); v_ready int; v_ev text; r record;
+  uid uuid := public._need_role('publisher', 'owner'); m public.mangas; v_min int := public._setting_int('min_pages', 1); v_ready int; v_ev text; r record; v_ai jsonb := '[]'::jsonb; v_chk uuid;
 begin
   m := public._own_manga(p_id, uid);
   if not (m.status in ('draft', 'changes_requested') or (m.status = 'archived' and m.archive_kind = 'rejected')) then
@@ -169,7 +169,15 @@ begin
   update public.mangas set status = 'pending', submitted_at = now(), archive_kind = null, archive_reason = null, archived_at = null, archived_by = null where id = m.id;
   insert into public.review_log(target_type, target_id, target_title, manga_id, publisher_id, actor_id, event)
   values ('manga', m.id, m.title, m.id, m.publisher_id, uid, v_ev);
-  return jsonb_build_object('ok', true, 'status', 'pending');
+  -- فحص الذكاء الاصطناعي: الغلاف + كل فصل بانتظار المراجعة (يتولى المتصفح تشغيله، والنتيجة تصل لاحقاً)
+  v_chk := public._ai_queue('manga', m.id);
+  if v_chk is not null then v_ai := v_ai || to_jsonb(v_chk); end if;
+  for r in select id from public.chapters where manga_id = m.id and status = 'pending' and pages_count > 0 order by number loop
+    v_chk := public._ai_queue('chapter', r.id);
+    if v_chk is not null then v_ai := v_ai || to_jsonb(v_chk); end if;
+  end loop;
+  perform public._ai_settle(m.id);   -- فحوص سابقة سليمة لنفس المحتوى قد تكفي للنشر فوراً
+  return jsonb_build_object('ok', true, 'status', (select status from public.mangas where id = m.id), 'ai', v_ai);
 end $$;
 
 -- حذف المانجا: مسودة بلا سجل مراجعة تُحذف نهائياً، وغير ذلك تنتقل للأرشيف (مخفية عن العامة)
@@ -201,7 +209,9 @@ begin
   if not found then return null; end if;
   if m.publisher_id <> uid and not public._is_staff() then perform public._fail('FORBIDDEN', 'هذه المانجا ليست من أعمالك.'); end if;
   res := public.get_manga(p_id);
-  return res || jsonb_build_object('archived_chapters', coalesce((
+  return res || jsonb_build_object('ai_busy', public._ai_state('manga', m.id) in ('queued', 'checking')
+        or exists (select 1 from public.chapters c where c.manga_id = m.id and c.status = 'pending' and public._ai_state('chapter', c.id) in ('queued', 'checking')),
+    'archived_chapters', coalesce((
       select jsonb_agg(jsonb_build_object('id', c.id, 'number', c.number, 'title', c.title, 'language', c.language, 'status', c.status, 'pages', c.pages_count, 'reason', c.reject_reason) order by c.number)
         from public.chapters c where c.manga_id = m.id and c.status = 'archived'), '[]'),
     'history', coalesce((
@@ -253,7 +263,8 @@ begin
   if m.publisher_id <> uid and not public._is_staff() then perform public._fail('FORBIDDEN', 'هذا الفصل ليس من أعمالك.'); end if;
   return jsonb_build_object(
     'chapter', jsonb_build_object('id', c.id, 'manga_id', c.manga_id, 'number', c.number, 'title', c.title, 'language', c.language,
-      'status', c.status, 'reason', c.reject_reason, 'pages', c.pages_count, 'updated_at', c.updated_at),
+      'status', c.status, 'reason', c.reject_reason, 'pages', c.pages_count, 'updated_at', c.updated_at,
+      'ai_busy', public._ai_state('chapter', c.id) in ('queued', 'checking')),
     'manga', public._mcard(m) || jsonb_build_object('status', m.status),
     'pages', coalesce((select jsonb_agg(jsonb_build_object('path', path, 'w', width, 'h', height, 'bytes', bytes, 'hash', hash) order by position) from public.chapter_pages where chapter_id = c.id), '[]'),
     'history', coalesce((select jsonb_agg(jsonb_build_object('event', l.event, 'reason', l.reason, 'category', l.category, 'at', l.created_at) order by l.id desc)
@@ -293,7 +304,7 @@ end $$;
 create or replace function public.pub_submit_chapter(p_id uuid) returns jsonb
 language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
-  uid uuid := public._need_role('publisher', 'owner'); c public.chapters; m public.mangas; v_min int := public._setting_int('min_pages', 1); v_ev text; v_auto boolean := false;
+  uid uuid := public._need_role('publisher', 'owner'); c public.chapters; m public.mangas; v_min int := public._setting_int('min_pages', 1); v_ev text; v_auto boolean := false; v_chk uuid;
 begin
   c := public._own_chapter(p_id, uid);
   select * into m from public.mangas where id = c.manga_id;
@@ -316,7 +327,11 @@ begin
     perform public._recompute_trust(m.publisher_id);
     v_auto := true;
   end if;
-  return jsonb_build_object('ok', true, 'status', case when v_auto then 'published' else 'pending' end);
+  -- فحص الذكاء الاصطناعي لصفحات الفصل (حتى لو نُشر مباشرة: تصل الملاحظات للمراجعين بعد النشر)
+  v_chk := public._ai_queue('chapter', c.id);
+  perform public._ai_settle(m.id);
+  return jsonb_build_object('ok', true, 'status', (select status from public.chapters where id = c.id),
+    'ai', case when v_chk is null then '[]'::jsonb else jsonb_build_array(v_chk) end);
 end $$;
 
 -- حذف فصل: المسودة تُحذف نهائياً، وغيرها يُؤرشف

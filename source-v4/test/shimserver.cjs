@@ -46,7 +46,7 @@ function pgError(err) {
   return { message: m ? m[1] : 'db error', hint: h ? h[1].trim() : null, raw: err };
 }
 function ctxSql(role, uid, ip) {
-  const claims = uid ? JSON.stringify({ sub: uid, role: 'authenticated' }) : '{}';
+  const claims = role === 'service_role' ? '{"role":"service_role"}' : uid ? JSON.stringify({ sub: uid, role: 'authenticated' }) : '{}';
   const headers = JSON.stringify({ 'x-forwarded-for': ip });
   return `set local role ${role};\nselect set_config('request.jwt.claims', ${lit(claims)}, true), set_config('request.headers', ${lit(headers)}, true);`;
 }
@@ -83,7 +83,7 @@ function who(req) {
   const v = verify(a);
   if (v.err === 'expired') return { fail: [401, { code: 'PGRST301', details: null, hint: null, message: 'JWT expired' }] };
   if (v.err) return { fail: [401, { code: 'PGRST301', details: null, hint: null, message: 'JWSError JWSInvalidSignature' }] };
-  return { role: v.p.role === 'authenticated' ? 'authenticated' : 'anon', uid: v.p.sub || null };
+  return { role: v.p.role === 'authenticated' ? 'authenticated' : v.p.role === 'service_role' ? 'service_role' : 'anon', uid: v.p.sub || null };
 }
 const ipOf = req => req.headers['x-test-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '0.0.0.0';
 
@@ -191,6 +191,11 @@ async function handleStorage(req, res, u, body) {
     return serveFile(res, m[1], m[2]);
   }
   if (w.fail) return send(res, w.fail[0], w.fail[1]);
+  // قراءة بالمصادقة (دالة Edge تقرأ الصور بمفتاح الخدمة)
+  if (req.method === 'GET' && (m = /^\/object\/([^/]+)\/(.+)$/.exec(p)) && m[1] !== 'public' && m[1] !== 'sign') {
+    if (w.role !== 'service_role' && !(await objAllowed(w, m[1], m[2], ipOf(req)))) return send(res, 400, { statusCode: '404', error: 'not_found', message: 'Object not found' });
+    return serveFile(res, m[1], m[2]);
+  }
   // توقيع دفعة
   if (req.method === 'POST' && (m = /^\/object\/sign\/([^/]+)$/.exec(p))) {
     let b; try { b = JSON.parse(body.toString()); } catch { b = {}; }
@@ -257,6 +262,37 @@ function serveFile(res, bucket, name) {
   return send(res, 200, fs.readFileSync(fpath(bucket, name)), { 'content-type': ct, 'cache-control': 'max-age=3600' });
 }
 
+// ---------- دالة Edge (ai-check) تعمل بكودها الحقيقي، وGemini وهمي يقرأ السيناريو من /tmp/fakegem.json ----------
+let EDGE = null;
+const FAKE_CFG = '/tmp/fakegem.json';
+function fakeGemini(url, init, cfg) {
+  const J = (status, obj) => new Response(JSON.stringify(obj), { status, headers: { 'content-type': 'application/json' } });
+  const body = JSON.parse(init.body);
+  const parts = body.contents[0].parts.filter(p => p.inline_data);
+  if (cfg.mode === 'down') return J(503, { error: { message: 'overloaded' } });
+  if (cfg.mode === 'rate') return J(429, { error: { message: 'quota exceeded' } });
+  if (!parts.length) return J(200, { candidates: [{ content: { parts: [{ text: 'OK' }] }, finishReason: 'STOP' }] });
+  const arr = parts.map((_, k) => {
+    const o = { i: k + 1, cat: 'manga', explicit: 0, gore: 0, watermark: false, low_quality: false, conf: 0.95, note: '' };
+    if (cfg.mode === 'flag' && k === 0) { o.cat = 'photo'; o.conf = 0.2; o.note = 'صورة فوتوغرافية حقيقية وليست مانجا'; }
+    if (cfg.mode === 'notes') o.watermark = true;
+    return o;
+  });
+  fs.appendFileSync('/tmp/fakegem.calls', JSON.stringify({ n: parts.length, mode: cfg.mode || 'clean' }) + '\n');
+  return J(200, { candidates: [{ content: { parts: [{ text: JSON.stringify(arr) }] }, finishReason: 'STOP' }] });
+}
+async function handleFunctions(req, res, u, body) {
+  if (u.pathname !== '/functions/v1/ai-check') return send(res, 404, { message: 'Function not found' });
+  if (req.method === 'OPTIONS') return send(res, 204, '');
+  if (!EDGE) EDGE = await import(require('url').pathToFileURL(path.join(__dirname, '..', 'edge', 'ai-check', 'core.mjs')).href);
+  let cfg = { mode: 'nokey' }; try { cfg = JSON.parse(fs.readFileSync(FAKE_CFG, 'utf8')); } catch { }  // بلا ملف سيناريو = لا مفتاح Gemini (السلوك الافتراضي قبل الإعداد)
+  const env = { SUPABASE_URL: 'http://127.0.0.1:' + API_PORT, SUPABASE_SERVICE_ROLE_KEY: sign({ role: 'service_role', iss: 'supabase', iat: 1700000000, exp: 4102444800 }), SUPABASE_ANON_KEY: ANON, ...(cfg.mode === 'nokey' ? {} : { GEMINI_API_KEY: 'fake-key' }) };
+  const f = async (url, init) => String(url).startsWith('https://generativelanguage.googleapis.com') ? fakeGemini(url, init, cfg) : fetch(url, init);
+  const r = await EDGE.handle(new Request('http://edge.local' + u.pathname, { method: req.method, headers: req.headers, body: body.length ? body : undefined }), env, f, Date.now, ms => new Promise(r => setTimeout(r, Math.min(ms, 50))));
+  const txt = await r.text();
+  return send(res, r.status, txt, { 'content-type': 'application/json' });
+}
+
 // ---------- أدوات الاختبار فقط ----------
 async function handleTest(req, res, u, body) {
   if (u.pathname === '/__test/sql' && req.method === 'POST') {
@@ -275,6 +311,7 @@ const api = http.createServer(async (req, res) => {
     if (u.pathname.startsWith('/auth/v1/')) return await handleAuth(req, res, u, body);
     if (u.pathname.startsWith('/rest/v1/')) return await handleRest(req, res, u, body);
     if (u.pathname.startsWith('/storage/v1/')) return await handleStorage(req, res, u, body);
+    if (u.pathname.startsWith('/functions/v1/')) return await handleFunctions(req, res, u, body);
     if (u.pathname.startsWith('/__test/')) return await handleTest(req, res, u, body);
     return send(res, 404, { message: 'not found' });
   } catch (e) { console.error('shim error', e); send(res, 500, { message: String(e) }); }

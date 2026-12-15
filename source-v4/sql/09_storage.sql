@@ -5,7 +5,8 @@
 insert into storage.buckets(id, name, public, file_size_limit, allowed_mime_types) values
   ('covers',  'covers',  true,  1500000, array['image/webp', 'image/jpeg', 'image/png']),
   ('avatars', 'avatars', true,   500000, array['image/webp', 'image/jpeg', 'image/png']),
-  ('pages',   'pages',   false, 3000000, array['image/webp', 'image/jpeg', 'image/png'])
+  ('pages',   'pages',   false, 3000000, array['image/webp', 'image/jpeg', 'image/png']),
+  ('reels',   'reels',   true,  1000000, array['image/webp', 'image/jpeg', 'image/png'])
 on conflict (id) do update set public = excluded.public, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
 
 -- من يقرأ؟ الأغلفة والصور الشخصية للجميع. الصفحات: للقراء فقط إذا كان الفصل والمانجا منشورين،
@@ -14,7 +15,7 @@ create or replace function public._st_can_read(p_bucket text, p_name text) retur
 language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
 declare seg text; v_chapter uuid; ok boolean := false;
 begin
-  if p_bucket in ('covers', 'avatars') then return true; end if;
+  if p_bucket in ('covers', 'avatars', 'reels') then return true; end if;
   if p_bucket <> 'pages' then return false; end if;
   seg := (storage.foldername(p_name))[1];
   begin v_chapter := seg::uuid; exception when others then return false; end;
@@ -35,6 +36,13 @@ begin
   if uid is null or v_role is null then return false; end if;
   if array_length(storage.foldername(p_name), 1) is distinct from 1 then return false; end if;
   if p_bucket = 'avatars' then return seg = uid::text; end if;
+  -- الريلز: كل عضو يرفع داخل مجلده فقط، بشرط أن يسمح له إعداد الموقع بالنشر، وبحد أقصى 40 ملفاً «يتيماً» (مرفوعاً وغير مرتبط بريل منشور)
+  -- حتى لا تتراكم ملفات الرفع المهجورة. عدد الريلات المنشورة نفسها يحدّه reel_publish (60 ريلاً لكل عضو).
+  if p_bucket = 'reels' then
+    return seg = uid::text and public._reel_can_post(uid)
+       and (select count(*) from storage.objects o where o.bucket_id = 'reels' and left(o.name, 37) = uid::text || '/'
+              and not exists (select 1 from public.reel_pages rp where rp.path = o.name)) < 40;
+  end if;
   if v_role not in ('publisher', 'owner') then return false; end if;
   begin
     if p_bucket = 'covers' then
@@ -60,6 +68,8 @@ declare uid uuid := auth.uid();
 begin
   if uid is null then return false; end if;
   if public._role() = 'owner' then return true; end if;
+  -- ملفات الريلز: لصاحبها فقط وما دامت غير مستخدمة في ريل منشور (حذف الريل نفسه يمرّ عبر reel_delete)
+  if p_bucket = 'reels' then return p_owner is not distinct from uid::text and not exists (select 1 from public.reel_pages where path = p_name); end if;
   if public._st_can_write(p_bucket, p_name) then return true; end if;
   if p_owner is distinct from uid::text then return false; end if;
   if p_bucket = 'pages' then return not exists (select 1 from public.chapter_pages where path = p_name); end if;

@@ -22,6 +22,7 @@ route('/', async ctx => {
       ${cont.length ? H`<div class="sechead"><h2>تابع القراءة</h2><a href="#/library">مكتبتي</a></div><div class="cont">${cont.map(c => H`<a href="#/read/${c.chapter_id}">${cover(c.manga, { print: false })}<div class="grow"><b>${c.manga.title}</b><div class="muted small">الفصل ${numStr(c.number)} · صفحة ${(c.page || 0) + 1}</div><div class="faint tiny">${ago(c.at)}</div></div></a>`)}</div>` : ''}
       <div class="sechead"><h2>آخر التحديثات</h2><a href="#/browse?sort=updated">عرض الكل</a></div>
       <div class="upd">${(d.latest || []).slice(0, 12).map(x => H`<a href="#/read/${x.chapter.id}">${cover(x.manga, { print: false })}<div class="grow"><b>${x.manga.title}</b><div class="muted small">الفصل ${numStr(x.chapter.number)}${x.chapter.title && x.chapter.title !== 'الفصل ' + numStr(x.chapter.number) ? ' — ' + x.chapter.title : ''}</div><div class="faint tiny">${ago(x.chapter.published_at)} · ${x.manga.publisher}</div></div></a>`)}</div>
+      <div id="home-reels"></div>
       ${(d.trending || []).length ? H`<div class="sechead"><h2>الأكثر قراءة</h2><a href="#/browse?sort=trending">المزيد</a></div><div class="rail">${d.trending.map(mcard)}</div>` : ''}
       ${(d.top || []).length ? H`<div class="sechead"><h2>الأعلى تقييماً</h2><a href="#/browse?sort=rating">المزيد</a></div><div class="rail">${d.top.map(mcard)}</div>` : ''}
       ${(d.new || []).length ? H`<div class="sechead"><h2>أعمال جديدة</h2><a href="#/browse?sort=new">المزيد</a></div><div class="rail">${d.new.map(mcard)}</div>` : ''}
@@ -29,6 +30,7 @@ route('/', async ctx => {
       ${d.stats ? H`<p class="muted small center" style="margin-top:34px">${d.stats.mangas} مانجا · ${d.stats.chapters} فصل · ${d.stats.publishers} ناشر</p>` : ''}`;
   }
   if (!ctx.show(H`${hero}<div class="page"><div class="wrap">${body}</div></div>`)) return;
+  loadHomeReels(ctx);
   if (slides.length > 1) {
     let i = 0; const el = $('#feat');
     const to = n => { i = (n + slides.length) % slides.length; el.innerHTML = featSlide(slides[i], false, slides.length, i); };
@@ -146,8 +148,8 @@ ACT.unrate = async () => { const c = curManga(); await rpc('unrate_manga', { p_m
 // ---------- الإبلاغ ----------
 ACT.reportTarget = async el => reportDlg(el.dataset.type, el.dataset.id, el.dataset.label);
 async function reportDlg(type, id, label) {
-  const reasons = type === 'comment' ? ['abusive_comment', 'violation', 'other'] : type === 'chapter' ? ['missing_pages', 'duplicate_pages', 'bad_translation', 'violation', 'other'] : ['violation', 'other'];
-  const r = await modal('إبلاغ عن ' + REP_TYPE[type], H`<p class="muted small">${label || ''}</p><div class="field"><label for="rr">السبب</label><select id="rr">${reasons.map(k => H`<option value="${k}">${REP_REASON[k]}</option>`)}</select></div>
+  const reasons = (type === 'comment' || type === 'message' || type === 'reel') ? ['abusive_comment', 'violation', 'other'] : type === 'chapter' ? ['missing_pages', 'duplicate_pages', 'bad_translation', 'violation', 'other'] : ['violation', 'other'];
+  const r = await modal('إبلاغ عن ' + REP_TYPE[type], H`<p class="muted small">${label || ''}</p><div class="field"><label for="rr">السبب</label><select id="rr">${reasons.map(k => H`<option value="${k}">${repReasonLabel(k, type)}</option>`)}</select></div>
     <div class="field"><label for="rd">تفاصيل (اختياري)</label><textarea id="rd" maxlength="1000"></textarea></div><div class="field"><label for="re">رابط دليل (اختياري)</label><input type="url" id="re" placeholder="https://" dir="ltr"></div>
     <p class="hint">يصل البلاغ للمراجعين ولا يُحذف أي محتوى تلقائياً. يُتحقق من كل بلاغ يدوياً.</p>`,
     [{ label: 'إلغاء', value: undefined }, { label: 'إرسال البلاغ', cls: 'primary', collect: bg => ({ reason: $('#rr', bg).value, details: $('#rd', bg).value.trim(), evidence: $('#re', bg).value.trim() }) }]);
@@ -223,9 +225,11 @@ route('/user/:ref', async ctx => {
   ctx.title(d.name); const s = d.stats;
   ctx.show(H`<div class="page"><div class="wrap">
     <div class="row" style="gap:16px;flex-wrap:wrap">${avatar(d, true)}<div class="grow"><h1>${d.name}</h1><div class="muted">@${d.username} ${d.role ? H`<span class="chip">${ROLE_AR[d.role]}</span>` : ''} ${d.is_publisher ? H`<a class="chip" href="#/publisher/${d.username}">صفحة الناشر</a>` : ''}</div><p class="desc muted" style="margin-top:6px">${d.bio || ''}</p>
-      <div class="faint small">انضم ${fmtDate(d.joined)}${d.followers ? ' · ' + d.followers + ' متابع' : ''}</div>${d.is_me ? H`<a class="btn sm" style="margin-top:8px" href="#/settings">تعديل الملف</a>` : ''}</div></div>
+      <div class="faint small">انضم ${fmtDate(d.joined)}${d.followers ? ' · ' + d.followers + ' متابع' : ''}</div>${d.is_me ? H`<a class="btn sm" style="margin-top:8px" href="#/settings">تعديل الملف</a>` : (me && (!site || site.messages_enabled !== false) ? H`<button class="btn sm primary" style="margin-top:8px" data-act="dmStart" data-id="${d.id}">${ic('chat')} مراسلة</button>` : '')}</div></div>
+    <div id="u-reels"></div>
     ${s ? H`<div class="stats"><div class="stat"><b>${s.read}</b><span>فصل مقروء</span></div><div class="stat"><b>${s.library}</b><span>في المكتبة</span></div><div class="stat"><b>${s.ratings}</b><span>تقييم</span></div><div class="stat"><b>${s.comments}</b><span>تعليق</span></div></div>` : H`<p class="muted small" style="margin-top:12px">أخفى هذا العضو إحصائياته.</p>`}
     ${d.favorites ? H`<div class="sechead"><h2>المفضلة</h2></div>${d.favorites.length ? H`<div class="grid">${d.favorites.map(mcard)}</div>` : empty('لا مفضلات بعد', '')}` : ''}
     ${d.activity && d.activity.length ? H`<div class="sechead"><h2>نشاط حديث</h2></div><div class="panel">${d.activity.map(a => H`<div class="opt-row"><div class="tx">قيّم <a href="#/manga/${a.manga_id}"><b>${a.manga}</b></a> ${stars(a.stars)}</div><span class="faint tiny">${ago(a.at)}</span></div>`)}</div>` : ''}
   </div></div>`);
+  loadProfileReels(ctx, d.id);
 });

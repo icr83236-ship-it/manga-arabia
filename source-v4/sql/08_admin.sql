@@ -128,11 +128,16 @@ language plpgsql security definer set search_path = public, extensions, pg_temp 
 declare uid uuid := public._need_role('owner'); old jsonb; v jsonb := p_value;
 begin
   if p_key not in ('site_name', 'open_signup', 'review_chapters', 'required_approvals', 'min_pages', 'max_pages', 'comments_enabled',
-                   'trust_purple_min', 'trust_green_min', 'trust_purple_rate', 'trust_green_rate', 'trust_red_strikes') then
+                   'trust_purple_min', 'trust_green_min', 'trust_purple_rate', 'trust_green_rate', 'trust_red_strikes',
+                   'messages_enabled', 'reels_enabled', 'reels_who', 'reels_per_day', 'ai_review', 'ai_autopublish', 'ai_daily_pages') then
     perform public._fail('BAD_KEY', 'إعداد غير معروف.');
   end if;
-  if p_key in ('open_signup', 'comments_enabled') and jsonb_typeof(v) <> 'boolean' then perform public._fail('BAD_VALUE', 'القيمة يجب أن تكون تشغيل أو إيقاف.'); end if;
+  if p_key in ('open_signup', 'comments_enabled', 'messages_enabled', 'reels_enabled', 'ai_autopublish') and jsonb_typeof(v) <> 'boolean' then perform public._fail('BAD_VALUE', 'القيمة يجب أن تكون تشغيل أو إيقاف.'); end if;
   if p_key = 'review_chapters' and (v #>> '{}') not in ('all', 'new_only') then perform public._fail('BAD_VALUE', 'قيمة غير صالحة.'); end if;
+  if p_key = 'reels_who' and (jsonb_typeof(v) <> 'string' or (v #>> '{}') not in ('everyone', 'publishers')) then perform public._fail('BAD_VALUE', 'قيمة غير صالحة.'); end if;
+  if p_key = 'ai_review' and (jsonb_typeof(v) <> 'string' or (v #>> '{}') not in ('on', 'off')) then perform public._fail('BAD_VALUE', 'قيمة غير صالحة.'); end if;
+  if p_key = 'reels_per_day' and (jsonb_typeof(v) <> 'number' or (v #>> '{}')::numeric not between 1 and 50 or (v #>> '{}')::numeric <> trunc((v #>> '{}')::numeric)) then perform public._fail('BAD_VALUE', 'من 1 إلى 50.'); end if;
+  if p_key = 'ai_daily_pages' and (jsonb_typeof(v) <> 'number' or (v #>> '{}')::numeric not between 50 and 50000 or (v #>> '{}')::numeric <> trunc((v #>> '{}')::numeric)) then perform public._fail('BAD_VALUE', 'من 50 إلى 50000.'); end if;
   if p_key = 'site_name' and (jsonb_typeof(v) <> 'string' or char_length(v #>> '{}') not between 2 and 40) then perform public._fail('BAD_VALUE', 'اسم الموقع من 2 إلى 40 حرفاً.'); end if;
   if p_key in ('required_approvals') and (jsonb_typeof(v) <> 'number' or (v #>> '{}')::numeric not between 1 and 5) then perform public._fail('BAD_VALUE', 'من 1 إلى 5.'); end if;
   if p_key in ('min_pages') and (jsonb_typeof(v) <> 'number' or (v #>> '{}')::numeric not between 1 and 50) then perform public._fail('BAD_VALUE', 'من 1 إلى 50.'); end if;
@@ -314,5 +319,8 @@ begin
     'actions_last_hour', (select count(*) from public.rate_events where at > now() - interval '1 hour'),
     'last_audit', (select max(created_at) from public.audit_log),
     'last_signup', (select max(created_at) from public.profiles),
-    'version', '4.0');
+    'ai', public._ai_stats(),
+    'reels', (select count(*) from public.reels),
+    'messages', (select count(*) from public.dm_messages),
+    'version', '4.1');
 end $$;

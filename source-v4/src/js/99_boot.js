@@ -22,10 +22,12 @@ function chrome() {
   const name = (site && site.name) || 'عالم المانجا';
   const role = me && me.role;
   const link = (href, label, m, extra) => H`<a href="${href}" data-m="${m}">${label}${extra || ''}</a>`;
+  const reelsOn = !(site && site.reels_enabled === false);
   const nav = [
-    link('#/', 'الرئيسية', '/'), link('#/browse', 'تصفح', '/browse,/manga'), me ? link('#/library', 'مكتبتي', '/library') : '',
+    link('#/', 'الرئيسية', '/'), link('#/browse', 'تصفح', '/browse,/manga'), reelsOn ? link('#/reels', 'ريلز', '/reels,/reel') : '', me ? link('#/library', 'مكتبتي', '/library') : '',
+    me ? link('#/messages', 'الرسائل', '/messages', me.unread_dm ? H` <span class="badge-n" style="position:static;display:inline-grid;vertical-align:middle">${me.unread_dm}</span>` : '') : '',
     role === 'publisher' || role === 'owner' ? link('#/dash', 'لوحة الناشر', '/dash') : '',
-    role === 'reviewer' || role === 'owner' ? link('#/review', 'المراجعة', '/review', me.pending_reviews ? H` <span class="badge-n" style="position:static;display:inline-grid;vertical-align:middle">${me.pending_reviews}</span>` : '') : '',
+    role === 'reviewer' || role === 'owner' ? link('#/review', 'المراجعة', '/review', (me.pending_reviews || 0) + (me.ai_notes || 0) ? H` <span class="badge-n" style="position:static;display:inline-grid;vertical-align:middle">${(me.pending_reviews || 0) + (me.ai_notes || 0)}</span>` : '') : '',
     role === 'owner' ? link('#/admin', 'الإدارة', '/admin') : ''
   ];
   top.innerHTML = String(H`<div class="wrap">
@@ -38,11 +40,14 @@ function chrome() {
       <a class="icon-btn" href="#/me" aria-label="حسابي" data-m="/me,/settings,/become-publisher">${avatar(me)}</a>`
       : H`<a class="btn sm primary" href="#/login">دخول</a>`}
   </div>`);
-  bot.style.gridTemplateColumns = `repeat(${me ? 5 : 3},1fr)`;
   const b = (href, icon, label, m, n) => H`<a href="${href}" data-m="${m}">${ic(icon)}<span>${label}</span>${n ? H`<span class="badge-n">${n > 99 ? '99+' : n}</span>` : ''}</a>`;
-  bot.innerHTML = String(me
-    ? H`${b('#/', 'home', 'الرئيسية', '/')}${b('#/browse', 'search', 'تصفح', '/browse,/manga')}${b('#/library', 'bookmark', 'مكتبتي', '/library')}${b('#/notifications', 'bell', 'الإشعارات', '/notifications', me.unread)}${b('#/me', 'user', 'حسابي', '/me,/settings,/become-publisher,/dash,/review,/admin', me.pending_reviews || 0)}`
-    : H`${b('#/', 'home', 'الرئيسية', '/')}${b('#/browse', 'search', 'تصفح', '/browse,/manga')}${b('#/login', 'user', 'دخول', '/login,/join,/me')}`);
+  const items = me
+    ? [b('#/', 'home', 'الرئيسية', '/'), b('#/browse', 'search', 'تصفح', '/browse,/manga'), reelsOn ? b('#/reels', 'reel', 'ريلز', '/reels,/reel') : '', b('#/library', 'bookmark', 'مكتبتي', '/library'), b('#/messages', 'chat', 'الرسائل', '/messages', me.unread_dm || 0),
+      b('#/me', 'user', 'حسابي', '/me,/settings,/become-publisher,/dash,/review,/admin,/notifications', (me.pending_reviews || 0) + (me.ai_notes || 0) + (me.unread || 0))]
+    : [b('#/', 'home', 'الرئيسية', '/'), b('#/browse', 'search', 'تصفح', '/browse,/manga'), reelsOn ? b('#/reels', 'reel', 'ريلز', '/reels,/reel') : '', b('#/login', 'user', 'دخول', '/login,/join,/me')];
+  const shown = items.filter(x => String(x));
+  bot.style.gridTemplateColumns = `repeat(${shown.length},1fr)`;
+  bot.innerHTML = shown.map(String).join('');
   const bn = $('#banner');
   if (bn) bn.innerHTML = me && me.suspended ? String(H`<div class="wrap"><div class="alert bad" role="alert" style="margin-top:12px">حسابك موقوف ${suspUntilTxt(me.suspended_until)}. لا يمكنك التعليق أو النشر حالياً. السبب: ${me.suspend_reason || '—'}</div></div>`) : '';
   navMark();
@@ -60,6 +65,7 @@ async function refreshMe() {
   if (!session || document.hidden || !CONFIGURED) return;
   lastMeAt = Date.now();
   try { const m = await rpc('my_profile'); if (m && me) { me = m; chrome(); } } catch { }
+  aiResume();
 }
 
 // ---------- الاتصال ----------
@@ -111,6 +117,7 @@ async function boot() {
   if (site && site.has_owner === false && !location.hash.slice(1)) location.hash = '#/join';
   setTitle('');
   await render();
+  aiResume();
   if (!booted) {
     booted = true;
     setInterval(refreshMe, 90000);

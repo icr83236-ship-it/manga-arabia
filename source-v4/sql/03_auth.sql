@@ -94,18 +94,21 @@ language sql stable security definer set search_path = public, extensions, pg_te
     'comments_enabled', public._setting_bool('comments_enabled', true),
     'has_owner', exists (select 1 from public.profiles where role = 'owner'),
     'genres', coalesce((select jsonb_agg(name order by sort, name) from public.genres), '[]'::jsonb),
-    'version', '4.0')
+    'messages_enabled', public._setting_bool('messages_enabled', true),
+    'reels_enabled', public._setting_bool('reels_enabled', true),
+    'reels_who', coalesce(public._setting('reels_who') #>> '{}', 'everyone'),
+    'version', '4.1')
 $$;
 
 create or replace function public.health() returns jsonb
 language sql stable security definer set search_path = public, extensions, pg_temp as $$
-  select jsonb_build_object('ok', true, 'time', now(), 'version', '4.0')
+  select jsonb_build_object('ok', true, 'time', now(), 'version', '4.1')
 $$;
 
 -- ---------- حسابي ----------
 create or replace function public.my_profile() returns jsonb
 language plpgsql security definer set search_path = public, extensions, pg_temp as $$
-declare p public.profiles; uid uuid := auth.uid(); v_pending int := 0; v_open_reports int := 0; v_req text;
+declare p public.profiles; uid uuid := auth.uid(); v_pending int := 0; v_open_reports int := 0; v_req text; v_ai_notes int := 0;
 begin
   if uid is null then return null; end if;
   select * into p from public.profiles where id = uid;
@@ -117,6 +120,7 @@ begin
       union all select id from public.chapters c where c.status = 'pending'
         and exists (select 1 from public.mangas m where m.id = c.manga_id and m.status = 'approved')) q;
     select count(*) into v_open_reports from public.reports where status in ('new', 'reviewing');
+    select count(*) into v_ai_notes from public.ai_checks where notes_state = 'open';
   end if;
   select status into v_req from public.publisher_requests where user_id = uid;
   return jsonb_build_object(
@@ -125,7 +129,8 @@ begin
     'suspended', (p.suspended_until is not null and p.suspended_until > now()),
     'suspended_until', p.suspended_until, 'suspend_reason', p.suspend_reason,
     'unread', (select count(*) from public.notifications where user_id = uid and read_at is null),
-    'pending_reviews', v_pending, 'open_reports', v_open_reports,
+    'pending_reviews', v_pending, 'open_reports', v_open_reports, 'ai_notes', v_ai_notes,
+    'unread_dm', public._dm_unread(uid), 'can_post_reels', public._reel_can_post(uid),
     'publisher_request', v_req, 'created_at', p.created_at,
     'email', (select email from auth.users where id = uid));
 end $$;
@@ -169,7 +174,8 @@ begin
     v_priv := jsonb_build_object(
       'favorites', coalesce((p -> 'privacy' ->> 'favorites')::boolean, false),
       'activity', coalesce((p -> 'privacy' ->> 'activity')::boolean, false),
-      'stats', coalesce((p -> 'privacy' ->> 'stats')::boolean, true));
+      'stats', coalesce((p -> 'privacy' ->> 'stats')::boolean, true),
+      'dm', coalesce((p -> 'privacy' ->> 'dm')::boolean, (select (privacy ->> 'dm')::boolean from public.profiles where id = uid), true));
     update public.profiles set privacy = v_priv where id = uid;
   end if;
   if p ? 'notif_prefs' then

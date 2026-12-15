@@ -126,10 +126,26 @@ async function tabSettings() {
     <div class="field" style="margin-top:12px"><label for="s_review_chapters">مراجعة الفصول</label><select id="s_review_chapters" name="review_chapters"><option value="all" ${s.review_chapters === 'all' ? 'selected' : ''}>مراجعة كل الفصول</option><option value="new_only" ${s.review_chapters === 'new_only' ? 'selected' : ''}>الناشر الموثوق (الأخضر) تُنشر فصوله الجديدة مباشرة بعد قبول مانجته</option></select><div class="hint">المانجا الجديدة تُراجع دائماً مهما كانت الثقة.</div></div>
     ${num('required_approvals', 'عدد الموافقات المطلوبة', 'من 1 إلى 5. المالك يحسم القرار فوراً دائماً.')}${num('min_pages', 'أقل عدد صفحات للفصل', '')}${num('max_pages', 'أكثر عدد صفحات للفصل', '')}
     <h3 style="margin:16px 0 8px">عتبات مستوى ثقة الناشر</h3>${num('trust_purple_min', 'فصول مقبولة للوصول للبنفسجي', '')}${num('trust_green_min', 'فصول مقبولة للوصول للأخضر', '')}${num('trust_purple_rate', 'أقل نسبة قبول للبنفسجي', 'من 0.1 إلى 1', 0.05)}${num('trust_green_rate', 'أقل نسبة قبول للأخضر', 'من 0.1 إلى 1', 0.05)}${num('trust_red_strikes', 'مخالفات مؤكدة للوصول للأحمر', '')}
-    <button class="btn primary" type="submit">حفظ الإعدادات</button></form>
+    <h3 style="margin:16px 0 8px">الرسائل والريلز</h3>
+    ${tog('messages_enabled', 'تفعيل الرسائل الخاصة', 'إيقافه يخفي الرسائل ويمنع الإرسال. لا تُحذف المحادثات.')}${tog('reels_enabled', 'تفعيل الريلز', 'إيقافه يخفي الريلز ويمنع النشر. لا يُحذف شيء.')}
+    <div class="field" style="margin-top:12px"><label for="s_reels_who">من يستطيع نشر ريل؟</label><select id="s_reels_who" name="reels_who"><option value="everyone" ${s.reels_who === 'everyone' ? 'selected' : ''}>كل الأعضاء</option><option value="publishers" ${s.reels_who === 'publishers' ? 'selected' : ''}>الناشرون فقط</option></select></div>
+    ${num('reels_per_day', 'أقصى عدد ريلز للعضو في اليوم', 'من 1 إلى 50.')}
+    <h3 style="margin:16px 0 8px">فحص الذكاء الاصطناعي للمانجا</h3>
+    <div class="field"><label for="s_ai_review">الفحص الآلي</label><select id="s_ai_review" name="ai_review"><option value="on" ${s.ai_review !== 'off' ? 'selected' : ''}>يعمل</option><option value="off" ${s.ai_review === 'off' ? 'selected' : ''}>متوقف (مراجعة يدوية كاملة)</option></select><div class="hint">لا يعمل الفحص قبل ضبط مفتاح Gemini في أسرار الدالة. وقبل ذلك تبقى المراجعة يدوية كما هي.</div></div>
+    ${tog('ai_autopublish', 'السماح بالنشر التلقائي لما يجتاز الفحص', 'عند الإيقاف يُفحص كل شيء وتصلك الملاحظات، لكن النشر يبقى بقرار المراجعين.')}
+    ${num('ai_daily_pages', 'أقصى عدد صفحات تُفحص يومياً', 'من 50 إلى 50000. يحمي الحصة المجانية من النفاد؛ ما زاد عنه يذهب للمراجعة اليدوية.')}
+    <button class="btn primary" type="submit" style="margin-top:12px">حفظ الإعدادات</button></form>
+    <div class="panel"><h2>اختبار اتصال الذكاء الاصطناعي</h2><p class="muted small">يتأكد أن الدالة منشورة وأن مفتاح Gemini سليم، بصورة صغيرة جداً لا تُحتسب من حصة الأعمال.</p>
+      ${s.ai_last_test ? H`<div class="alert ${s.ai_last_test.ok ? 'info' : 'warn'} small">آخر اختبار ${ago(s.ai_last_test.at)}: ${s.ai_last_test.msg}</div>` : ''}
+      <button class="btn" data-act="aiPing">اختبر الاتصال الآن</button></div>
     <div class="panel"><h2>التصنيفات</h2><div class="row wrap-r" style="gap:8px;margin-bottom:12px">${((site && site.genres) || []).map(g => H`<span class="chip">${g} <button data-act="genreDel" data-g="${g}" aria-label="حذف ${g}" style="color:var(--bad)">×</button></span>`)}</div>
     <form class="row" data-form="genreAdd"><input name="name" placeholder="تصنيف جديد" maxlength="30" required><button class="btn">إضافة</button></form></div>`;
 }
+ACT.aiPing = async () => {
+  const token = await authToken(); const r = await rawFetch('POST', AI_URL, { body: { action: 'ping' }, token, timeout: 60000 });
+  if (r.status === 404) { toast('الدالة ai-check غير منشورة بعد على Supabase.', 'bad'); return; }
+  const b = r.body || {}; toast(b.message || 'تعذّر الاختبار.', b.ok ? 'ok' : 'bad'); render();
+};
 FORM.saveSettings = async (f, v) => {
   const cur = await rpc('settings_get'); let n = 0;
   for (const k of Object.keys(cur)) {
@@ -162,6 +178,8 @@ async function tabHealth() {
     ${gs ? row(gs.mailer_autoconfirm === true, gs.mailer_autoconfirm ? 'تأكيد البريد معطّل (صحيح)' : 'تأكيد البريد (Confirm email) ما زال مفعّلاً!', gs.mailer_autoconfirm ? 'الحسابات الجديدة تدخل مباشرة.' : 'عطّله من Supabase ← Authentication ← Providers ← Email وإلا لن يتمكن المدعوون من الدخول.') : row(null, 'تعذّر قراءة إعدادات المصادقة', '')}
     ${gs ? row(gs.disable_signup === false || gs.disable_signup === undefined, 'التسجيل على مستوى Supabase مفتوح للمشغّل', 'الإغلاق الفعلي يتم داخل قاعدة البيانات: لا يُنشأ حساب بلا دعوة صالحة، حتى لو استُدعي واجهة Supabase مباشرة.') : ''}
     ${row(true, 'حجم قاعدة البيانات', mb(h.db_bytes))}${row(true, 'ملفات التخزين', h.storage_files + ' ملف · ' + mb(h.storage_bytes))}
-    ${row(true, 'نشاط الإدارة', h.actions_last_hour + ' إجراء في آخر ساعة' + (h.last_signup ? ' · آخر تسجيل ' + ago(h.last_signup) : ''))}</div>
+    ${row(true, 'نشاط الإدارة', h.actions_last_hour + ' إجراء في آخر ساعة' + (h.last_signup ? ' · آخر تسجيل ' + ago(h.last_signup) : ''))}
+    ${row(true, 'الرسائل والريلز', fmtN(h.messages || 0) + ' رسالة · ' + fmtN(h.reels || 0) + ' ريل')}
+    ${h.ai ? row(!h.ai.on ? null : (h.ai.last_test ? !!h.ai.last_test.ok : null), 'فحص الذكاء الاصطناعي: ' + (h.ai.on ? 'يعمل' : 'متوقف'), 'آخر 24 ساعة: سليم ' + h.ai.today.passed + ' · مشتبه ' + h.ai.today.flagged + ' · لم يُفحص ' + (h.ai.today.skipped + h.ai.today.error) + ' · ' + h.ai.today.pages + ' صفحة من ' + h.ai.daily_limit + ' · بانتظار الفحص ' + h.ai.waiting + ' · ملاحظات مفتوحة ' + h.ai.open_notes + (h.ai.last_test ? '' : ' · لم يُجرَ اختبار اتصال بعد')) : ''}</div>
     <div class="panel"><h2>ملاحظات أمان</h2><ul class="small muted" style="padding-inline-start:18px;line-height:2"><li>الصلاحيات تُفرض في قاعدة البيانات نفسها، لا في الواجهة: إخفاء زر لا يمنح ولا يحجب صلاحية.</li><li>الحماية من تخمين كلمات المرور تعتمد على حدود Supabase المدمجة، إضافةً لقفل مؤقت في المتصفح لا يُعتمد عليه وحده.</li><li>استعادة كلمة المرور بالبريد غير مفعّلة. لإعادة تعيين كلمة مرور عضو: Supabase ← Authentication ← Users.</li><li>لا تشارك مفتاح <span class="kbd">service_role</span> مع أحد ولا تضعه في الموقع أبداً.</li></ul></div>`;
 }

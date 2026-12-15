@@ -18,13 +18,14 @@ const pollDb = async (sql, want, ms = 6000) => { const t0 = Date.now(); let v; w
   await rd1.fill('#su', 'owner'); await rd1.click('form[data-form=saveProfile] button[type=submit]'); ok(await toastHas(rd1, 'مأخوذ'), 'اسم مستخدم مأخوذ يُرفض');
   await rd1.fill('#su', 'noor_1'); await rd1.click('form[data-form=saveProfile] button[type=submit]'); ok(await toastHas(rd1, 'حُفظ الملف الشخصي'), 'حُفظ الملف');
   ok((await q1("select display_name||'|'||username||'|'||bio from profiles where id='" + uid1 + "'")).startsWith('نور الهدى|noor_1|أحب المانجا'), 'القاعدة محدّثة');
-  await rd1.waitForSelector('#bottom a'); ok((await rd1.locator('#bottom a').count()) === 5, 'الشريط السفلي سليم بعد حفظ الملف (بيانات الحساب لم تتلف)');
+  await rd1.waitForSelector('#bottom a'); ok((await rd1.locator('#bottom a').count()) === 6, 'الشريط السفلي سليم بعد حفظ الملف (بيانات الحساب لم تتلف)');
   ok((await q1("select role from profiles where id='" + uid1 + "'")) === 'user', 'والرتبة لم تتغير');
   await L.shot(rd1, 'p7_settings_phone');
   // لا يمكن تغيير الرتبة عبر update_profile
   const tk = await L.token(rd1); const esc = await L.rpcIn(rd1, 'update_profile', { p: { role: 'owner', trust: 'green' } }, tk); ok((await q1("select role from profiles where id='" + uid1 + "'")) === 'user', 'محاولة رفع الرتبة عبر update_profile لا أثر لها');
   // الصورة الشخصية
-  await rd1.setInputFiles('#avf', IMG('cover2.jpg')); ok(await toastHas(rd1, 'تم تحديث الصورة'), 'رفع الصورة الشخصية');
+  await rd1.setInputFiles('#avf', IMG('cover2.jpg')); await rd1.waitForSelector('#cvp'); ok(true, 'تظهر نافذة ضبط الصورة قبل الرفع');
+  await rd1.click('.modal .acts button.primary'); ok(await toastHas(rd1, 'تم تحديث الصورة'), 'رفع الصورة الشخصية');
   const av = await q1("select avatar_path from profiles where id='" + uid1 + "'"); ok(av.startsWith(uid1 + '/'), 'مسار الصورة تحت مجلد العضو: ' + av);
   ok((await q1(`select count(*) from storage.objects where bucket_id='avatars' and name='${av}'`)) === '1', 'والملف موجود فعلاً في التخزين');
   await rd1.waitForSelector('form[data-form=saveProfile] .av img'); await rd1.waitForTimeout(500);

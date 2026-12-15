@@ -33,37 +33,52 @@ language sql stable security definer set search_path = public, extensions, pg_te
 $$;
 
 -- ---------- طابور المراجعة ----------
-create or replace function public.rev_queue(p_type text default 'all', p_publisher uuid default null,
-  p_from timestamptz default null, p_to timestamptz default null, p_page int default 1) returns jsonb
-language plpgsql security definer set search_path = public, extensions, pg_temp as $$
-declare uid uuid := public._need_role('owner', 'reviewer'); v_per int := 20; v_off int := (greatest(coalesce(p_page, 1), 1) - 1) * 20; items jsonb; total int; cm int; cc int;
+-- صفوف الطابور مع حالة فحص الذكاء الاصطناعي لكل عمل (مانجا بانتظار القرار، وفصل بانتظار القرار في مانجا منشورة)
+create or replace function public._rev_q() returns table(type text, id uuid, title text, at timestamptz, publisher_id uuid, manga_id uuid, number numeric,
+  pend bigint, cover_path text, ai_state text, ai_id uuid, ai_flagged_ch bigint)
+language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
 begin
-  with q as (
-    select 'manga'::text as type, m.id, m.title, m.submitted_at as at, m.publisher_id, m.id as manga_id, null::numeric as number,
-           (select count(*) from public.chapters c where c.manga_id = m.id and c.status = 'pending') as pend, m.cover_path
-      from public.mangas m where m.status = 'pending'
-    union all
-    select 'chapter', c.id, m.title, c.submitted_at, m.publisher_id, m.id, c.number, c.pages_count, m.cover_path
-      from public.chapters c join public.mangas m on m.id = c.manga_id where c.status = 'pending' and m.status = 'approved')
-  select count(*), count(*) filter (where type = 'manga'), count(*) filter (where type = 'chapter') into total, cm, cc from q
-   where (p_type in ('all', type)) and (p_publisher is null or publisher_id = p_publisher)
-     and (p_from is null or at >= p_from) and (p_to is null or at <= p_to);
-  with q as (
-    select 'manga'::text as type, m.id, m.title, m.submitted_at as at, m.publisher_id, m.id as manga_id, null::numeric as number,
-           (select count(*) from public.chapters c where c.manga_id = m.id and c.status = 'pending') as pend, m.cover_path
-      from public.mangas m where m.status = 'pending'
-    union all
-    select 'chapter', c.id, m.title, c.submitted_at, m.publisher_id, m.id, c.number, c.pages_count, m.cover_path
-      from public.chapters c join public.mangas m on m.id = c.manga_id where c.status = 'pending' and m.status = 'approved')
+  return query
+  select 'manga'::text, m.id, m.title, m.submitted_at, m.publisher_id, m.id, null::numeric,
+         (select count(*) from public.chapters c where c.manga_id = m.id and c.status = 'pending'), m.cover_path,
+         public._ai_state('manga', m.id), (public._ai_latest('manga', m.id)).id,
+         (select count(*) from public.chapters c where c.manga_id = m.id and c.status = 'pending' and public._ai_state('chapter', c.id) = 'flagged')
+    from public.mangas m where m.status = 'pending'
+  union all
+  select 'chapter'::text, c.id, m.title, c.submitted_at, m.publisher_id, m.id, c.number, c.pages_count::bigint, m.cover_path,
+         public._ai_state('chapter', c.id), (public._ai_latest('chapter', c.id)).id, 0::bigint
+    from public.chapters c join public.mangas m on m.id = c.manga_id where c.status = 'pending' and m.status = 'approved';
+end $$;
+
+-- p_ai: all | flagged (احتجزها الذكاء الاصطناعي) | clean (سليمة بنظره) | manual (لم تُفحص أو تعذّر الفحص)
+drop function if exists public.rev_queue(text, uuid, timestamptz, timestamptz, int);
+create or replace function public.rev_queue(p_type text default 'all', p_publisher uuid default null,
+  p_from timestamptz default null, p_to timestamptz default null, p_page int default 1, p_ai text default 'all') returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := public._need_role('owner', 'reviewer'); v_per int := 20; v_off int := (greatest(coalesce(p_page, 1), 1) - 1) * 20; items jsonb; total int; cm int; cc int; cf int; v_ai text := coalesce(nullif(p_ai, ''), 'all');
+begin
+  if v_ai not in ('all', 'flagged', 'clean', 'manual') then v_ai := 'all'; end if;
+  select count(*) filter (where type = 'manga' and (p_type in ('all', 'manga'))), count(*) filter (where type = 'chapter' and (p_type in ('all', 'chapter'))),
+         count(*) filter (where ai_state = 'flagged' or ai_flagged_ch > 0)
+    into cm, cc, cf
+    from public._rev_q() q
+   where (p_publisher is null or publisher_id = p_publisher) and (p_from is null or at >= p_from) and (p_to is null or at <= p_to);
+  select count(*) into total from public._rev_q() q
+   where (p_type in ('all', type)) and (p_publisher is null or publisher_id = p_publisher) and (p_from is null or at >= p_from) and (p_to is null or at <= p_to)
+     and (v_ai = 'all' or (v_ai = 'flagged' and (ai_state = 'flagged' or ai_flagged_ch > 0)) or (v_ai = 'clean' and ai_state = 'passed' and ai_flagged_ch = 0)
+          or (v_ai = 'manual' and ai_state not in ('passed', 'flagged') and ai_flagged_ch = 0));
   select coalesce(jsonb_agg(jsonb_build_object(
       'type', z.type, 'id', z.id, 'title', z.title, 'number', z.number, 'at', z.at, 'cover', z.cover_path, 'manga_id', z.manga_id,
       'count', z.pend,
       'publisher', jsonb_build_object('id', p.id, 'name', p.display_name, 'team', p.team_name, 'trust', coalesce(p.trust_override, p.trust_auto)),
-      'votes', public._votes(z.type, z.id), 'mine', z.publisher_id = uid) order by z.at), '[]') into items from (
-    select * from q where (p_type in ('all', type)) and (p_publisher is null or publisher_id = p_publisher)
-       and (p_from is null or at >= p_from) and (p_to is null or at <= p_to)
+      'votes', public._votes(z.type, z.id), 'mine', z.publisher_id = uid,
+      'ai', public._ai_brief(z.type, z.id) || jsonb_build_object('flagged_chapters', z.ai_flagged_ch)) order by z.at), '[]') into items from (
+    select * from public._rev_q() q
+     where (p_type in ('all', type)) and (p_publisher is null or publisher_id = p_publisher) and (p_from is null or at >= p_from) and (p_to is null or at <= p_to)
+       and (v_ai = 'all' or (v_ai = 'flagged' and (ai_state = 'flagged' or ai_flagged_ch > 0)) or (v_ai = 'clean' and ai_state = 'passed' and ai_flagged_ch = 0)
+            or (v_ai = 'manual' and ai_state not in ('passed', 'flagged') and ai_flagged_ch = 0))
      order by at limit v_per offset v_off) z join public.profiles p on p.id = z.publisher_id;
-  return jsonb_build_object('items', items, 'total', total, 'manga', cm, 'chapter', cc);
+  return jsonb_build_object('items', items, 'total', total, 'manga', cm, 'chapter', cc, 'ai_flagged', cf);
 end $$;
 
 create or replace function public.rev_detail(p_type text, p_id uuid) returns jsonb
@@ -77,7 +92,9 @@ begin
       'manga', jsonb_build_object('id', m.id, 'title', m.title, 'alt_titles', to_jsonb(m.alt_titles), 'description', m.description, 'author', m.author, 'artist', m.artist,
         'genres', to_jsonb(m.genres), 'work_status', m.work_status, 'language', m.language, 'team', m.team_name, 'extra', m.extra, 'cover', m.cover_path,
         'archive_kind', m.archive_kind, 'archive_reason', m.archive_reason, 'submitted_at', m.submitted_at),
+      'ai', public._ai_detail('manga', m.id),
       'chapters', coalesce((select jsonb_agg(jsonb_build_object('id', c.id, 'number', c.number, 'title', c.title, 'status', c.status, 'pages', c.pages_count,
+          'ai', public._ai_brief('chapter', c.id),
           'preview', (select coalesce(jsonb_agg(path order by position), '[]') from (select path, position from public.chapter_pages where chapter_id = c.id order by position limit 6) pp))
           order by c.number) from public.chapters c where c.manga_id = m.id and c.status <> 'archived'), '[]'),
       'publisher', public._pub_block(m.publisher_id),
@@ -94,6 +111,7 @@ begin
       'chapter', jsonb_build_object('id', ch.id, 'number', ch.number, 'title', ch.title, 'language', ch.language, 'pages', ch.pages_count, 'submitted_at', ch.submitted_at, 'reason', ch.reject_reason),
       'manga', public._mcard(m) || jsonb_build_object('status', m.status, 'description', m.description),
       'pages', coalesce((select jsonb_agg(jsonb_build_object('path', path, 'w', width, 'h', height) order by position) from public.chapter_pages where chapter_id = ch.id), '[]'),
+      'ai', public._ai_detail('chapter', ch.id),
       'duplicates', coalesce((select jsonb_agg(jsonb_build_object('chapter_id', x.id, 'number', x.number, 'manga_id', x.manga_id, 'manga', mm.title))
           from public.chapters x join public.mangas mm on mm.id = x.manga_id where x.id <> ch.id and x.pages_digest = ch.pages_digest and x.status <> 'archived' and ch.pages_digest is not null), '[]'),
       'publisher', public._pub_block(m.publisher_id),
@@ -159,7 +177,8 @@ begin
     if p_decision = 'approved' then
       update public.mangas set status = 'approved', approved_at = now() where id = m.id;
       if p_with_chapters then
-        for ch in select * from public.chapters where manga_id = m.id and status = 'pending' and pages_count > 0 loop
+        -- الفصول التي احتجزها الذكاء الاصطناعي لا تُنشر مع المانجا؛ تبقى بانتظار قرار منفصل عليها
+        for ch in select * from public.chapters where manga_id = m.id and status = 'pending' and pages_count > 0 and public._ai_state('chapter', id) <> 'flagged' loop
           perform public._publish_chapter(ch.id);
           insert into public.review_log(target_type, target_id, target_title, manga_id, publisher_id, actor_id, event, final)
           values ('chapter', ch.id, m.title || ' — الفصل ' || public._num(ch.number), m.id, v_pub, uid, 'approved', true);

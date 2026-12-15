@@ -1,5 +1,5 @@
 const H = require('./sqlhelp.cjs');
-const { admin, rpc, sqlAs, ok, eq, expectErr, uuid, section } = H;
+const { admin, rpc, svc, sqlAs, ok, eq, expectErr, uuid, section } = H;
 const crypto = require('crypto');
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 const norm = c => c.replace(/-/g, '');
@@ -653,5 +653,477 @@ eq(rpc(DEL, 'my_profile'), null, 'الهوية القديمة لا تُرجع م
 let stillWorks = true; try { rpc(DEL, 'rate_manga', { p_manga: m3.id, p_stars: 5 }); } catch (e) { stillWorks = false; }
 ok(!stillWorks, 'ولا تستطيع الهوية القديمة التقييم أو الكتابة');
 ok(admin(`select count(*) from public.profiles where role='owner'`) === '1', 'المالك لم يتأثر');
+
+{
+// ===================================================================
+section('19. المراسلة الخاصة (4.1)');
+const MA = signup('ma@x.com', { invite_code: rpc(OWNER, 'invite_create', { p_role: 'user' }).code, name: 'مراسل أ', username: 'dm_a' });
+const MB = signup('mb@x.com', { invite_code: rpc(OWNER, 'invite_create', { p_role: 'user' }).code, name: 'مراسل ب', username: 'dm_b' });
+const MC = signup('mc@x.com', { invite_code: rpc(OWNER, 'invite_create', { p_role: 'user' }).code, name: 'مراسل ج', username: 'dm_c' });
+expectErr(() => rpc(null, 'dm_start', { p_user: MB }), 'permission denied', 'الزائر لا يراسل');
+expectErr(() => rpc(MA, 'dm_start', { p_user: MA }), 'SELF', 'لا مراسلة للنفس');
+expectErr(() => rpc(MA, 'dm_start', { p_user: uuid() }), 'NOT_FOUND', 'مستخدم غير موجود');
+const th = rpc(MA, 'dm_start', { p_user: MB });
+eq(rpc(MA, 'dm_start', { p_user: MB }).id, th.id, 'فتح المحادثة مرتين يعطي نفس المحادثة');
+eq(rpc(MB, 'dm_start', { p_user: MA }).id, th.id, 'والطرف الآخر يصل لنفس المحادثة');
+eq(th.other.id, MB, 'المحادثة تعرّف الطرف الآخر');
+ok(!('email' in th.other), 'لا بريد للطرف الآخر');
+expectErr(() => rpc(MC, 'dm_send', { p_thread: th.id, p_body: 'تطفل' }), 'NOT_FOUND', 'طرف ثالث لا يكتب في محادثة غيره');
+expectErr(() => rpc(MC, 'dm_messages', { p_thread: th.id }), 'NOT_FOUND', 'ولا يقرأها');
+expectErr(() => rpc(MA, 'dm_send', { p_thread: th.id, p_body: '   ' }), 'EMPTY', 'رسالة فارغة مرفوضة');
+expectErr(() => rpc(MA, 'dm_send', { p_thread: th.id, p_body: 'ط'.repeat(2001) }), 'TOO_LONG', 'رسالة أطول من 2000 مرفوضة');
+const m1 = rpc(MA, 'dm_send', { p_thread: th.id, p_body: 'مرحباً، هل ترجمت الفصل الأخير؟' });
+eq([m1.mine, m1.body], [true, 'مرحباً، هل ترجمت الفصل الأخير؟'], 'إرسال رسالة');
+expectErr(() => rpc(MA, 'dm_send', { p_thread: th.id, p_body: 'مرحباً، هل ترجمت الفصل الأخير؟' }), 'DUPLICATE', 'نفس الرسالة خلال 30 ثانية مرفوضة');
+eq(rpc(MB, 'my_profile').unread_dm, 1, 'الشارة: رسالة واحدة غير مقروءة عند المستلم');
+eq(rpc(MA, 'my_profile').unread_dm, 0, 'ولا شارة عند المرسل');
+let inbox = rpc(MB, 'dm_list', {});
+eq([inbox.items.length, inbox.items[0].unread, inbox.items[0].last.mine, inbox.items[0].other.id], [1, 1, false, MA], 'صندوق الوارد: محادثة وغير مقروء');
+let mm1 = rpc(MB, 'dm_messages', { p_thread: th.id });
+eq([mm1.messages.length, mm1.messages[0].mine, mm1.thread.can_send, mm1.unread], [1, false, true, 0], 'فتح المحادثة يعرض الرسالة ويُعلّمها مقروءة');
+eq(rpc(MB, 'my_profile').unread_dm, 0, 'وتختفي الشارة بعد القراءة');
+const m2 = rpc(MB, 'dm_send', { p_thread: th.id, p_body: 'نعم، الفصل 12 جاهز.' });
+const poll = rpc(MA, 'dm_messages', { p_thread: th.id, p_after: m1.seq });
+eq(poll.messages.map(x => x.body), ['نعم، الفصل 12 جاهز.'], 'الاستعلام الدوري يرجع الجديد فقط');
+expectErr(() => rpc(MA, 'dm_delete_message', { p_id: m2.id }), 'FORBIDDEN', 'لا تحذف رسالة غيرك');
+rpc(MA, 'dm_delete_message', { p_id: m1.id });
+let afterDel = rpc(MB, 'dm_messages', { p_thread: th.id });
+eq(afterDel.messages.find(x => x.id === m1.id), { id: m1.id, seq: m1.seq, mine: false, body: null, deleted: true, at: afterDel.messages.find(x => x.id === m1.id).at }, 'الرسالة المحذوفة تظهر للطرف الآخر محذوفة بلا نص');
+// تقسيم الصفحات
+for (let i = 0; i < 5; i++) rpc(MB, 'dm_send', { p_thread: th.id, p_body: 'رسالة رقم ' + i });
+const pg = rpc(MA, 'dm_messages', { p_thread: th.id, p_limit: 3 });
+eq([pg.messages.length, pg.has_more], [3, true], 'عرض آخر 3 رسائل مع وجود أقدم');
+const older = rpc(MA, 'dm_messages', { p_thread: th.id, p_limit: 50, p_before: pg.messages[0].seq });
+ok(older.messages.length >= 3 && older.has_more === false, 'تحميل الأقدم');
+// إخفاء المحادثة من عندي فقط
+rpc(MA, 'dm_clear', { p_thread: th.id });
+eq(rpc(MA, 'dm_list', {}).items.length, 0, 'بعد المسح لا تظهر المحادثة في صندوقي');
+ok(rpc(MB, 'dm_list', {}).items.length === 1, 'وتبقى عند الطرف الآخر');
+eq(rpc(MA, 'dm_messages', { p_thread: th.id }).messages.length, 0, 'ولا أرى الرسائل القديمة');
+rpc(MB, 'dm_send', { p_thread: th.id, p_body: 'رسالة بعد المسح' });
+eq(rpc(MA, 'dm_messages', { p_thread: th.id }).messages.map(x => x.body), ['رسالة بعد المسح'], 'الرسالة الجديدة فقط تظهر بعد المسح');
+// الحظر
+expectErr(() => rpc(MA, 'user_block', { p_user: MA }), 'SELF', 'لا حظر للنفس');
+rpc(MA, 'user_block', { p_user: MB });
+eq(rpc(MA, 'block_list').map(u => u.id), [MB], 'قائمة المحظورين');
+expectErr(() => rpc(MB, 'dm_send', { p_thread: th.id, p_body: 'هل ما زلت تقرأ؟' }), 'BLOCKED', 'المحظور لا يرسل');
+expectErr(() => rpc(MA, 'dm_send', { p_thread: th.id, p_body: 'وأنا أيضاً لا أرسل' }), 'BLOCKED', 'والحاظر لا يرسل أثناء الحظر');
+expectErr(() => rpc(MB, 'dm_start', { p_user: MA }), 'BLOCKED', 'ولا يبدأ محادثة');
+eq(rpc(MB, 'dm_messages', { p_thread: th.id }).thread.can_send, false, 'الواجهة تعرف أن الإرسال متوقف');
+rpc(MA, 'user_block', { p_user: MB, p_block: false });
+ok(rpc(MB, 'dm_send', { p_thread: th.id, p_body: 'عدنا' }).mine, 'بعد رفع الحظر يعود الإرسال');
+// خصوصية: إغلاق الرسائل الجديدة
+rpc(MB, 'update_profile', { p: { privacy: { favorites: false, activity: false, stats: true, dm: false } } });
+expectErr(() => rpc(MC, 'dm_start', { p_user: MB }), 'DM_CLOSED', 'من أغلق الرسائل لا تُفتح له محادثة جديدة');
+ok(rpc(MA, 'dm_send', { p_thread: th.id, p_body: 'محادثة قديمة تستمر' }).mine, 'لكن المحادثة القائمة التي بدأها هو تستمر');
+rpc(MB, 'update_profile', { p: { bio: 'سيرة جديدة' } });
+eq(rpc(MB, 'my_profile').privacy.dm, false, 'تعديل بيانات أخرى لا يعيد فتح الرسائل');
+rpc(MB, 'update_profile', { p: { privacy: { favorites: false, activity: false, stats: true, dm: true } } });
+ok(rpc(MC, 'dm_start', { p_user: MB }).id, 'وبعد إعادة الفتح تعمل');
+// إيقاف الميزة من المالك
+rpc(OWNER, 'settings_set', { p_key: 'messages_enabled', p_value: false });
+expectErr(() => rpc(MA, 'dm_send', { p_thread: th.id, p_body: 'أثناء الإيقاف' }), 'MESSAGES_OFF', 'المالك يوقف المراسلة');
+ok(rpc(MA, 'dm_messages', { p_thread: th.id }).messages.length > 0, 'والقراءة تبقى متاحة');
+rpc(OWNER, 'settings_set', { p_key: 'messages_enabled', p_value: true });
+expectErr(() => rpc(OWNER, 'settings_set', { p_key: 'messages_enabled', p_value: 'yes' }), 'BAD_VALUE', 'قيمة إعداد غير منطقية مرفوضة');
+// لا وصول مباشر للجداول
+for (const t of ['dm_messages', 'dm_threads', 'dm_state', 'user_blocks']) expectErr(() => sqlAs(MA, `select * from public.${t}`), 'permission denied', `لا وصول مباشر لجدول ${t}`);
+expectErr(() => sqlAs(null, `select * from public.dm_messages`), 'permission denied', 'ولا للزائر');
+// البلاغ عن رسالة
+const last = rpc(MB, 'dm_send', { p_thread: th.id, p_body: 'نص مسيء جداً للتجربة' });
+expectErr(() => rpc(MB, 'submit_report', { p_type: 'message', p_target: last.id, p_reason: 'abusive_comment' }), 'NOT_FOUND', 'لا تبلّغ عن رسالتك أنت');
+expectErr(() => rpc(MC, 'submit_report', { p_type: 'message', p_target: last.id, p_reason: 'abusive_comment' }), 'NOT_FOUND', 'ولا طرف خارج المحادثة');
+expectErr(() => rpc(null, 'submit_report', { p_type: 'message', p_target: last.id, p_reason: 'abusive_comment' }), 'AUTH_REQUIRED', 'ولا الزائر');
+const repM = rpc(MA, 'submit_report', { p_type: 'message', p_target: last.id, p_reason: 'abusive_comment', p_evidence: 'نص مزيف من المبلّغ' });
+eq(repM.ok, true, 'المستلم يبلّغ عن الرسالة');
+const mrep = rpc(REV, 'report_list', { p_status: 'open' }).items.find(x => x.id === repM.id);
+ok(mrep && mrep.type === 'message', 'البلاغ يصل للمراجعين بنوع رسالة');
+eq(admin(`select evidence from public.reports where id='${repM.id}'`), 'نص مسيء جداً للتجربة', 'الدليل هو نص الرسالة الفعلي لا ما كتبه المبلّغ');
+eq(admin(`select coalesce(publisher_id::text,'-') from public.reports where id='${repM.id}'`), '-', 'ولا يُحتسب ضد موثوقية أي ناشر');
+// حدّ المعدّل
+let limited = false;
+for (let i = 0; i < 45 && !limited; i++) { try { rpc(MC, 'dm_send', { p_thread: rpc(MC, 'dm_start', { p_user: MB }).id, p_body: 'ضغط ' + i }); } catch (e) { limited = e.hint === 'RATE_LIMITED'; } }
+ok(limited, 'حد المعدّل يمنع الإغراق (40 رسالة بالدقيقة)');
+
+{
+}
+// ===================================================================
+section('20. الريلز (4.1)');
+const RA = signup('ra@x.com', { invite_code: rpc(OWNER, 'invite_create', { p_role: 'user' }).code, name: 'صاحب ريل', username: 'reel_a' });
+const RB = signup('rb@x.com', { invite_code: rpc(OWNER, 'invite_create', { p_role: 'user' }).code, name: 'قارئ ريل', username: 'reel_b' });
+const mkReel = (uid, n = 4, tag = 'r') => { const id = uuid(); const pages = []; for (let i = 1; i <= n; i++) { const path = `${uid}/${id}-${tag}${i}.webp`; obj('reels', path, uid); pages.push({ path, w: 1080, h: 1500, bytes: 120000 }); } return { id, pages }; };
+let rl1 = mkReel(RA, 4);
+expectErr(() => rpc(null, 'reel_publish', { p: { id: rl1.id, title: 'ريل زائر', pages: rl1.pages } }), 'permission denied', 'الزائر لا ينشر');
+expectErr(() => rpc(RA, 'reel_publish', { p: { id: rl1.id, title: 'x', pages: rl1.pages } }), 'BAD_TITLE', 'عنوان قصير مرفوض');
+expectErr(() => rpc(RA, 'reel_publish', { p: { id: rl1.id, title: 'ريل قصير', pages: rl1.pages.slice(0, 3) } }), 'BAD_PAGES', '3 صفحات مرفوضة');
+const six = mkReel(RA, 6);
+expectErr(() => rpc(RA, 'reel_publish', { p: { id: six.id, title: 'ريل طويل', pages: six.pages } }), 'BAD_PAGES', '6 صفحات مرفوضة');
+expectErr(() => rpc(RA, 'reel_publish', { p: { id: rl1.id, title: 'ريل سرقة', pages: rl1.pages.map((p, i) => i === 0 ? { ...p, path: `${RB}/${rl1.id}-x.webp` } : p) } }), 'BAD_PATH', 'صورة من مجلد مستخدم آخر مرفوضة');
+expectErr(() => rpc(RA, 'reel_publish', { p: { id: rl1.id, title: 'ريل ناقص', pages: rl1.pages.map((p, i) => i === 0 ? { ...p, path: `${RA}/${rl1.id}-ghost.webp` } : p) } }), 'MISSING_FILE', 'صورة لم تُرفع فعلياً مرفوضة');
+expectErr(() => rpc(RA, 'reel_publish', { p: { id: rl1.id, title: 'ريل مكرر', pages: [rl1.pages[0], rl1.pages[0], rl1.pages[1], rl1.pages[2]] } }), 'BAD_PATH', 'صورة مكررة داخل الريل مرفوضة');
+expectErr(() => rpc(RA, 'reel_publish', { p: { id: 'not-a-uuid', title: 'معرف سيئ', pages: rl1.pages } }), 'BAD_ID', 'معرف غير صالح');
+const pub1 = rpc(RA, 'reel_publish', { p: { id: rl1.id, title: 'قصة الغروب', caption: 'قصة قصيرة عن رحلة', pages: rl1.pages } });
+eq([pub1.id, pub1.pages, pub1.status, pub1.mine, pub1.author.id], [rl1.id, 4, 'published', true, RA], 'نشر ريل من 4 صفحات فوراً بلا مراجعة');
+expectErr(() => rpc(RA, 'reel_publish', { p: { id: rl1.id, title: 'قصة الغروب', pages: rl1.pages } }), 'DUPLICATE', 'لا ينشر نفس المعرف مرتين');
+const reuse = mkReel(RA, 4, 'q');
+expectErr(() => rpc(RA, 'reel_publish', { p: { id: reuse.id, title: 'إعادة استعمال', pages: [rl1.pages[0], ...reuse.pages.slice(1)] } }), 'BAD_PATH', 'صورة ريل منشور لا تُستعمل في ريل آخر (مسار غير مطابق)');
+const five = mkReel(RB, 5);
+ok(rpc(RB, 'reel_publish', { p: { id: five.id, title: 'ريل من خمس', pages: five.pages } }).pages === 5, 'ريل من 5 صفحات');
+// القوائم للجميع
+let lst = rpc(null, 'reel_list', {});
+eq([lst.total, lst.items.length, lst.enabled], [2, 2, true], 'الزائر يرى الريلز');
+ok(lst.items.every(x => x.thumb && x.author && x.liked === false && x.mine === false), 'بطاقات الريلز: صورة غلاف ومؤلف');
+eq(rpc(null, 'reel_list', { p_author: RB }).items.map(x => x.id), [five.id], 'تصفية بالمؤلف');
+const gt = rpc(null, 'reel_get', { p_id: rl1.id });
+eq(gt.pages_list.map(x => x.path), rl1.pages.map(x => x.path), 'صفحات الريل بترتيبها');
+eq(rpc(null, 'reel_get', { p_id: uuid() }), null, 'ريل غير موجود يرجع null');
+expectErr(() => rpc(null, 'reel_list', { p_mine: true }), 'AUTH_REQUIRED', 'ريلاتي تتطلب تسجيل الدخول');
+eq(rpc(RA, 'reel_list', { p_mine: true }).items.map(x => x.id), [rl1.id], 'ريلاتي');
+// إعجاب
+expectErr(() => rpc(null, 'reel_like', { p_id: rl1.id }), 'permission denied', 'الزائر لا يعجب');
+eq(rpc(RB, 'reel_like', { p_id: rl1.id }), { liked: true, likes: 1 }, 'إعجاب');
+eq(rpc(RB, 'reel_like', { p_id: rl1.id }), { liked: true, likes: 1 }, 'لا يتضاعف الإعجاب');
+eq(rpc(RA, 'reel_like', { p_id: rl1.id }).likes, 2, 'إعجاب آخر');
+eq(rpc(RB, 'reel_like', { p_id: rl1.id, p_like: false }), { liked: false, likes: 1 }, 'إلغاء الإعجاب');
+eq(rpc(null, 'reel_list', { p_sort: 'popular' }).items[0].id, rl1.id, 'الترتيب بالأكثر إعجاباً');
+// مشاهدات: مرة واحدة لكل زائر خلال نصف ساعة
+rpc(null, 'reel_view', { p_id: rl1.id }); rpc(null, 'reel_view', { p_id: rl1.id });
+eq(+admin(`select views from public.reels where id='${rl1.id}'`), 1, 'المشاهدة تُحتسب مرة واحدة خلال نصف ساعة');
+// البلاغ والإخفاء
+const rr = rpc(RB, 'submit_report', { p_type: 'reel', p_target: rl1.id, p_reason: 'violation', p_details: 'محتوى غير مناسب' });
+ok(rr.ok && rpc(REV, 'report_list', { p_status: 'open' }).items.some(x => x.id === rr.id && x.type === 'reel'), 'بلاغ عن ريل يصل للمراجعين');
+expectErr(() => rpc(RB, 'reel_hide', { p_id: rl1.id, p_reason: 'سبب كافٍ جداً' }), 'FORBIDDEN', 'المستخدم لا يخفي');
+expectErr(() => rpc(REV, 'reel_hide', { p_id: rl1.id, p_reason: 'قصير' }), 'REASON_REQUIRED', 'الإخفاء بسبب إلزامي');
+rpc(REV, 'reel_hide', { p_id: rl1.id, p_reason: 'يخالف قواعد المحتوى' });
+eq(rpc(null, 'reel_list', {}).items.map(x => x.id), [five.id], 'المخفي لا يظهر للعامة');
+eq(rpc(null, 'reel_get', { p_id: rl1.id }), null, 'ولا بالرابط المباشر');
+expectErr(() => rpc(RB, 'reel_like', { p_id: rl1.id }), 'NOT_FOUND', 'ولا يُعجب به');
+expectErr(() => rpc(RB, 'submit_report', { p_type: 'reel', p_target: rl1.id, p_reason: 'violation' }), 'NOT_FOUND', 'ولا يُبلَّغ عنه وهو مخفي');
+const own = rpc(RA, 'reel_get', { p_id: rl1.id });
+eq([own.status, own.hidden_reason], ['hidden', 'يخالف قواعد المحتوى'], 'صاحبه يراه مع سبب الإخفاء');
+ok(rpc(RA, 'notif_list', {}).items.some(n => n.title.includes('أُخفي')), 'ويصله تنبيه');
+rpc(REV, 'reel_unhide', { p_id: rl1.id });
+ok(rpc(null, 'reel_get', { p_id: rl1.id }) !== null, 'الإظهار يعيده');
+// الحد اليومي
+rpc(OWNER, 'settings_set', { p_key: 'reels_per_day', p_value: 2 });
+let rl2 = mkReel(RA, 4, 'b'); rpc(RA, 'reel_publish', { p: { id: rl2.id, title: 'الريل الثاني', pages: rl2.pages } });
+let rl3 = mkReel(RA, 4, 'c');
+expectErr(() => rpc(RA, 'reel_publish', { p: { id: rl3.id, title: 'الريل الثالث', pages: rl3.pages } }), 'DAILY_LIMIT', 'الحد اليومي للنشر');
+rpc(OWNER, 'settings_set', { p_key: 'reels_per_day', p_value: 5 });
+expectErr(() => rpc(OWNER, 'settings_set', { p_key: 'reels_per_day', p_value: 0 }), 'BAD_VALUE', 'حد يومي صفر مرفوض');
+expectErr(() => rpc(OWNER, 'settings_set', { p_key: 'reels_who', p_value: 'nobody' }), 'BAD_VALUE', 'قيمة reels_who خاطئة مرفوضة');
+// سياسة التخزين للريلز
+const rIns = (uid, name) => sqlAs(uid, `insert into storage.objects(bucket_id,name,owner_id) values ('reels','${name}','${uid}')`);
+rIns(RA, `${RA}/${uuid()}-up.webp`); H.ok(true, 'رفع لمجلدي مسموح');
+expectErr(() => rIns(RA, `${RB}/${uuid()}-x.webp`), 'row-level security', 'الرفع لمجلد غيري ممنوع');
+expectErr(() => rIns(RA, `${RA}/sub/${uuid()}-x.webp`), 'row-level security', 'ولا مجلدات متداخلة');
+expectErr(() => rIns(null, `${RA}/${uuid()}-x.webp`), null, 'الزائر لا يرفع');
+ok(+sqlAs(null, `select count(*) from storage.objects where bucket_id='reels'`) > 0, 'الزائر يقرأ ملفات الريلز (مخزن عام)');
+const RC = signup('rc@x.com', { invite_code: rpc(OWNER, 'invite_create', { p_role: 'user' }).code, name: 'مكثّر رفع', username: 'reel_c' });
+for (let i = 0; i < 40; i++) obj('reels', `${RC}/${uuid()}-f.webp`, RC);
+expectErr(() => rIns(RC, `${RC}/${uuid()}-z.webp`), 'row-level security', 'سقف 40 ملفاً يتيماً لكل عضو');
+// الملفات المرتبطة بريل منشور لا تُحسب ضمن سقف الملفات اليتيمة
+{
+  const rcr = admin(`insert into reels(id, author_id, title, pages_count) values ('${uuid()}', '${RC}', 'ريل للسقف', 4) returning id`);
+  const rid2 = rcr.trim ? rcr.trim() : rcr;
+  const orphans = admin(`select name from storage.objects where bucket_id='reels' and left(name,37)='${RC}/' limit 4`).trim().split('\n');
+  orphans.forEach((n, i) => admin(`insert into reel_pages(reel_id, position, path) values ('${rid2}', ${i + 1}, '${n}')`));
+  rIns(RC, `${RC}/${uuid()}-after.webp`); H.ok(true, 'ربط 4 ملفات بريل منشور يحرّر مكاناً في سقف اليتيمة');
+  admin(`delete from reels where id = '${rid2}'`);
+}
+// سقف عدد الريلات المنشورة لكل عضو (60)
+{
+  const RD = signup('reelcap@x.com', { invite_code: rpc(OWNER, 'invite_create', { p_role: 'user' }).code, name: 'مكثّر ريلات', username: 'reel_cap' });
+  admin(`insert into reels(id, author_id, title, pages_count, created_at) select gen_random_uuid(), '${RD}', 'ريل ' || g, 4, now() - interval '3 days' from generate_series(1, 60) g`);
+  rpc(OWNER, 'settings_set', { p_key: 'reels_per_day', p_value: 50 });
+  const rcap = mkReel(RD, 4, 'cap');
+  expectErr(() => rpc(RD, 'reel_publish', { p: { id: rcap.id, title: 'فوق السقف', pages: rcap.pages } }), 'REEL_CAP', 'سقف 60 ريلاً لكل عضو');
+  admin(`delete from reels where author_id = '${RD}' and title = 'ريل 1'`);
+  rpc(RD, 'reel_publish', { p: { id: rcap.id, title: 'بعد الحذف يُقبل', pages: rcap.pages } }); H.ok(true, 'بعد حذف ريل يعود النشر مسموحاً');
+  rpc(OWNER, 'settings_set', { p_key: 'reels_per_day', p_value: 5 });
+}
+// من يحق له النشر: الجميع أو الناشرون فقط
+rpc(OWNER, 'settings_set', { p_key: 'reels_who', p_value: 'publishers' });
+const rpu = mkReel(RA, 4, 'p');
+expectErr(() => rpc(RA, 'reel_publish', { p: { id: rpu.id, title: 'للناشرين فقط', pages: rpu.pages } }), 'REELS_OFF', 'عضو عادي لا ينشر عندما يقتصر على الناشرين');
+expectErr(() => rIns(RA, `${RA}/${uuid()}-n.webp`), 'row-level security', 'ولا يرفع الملفات');
+eq(rpc(RA, 'my_profile').can_post_reels, false, 'والواجهة تعرف ذلك');
+const pubReel = mkReel(PUB, 4, 'pp'); ok(rpc(PUB, 'reel_publish', { p: { id: pubReel.id, title: 'ريل ناشر', pages: pubReel.pages } }).pages === 4, 'الناشر ينشر');
+rpc(OWNER, 'settings_set', { p_key: 'reels_who', p_value: 'everyone' });
+// إيقاف الميزة
+rpc(OWNER, 'settings_set', { p_key: 'reels_enabled', p_value: false });
+eq(rpc(null, 'reel_list', {}), { items: [], total: 0, enabled: false }, 'عند الإيقاف لا تظهر قائمة عامة');
+eq(rpc(null, 'reel_get', { p_id: pubReel.id }), null, 'ولا ريل بالرابط');
+expectErr(() => rpc(RB, 'reel_publish', { p: { id: uuid(), title: 'أثناء الإيقاف', pages: [] } }), 'REELS_OFF', 'ولا نشر');
+rpc(OWNER, 'settings_set', { p_key: 'reels_enabled', p_value: true });
+// حذف الريل
+expectErr(() => rpc(RB, 'reel_delete', { p_id: rl2.id }), 'FORBIDDEN', 'لا تحذف ريل غيرك');
+const delF = (uid, like) => sqlAs(uid, `with d as (delete from storage.objects where bucket_id='reels' and name like '${like}' returning 1) select count(*) from d`);
+eq(delF(RA, `${RA}/${rl2.id}-%`), '0', 'لا أحذف ملفات ريل منشور مباشرة من التخزين');
+const dres = rpc(RA, 'reel_delete', { p_id: rl2.id });
+eq([dres.ok, dres.paths.length], [true, 4], 'حذف الريل يرجع مسارات صوره');
+eq(delF(RA, `${RA}/${rl2.id}-%`), '4', 'وبعدها أحذف ملفاته');
+eq(rpc(null, 'reel_get', { p_id: rl2.id }), null, 'اختفى الريل');
+ok(rpc(OWNER, 'reel_delete', { p_id: pubReel.id }).ok && admin(`select count(*) from public.audit_log where action='reel.delete'`) === '1', 'المالك يحذف أي ريل ويُسجَّل');
+// حذف الحساب مع ريلاته
+const RD = signup('rd@x.com', { invite_code: rpc(OWNER, 'invite_create', { p_role: 'user' }).code, name: 'سيغادر بريله', username: 'reel_d' });
+const rd1 = mkReel(RD, 4, 'd'); rpc(RD, 'reel_publish', { p: { id: rd1.id, title: 'ريل سيُحذف', pages: rd1.pages } });
+obj('avatars', `${RD}/me.webp`, RD);
+const prep = rpc(RD, 'delete_my_account', { p_prepare: true });
+eq([prep.prepared, prep.reels.length, prep.avatars.length], [true, 4, 1], 'التمهيد يرجع مسارات الريلز والصورة');
+eq(admin(`select count(*) from public.reels where author_id='${RD}'`), '0', 'ويحذف ريلاته');
+ok(admin(`select count(*) from auth.users where id='${RD}'`) === '1', 'لكن الحساب نفسه باقٍ حتى الحذف الفعلي');
+eq(delF(RD, `${RD}/%`), '4', 'والمتصفح يحذف ملفات الريلز');
+eq(rpc(RD, 'delete_my_account', {}).ok, true, 'الحذف الفعلي');
+
+{
+}
+// ===================================================================
+section('21. فحص الذكاء الاصطناعي للمانجا (4.1)');
+const newPub = name => signup(`${name}@x.com`, { invite_code: rpc(OWNER, 'invite_create', { p_role: 'publisher' }).code, name, username: name });
+const PA = newPub('ai_pub_a');
+function mkWork(pub, title, nch = 1, pagesPer = 2, tag = 'w') {
+  const mg = rpc(pub, 'pub_save_manga', { p: { title, description: 'وصف طويل كفاية لإرسال هذه المانجا للمراجعة الآلية.', genres: ['دراما'] } });
+  obj('covers', `${mg.id}/c.webp`, pub); rpc(pub, 'pub_save_manga', { p: { id: mg.id, cover: `${mg.id}/c.webp` } });
+  const chs = [];
+  for (let i = 1; i <= nch; i++) { const c = rpc(pub, 'pub_save_chapter', { p: { manga_id: mg.id, number: i } }); rpc(pub, 'pub_set_pages', { p_chapter: c.id, p_pages: mkPages(c.id, pagesPer, tag + i) }); chs.push(c); }
+  return { id: mg.id, chs };
+}
+const okRes = (n, notes = []) => ({ total: n, flagged: 0, notes, reasons: [], pages: Array.from({ length: n }, (_, i) => ({ i: i + 1, cat: 'manga', flag: false, note: i === 0 && notes.length ? notes[0] : null })) });
+const badRes = (n, bad, why) => ({ total: n, flagged: bad.length, notes: [], reasons: [why], pages: Array.from({ length: n }, (_, i) => ({ i: i + 1, cat: bad.includes(i + 1) ? 'photo' : 'manga', flag: bad.includes(i + 1), note: bad.includes(i + 1) ? why : null })) });
+const fin = (id, state, res, sum = 'ملخص') => svc('ai_finish', { p_check: id, p_state: state, p_result: res, p_summary: sum, p_model: 'test-model' });
+const mstat = id => admin(`select status from public.mangas where id='${id}'`);
+const cstat = id => admin(`select status from public.chapters where id='${id}'`);
+const nAuto = id => +admin(`select count(*) from public.review_log where manga_id='${id}' and event='auto_approved'`);
+
+// --- الصلاحيات: دوال الفحص الداخلية لا يستدعيها أحد من المتصفح ---
+const wa = mkWork(PA, 'مانجا الفحص الآلي', 1, 3, 'a');
+let r21 = rpc(PA, 'pub_submit_manga', { p_id: wa.id });
+eq([r21.status, r21.ai.length], ['pending', 2], 'إرسال المانجا يضيف فحصين: الغلاف والفصل');
+const [aM, aC] = r21.ai;
+expectErr(() => rpc(PA, 'ai_claim', { p_check: aM, p_caller: PA }), 'permission denied', 'المتصفح لا يستدعي ai_claim');
+expectErr(() => rpc(PA, 'ai_progress', { p_check: aM, p_pages: [] }), 'permission denied', 'ولا ai_progress');
+expectErr(() => rpc(PA, 'ai_finish', { p_check: aM, p_state: 'passed', p_result: {}, p_summary: 'x' }), 'permission denied', 'ولا ai_finish (لا يقبّل نفسه)');
+expectErr(() => rpc(PA, 'ai_caller', { p_uid: PA }), 'permission denied', 'ولا ai_caller');
+expectErr(() => rpc(PA, 'ai_record_test', { p_ok: true, p_model: 'm', p_msg: 'x' }), 'permission denied', 'ولا ai_record_test');
+expectErr(() => rpc(null, 'ai_finish', { p_check: aM, p_state: 'passed', p_result: {}, p_summary: 'x' }), 'permission denied', 'والزائر');
+expectErr(() => rpc(null, 'ai_todo'), 'permission denied', 'الزائر لا يرى الطابور');
+expectErr(() => admin(`select public.ai_finish('${aM}', 'passed', '{}', 'x')`), 'FORBIDDEN', 'حتى بلا دور service_role الدالة ترفض');
+expectErr(() => sqlAs(PA, `select * from public.ai_checks`), 'permission denied', 'لا وصول مباشر لجدول الفحوص');
+eq(rpc(PA, 'ai_status', { p_ids: r21.ai }).map(x => [x.state, x.summary]), [['queued', null], ['queued', null]], 'الناشر يرى الحالة فقط بلا أسباب');
+eq(rpc(PA, 'pub_manga_detail', { p_id: wa.id }).ai_busy, true, 'الناشر يعرف أن الفحص جارٍ');
+eq(rpc(PA, 'ai_todo').length, 2, 'ai_todo يعيد فحوص الناشر المنتظرة');
+eq(rpc(newPub('ai_pub_none'), 'ai_todo').length, 0, 'ولا يرى ناشر آخر فحوص غيره');
+ok(rpc(REV, 'ai_todo').length >= 2, 'والمراجع يرى الكل');
+// --- الحجز والاستكمال ---
+expectErr(() => svc('ai_claim', { p_check: aM, p_caller: USR }), 'FORBIDDEN', 'مستخدم عادي لا يشغّل فحص غيره');
+expectErr(() => svc('ai_claim', { p_check: aM, p_caller: PUB }), 'FORBIDDEN', 'ولا ناشر آخر');
+let cl = svc('ai_claim', { p_check: aC, p_caller: PA });
+eq([cl.type, cl.bucket, cl.items.length, cl.done.length], ['chapter', 'pages', 3, 0], 'الحجز يعيد صور الفصل بالترتيب');
+eq(cl.items.map(x => x.i), [1, 2, 3], 'أرقام الصفحات من 1');
+eq(svc('ai_claim', { p_check: aC, p_caller: REV }).busy, true, 'فحص محجوز لا يحجزه غيره');
+svc('ai_progress', { p_check: aC, p_pages: [{ i: 1, cat: 'manga', flag: false }, { i: 2, cat: 'manga', flag: false }], p_release: true, p_model: 'm' });
+cl = svc('ai_claim', { p_check: aC, p_caller: REV });
+eq(cl.done.length, 2, 'بعد الإفراج يستكمل المراجع من حيث توقف الفحص (صفحتان منجزتان)');
+eq(+admin(`select pages_done from public.ai_checks where id='${aC}'`), 2, 'التقدم محفوظ');
+// حجز قديم (علق الفحص) يعاد حجزه
+admin(`update public.ai_checks set claimed_at = now() - interval '5 minutes' where id='${aC}'`);
+ok(rpc(PA, 'ai_todo').some(x => x.id === aC), 'الحجز الميت يظهر في ai_todo');
+cl = svc('ai_claim', { p_check: aC, p_caller: PA }); ok(cl.id === aC, 'ويُعاد حجزه');
+// --- نتيجة سليمة: لا تقبل المانجا حتى ينتهي فحص الفصل أيضاً ---
+let f1 = fin(aM, 'passed', okRes(1));
+eq(mstat(wa.id), 'pending', 'الغلاف سليم لكن الفصل لم يُفحص بعد: تبقى المانجا بانتظار المراجعة');
+expectErr(() => svc('ai_finish', { p_check: aM, p_state: 'weird', p_result: {}, p_summary: '' }), null, 'حالة غير معروفة مرفوضة');
+eq(fin(aM, 'flagged', badRes(1, [1], 'x')).already, true, 'ختم الفحص مرتين لا يغيّر شيئاً');
+eq(admin(`select state from public.ai_checks where id='${aM}'`), 'passed', 'النتيجة الأولى باقية');
+f1 = fin(aC, 'passed', okRes(3), 'كل الصفحات مانجا');
+eq([mstat(wa.id), cstat(wa.chs[0].id), nAuto(wa.id)], ['approved', 'published', 2], 'سليم كله: تُقبل المانجا ويُنشر الفصل تلقائياً مع سجل');
+ok(rpc(null, 'get_manga', { p_id: wa.id }) !== null && rpc(null, 'get_chapter', { p_id: wa.chs[0].id }) !== null, 'ويظهران للقرّاء');
+ok(rpc(PA, 'notif_list', {}).items.some(n => n.body.includes('تلقائياً بعد فحص الذكاء')), 'الناشر يُبلَّغ أن النشر تلقائي بعد الفحص');
+eq(rpc(PA, 'pub_manga_detail', { p_id: wa.id }).ai_busy, false, 'انتهى الفحص عند الناشر');
+eq(rpc(REV, 'ai_note_list', {}).items.length, 0, 'لا ملاحظات (لا شيء لاحظه الذكاء)');
+// --- فصل جديد مشتبه به داخل مانجا منشورة ---
+const c2a = rpc(PA, 'pub_save_chapter', { p: { manga_id: wa.id, number: 2 } }); rpc(PA, 'pub_set_pages', { p_chapter: c2a.id, p_pages: mkPages(c2a.id, 4, 'a2') });
+r21 = rpc(PA, 'pub_submit_chapter', { p_id: c2a.id });
+eq([r21.status, r21.ai.length], ['pending', 1], 'فصل جديد: بانتظار الفحص');
+const aC2 = r21.ai[0];
+fin(aC2, 'flagged', badRes(4, [3], 'الصفحة 3 صورة فوتوغرافية حقيقية وليست مانجا'), 'الصفحة 3 تبدو صورة حقيقية');
+eq(cstat(c2a.id), 'pending', 'المشتبه به لا يُنشر');
+ok(rpc(REV, 'notif_list', {}).items.some(n => n.title.includes('احتجز') && n.link === `#/review/chapter/${c2a.id}`), 'المراجع يُنبَّه برابط العمل');
+let q = rpc(REV, 'rev_queue', { p_ai: 'flagged' });
+eq([q.items.length, q.items[0].id, q.items[0].ai.state, q.ai_flagged], [1, c2a.id, 'flagged', 1], 'الطابور يصفّي حسب ما احتجزه الذكاء');
+eq(rpc(REV, 'rev_queue', { p_ai: 'clean' }).items.length, 0, 'ولا سليم الآن');
+let dt = rpc(REV, 'rev_detail', { p_type: 'chapter', p_id: c2a.id });
+eq([dt.ai.state, dt.ai.reasons[0].includes('فوتوغرافية'), dt.ai.pages.length, dt.ai.pages[0].path], ['flagged', true, 1, dt.pages[2].path], 'تفاصيل المراجعة: السبب والصفحة المعلّمة ومسارها');
+eq(rpc(PA, 'pub_get_chapter', { p_id: c2a.id }).chapter.ai_busy, false, 'الناشر لا يرى أسباب الفحص (فقط busy)');
+ok(!JSON.stringify(rpc(PA, 'pub_get_chapter', { p_id: c2a.id })).includes('فوتوغرافية'), 'ولا يتسرب السبب في أي حقل عنده');
+expectErr(() => rpc(PA, 'rev_detail', { p_type: 'chapter', p_id: c2a.id }), 'FORBIDDEN', 'الناشر لا يفتح تفاصيل المراجعة');
+r21 = rpc(REV, 'rev_decide', { p_type: 'chapter', p_id: c2a.id, p_decision: 'approved' });
+eq([r21.resolved, cstat(c2a.id)], [true, 'published'], 'المراجع يقدر يوافق على ما احتجزه الذكاء');
+// --- مانجا بفصلين: أحدهما مشتبه ---
+const wb = mkWork(PA, 'مانجا فيها فصل مشتبه', 2, 2, 'b');
+r21 = rpc(PA, 'pub_submit_manga', { p_id: wb.id }); eq(r21.ai.length, 3, 'ثلاثة فحوص');
+fin(r21.ai[0], 'passed', okRes(1)); fin(r21.ai[2], 'flagged', badRes(2, [2], 'الصفحة 2 لقطة شاشة من هاتف'), 'لقطة شاشة'); 
+eq(mstat(wb.id), 'pending', 'ما زال فصل لم يُفحص: المانجا تنتظر');
+fin(r21.ai[1], 'passed', okRes(2));
+eq([mstat(wb.id), cstat(wb.chs[0].id), cstat(wb.chs[1].id)], ['approved', 'published', 'pending'], 'تُقبل المانجا وينشر الفصل السليم ويبقى المشتبه بانتظار المراجعين');
+eq(rpc(REV, 'rev_queue', { p_ai: 'flagged' }).items.map(x => x.id), [wb.chs[1].id], 'المشتبه به في الطابور كفصل مستقل');
+// --- غلاف مشتبه: المانجا كلها تنتظر ---
+const wc = mkWork(PA, 'مانجا بغلاف مشتبه', 2, 2, 'c');
+r21 = rpc(PA, 'pub_submit_manga', { p_id: wc.id });
+fin(r21.ai[0], 'flagged', badRes(1, [1], 'الغلاف صورة حقيقية'), 'غلاف غير مانجا'); fin(r21.ai[1], 'passed', okRes(2)); fin(r21.ai[2], 'flagged', badRes(2, [1], 'إعلان تجاري'), 'إعلان');
+eq([mstat(wc.id), cstat(wc.chs[0].id)], ['pending', 'pending'], 'غلاف مشتبه: لا قبول تلقائي');
+q = rpc(REV, 'rev_queue', { p_ai: 'flagged', p_type: 'manga' });
+eq([q.items.length, q.items[0].ai.state, q.items[0].ai.flagged_chapters], [1, 'flagged', 1], 'عنصر المانجا يُظهر أن غلافها وفصلاً منها مشتبه');
+dt = rpc(REV, 'rev_detail', { p_type: 'manga', p_id: wc.id });
+eq([dt.ai.state, dt.chapters.map(c => c.ai.state)], ['flagged', ['passed', 'flagged']], 'تفاصيل المانجا: فحص الغلاف وفحص كل فصل');
+r21 = rpc(REV, 'rev_decide', { p_type: 'manga', p_id: wc.id, p_decision: 'approved' });
+eq([mstat(wc.id), cstat(wc.chs[0].id), cstat(wc.chs[1].id)], ['approved', 'published', 'pending'], 'قبول المراجع للمانجا ينشر الفصل السليم ويتجاوز المشتبه');
+// --- ملاحظات تصل للمراجعين حتى مع النشر ---
+const wd = mkWork(PA, 'مانجا بملاحظات', 2, 3, 'd');
+r21 = rpc(PA, 'pub_submit_manga', { p_id: wd.id });
+fin(r21.ai[0], 'passed', okRes(1)); fin(r21.ai[1], 'passed', okRes(3, ['الصفحة 1: علامة مائية لموقع آخر'])); fin(r21.ai[2], 'passed', okRes(3, ['الصفحة 3: صفحة شبه فارغة']));
+eq([mstat(wd.id), cstat(wd.chs[0].id), cstat(wd.chs[1].id)], ['approved', 'published', 'published'], 'نُشرت كاملة تلقائياً رغم الملاحظات');
+let nl = rpc(REV, 'ai_note_list', {});
+eq([nl.items.length, nl.open], [2, 2], 'الملاحظتان وصلتا للمراجعين');
+ok(nl.items.every(x => x.target_status === 'published' && x.notes.length === 1 && x.label.includes('مانجا بملاحظات')), 'تفاصيلها: العمل وحالته والملاحظة');
+eq(rpc(REV, 'my_profile').ai_notes, 2, 'شارة الملاحظات عند المراجع');
+eq(rpc(PA, 'my_profile').ai_notes, 0, 'ولا شارة عند الناشر');
+expectErr(() => rpc(PA, 'ai_note_list', {}), 'FORBIDDEN', 'الناشر لا يرى الملاحظات');
+expectErr(() => rpc(PA, 'ai_note_action', { p_check: nl.items[0].id, p_action: 'seen' }), 'FORBIDDEN', 'ولا يتعامل معها');
+const nSeen = nl.items.find(x => x.label.includes('الفصل 1')), nTake = nl.items.find(x => x.label.includes('الفصل 2'));
+eq(rpc(REV, 'ai_note_action', { p_check: nSeen.id, p_action: 'seen', p_reason: 'تأكدت: علامة مائية بريئة' }).notes_state, 'seen', 'اطّلعت');
+expectErr(() => rpc(REV, 'ai_note_action', { p_check: nSeen.id, p_action: 'seen' }), 'BAD_STATE', 'لا يُعالج مرتين');
+expectErr(() => rpc(REV, 'ai_note_action', { p_check: nTake.id, p_action: 'takedown', p_reason: 'قصير' }), 'REASON_REQUIRED', 'سحب العمل يتطلب سبباً');
+expectErr(() => rpc(REV, 'ai_note_action', { p_check: nTake.id, p_action: 'takedown', p_reason: 'سبب كافٍ جداً', p_category: 'zzz' }), 'BAD_CATEGORY', 'تصنيف غير صالح مرفوض');
+eq(rpc(REV, 'ai_note_action', { p_check: nTake.id, p_action: 'takedown', p_reason: 'صفحات شبه فارغة تخل بالفصل' }).notes_state, 'taken_down', 'سحب الفصل المنشور');
+eq([cstat(wd.chs[1].id), rpc(null, 'get_chapter', { p_id: wd.chs[1].id })], ['rejected', null], 'اختفى عن القرّاء وصار مرفوضاً');
+ok(rpc(PA, 'notif_list', {}).items.some(n => n.title.includes('سُحب') && n.body.includes('صفحات شبه فارغة')), 'الناشر يعرف السبب');
+eq(admin(`select count(*) from public.audit_log where action='ai.takedown'`), '1', 'ويُسجَّل في سجل العمليات');
+eq([rpc(REV, 'ai_note_list', {}).items.length, rpc(REV, 'ai_note_list', { p_filter: 'done' }).items.length], [0, 2], 'تنتقل المعالجة إلى "تم"');
+eq(rpc(PA, 'pub_get_chapter', { p_id: wd.chs[1].id }).chapter.status, 'rejected', 'الناشر يرى الفصل مرفوضاً ويستطيع تعديله');
+// --- قرار بشري سابق: الذكاء لا ينشر لوحده عند إعادة الإرسال ---
+const pgNew = mkPages(wd.chs[1].id, 3, 'dfix');
+rpc(PA, 'pub_set_pages', { p_chapter: wd.chs[1].id, p_pages: pgNew });
+r21 = rpc(PA, 'pub_submit_chapter', { p_id: wd.chs[1].id });
+fin(r21.ai[0], 'passed', okRes(3));
+eq(cstat(wd.chs[1].id), 'pending', 'بعد رفض بشري: حتى لو سلم الفحص تبقى للمراجعة البشرية');
+eq(rpc(REV, 'rev_queue', { p_ai: 'clean' }).items.map(x => x.id), [wd.chs[1].id], 'وتظهر في تصنيف "سليم" ليوافق عليها بسرعة');
+rpc(REV, 'rev_decide', { p_type: 'chapter', p_id: wd.chs[1].id, p_decision: 'approved' });
+// --- إعادة إرسال مشتبه به دون تغيير: النتيجة نفسها لا تُعاد عشوائياً ---
+const we = mkWork(PA, 'إعادة إرسال', 1, 2, 'e');
+const re1 = rpc(PA, 'pub_submit_manga', { p_id: we.id });
+fin(re1.ai[0], 'passed', okRes(1)); fin(re1.ai[1], 'flagged', badRes(2, [1], 'صورة حقيقية'), 'صورة حقيقية');
+rpc(REV, 'rev_decide', { p_type: 'manga', p_id: we.id, p_decision: 'changes_requested', p_reason: 'استبدل الصفحة الأولى بصفحة مانجا' });
+rpc(PA, 'pub_save_manga', { p: { id: we.id, description: 'وصف معدّل طويل كفاية لإعادة الإرسال بعد الطلب.' } });
+const re2 = rpc(PA, 'pub_submit_manga', { p_id: we.id });
+eq(re2.ai, re1.ai, 'نفس الغلاف ونفس صفحات الفصل: يعاد نفس الفحصين (لا إعادة رمي النرد)');
+eq(admin(`select count(*) from public.ai_checks where manga_id='${we.id}'`), '2', 'ولا فحوص جديدة');
+eq(mstat(we.id), 'pending', 'ولا نشر تلقائي بعد قرار بشري سابق');
+// --- إعادة الفحص: للطاقم فقط ---
+expectErr(() => rpc(PA, 'ai_requeue', { p_type: 'chapter', p_id: we.chs[0].id }), 'FORBIDDEN', 'الناشر لا يعيد الفحص');
+const rq = rpc(REV, 'ai_requeue', { p_type: 'chapter', p_id: we.chs[0].id });
+ok(rq.check && rq.check !== re1.ai[1], 'المراجع يطلب فحصاً جديداً');
+eq(rpc(REV, 'ai_requeue', { p_type: 'chapter', p_id: we.chs[0].id }), { check: rq.check, reused: true }, 'وإن كان هناك فحص جارٍ لا يتكرر');
+const cDraftAi = rpc(PA, 'pub_save_chapter', { p: { manga_id: wa.id, number: 9 } });
+expectErr(() => rpc(REV, 'ai_requeue', { p_type: 'chapter', p_id: cDraftAi.id }), 'BAD_STATE', 'لا فحص لمسودة');
+expectErr(() => rpc(REV, 'ai_requeue', { p_type: 'zzz', p_id: cDraftAi.id }), 'BAD_TYPE', 'نوع غير صالح');
+// فحص جديد يلغي العالق: الفحص القديم المنتهي لا يتأثر
+fin(rq.check, 'passed', okRes(2));
+eq(admin(`select state from public.ai_checks where id='${re1.ai[1]}'`), 'flagged', 'الفحص القديم محفوظ كما هو للسجل');
+eq(rpc(REV, 'rev_detail', { p_type: 'chapter', p_id: we.chs[0].id }).ai.state, 'passed', 'والمراجع يرى أحدث فحص');
+
+// --- حالات التعذّر: الفحص الفاشل أو المتخطى يرجع للمراجعة البشرية كما كانت ---
+const wf = mkWork(PA, 'تعذر الفحص', 1, 2, 'f');
+const rf = rpc(PA, 'pub_submit_manga', { p_id: wf.id });
+fin(rf.ai[0], 'error', { total: 1, flagged: 0 }, 'تعذّر الاتصال بخدمة الذكاء الاصطناعي');
+fin(rf.ai[1], 'skipped', { total: 2, flagged: 0 }, 'لا يوجد مفتاح');
+eq([mstat(wf.id), cstat(wf.chs[0].id)], ['pending', 'pending'], 'خطأ/تخطي: لا نشر تلقائي');
+ok(rpc(REV, 'rev_queue', { p_ai: 'manual' }).items.some(x => x.id === wf.id), 'يظهر تحت "مراجعة يدوية"');
+eq(rpc(REV, 'rev_decide', { p_type: 'manga', p_id: wf.id, p_decision: 'approved' }).resolved, true, 'والمراجع يقرر كما في النسخة السابقة');
+eq(cstat(wf.chs[0].id), 'published', 'وتُنشر فصولها (لم يحتجزها أحد)');
+ok(!rpc(REV, 'ai_note_list', {}).items.some(x => x.state === 'error'), 'الأخطاء ليست ملاحظات');
+
+// --- إيقاف النشر التلقائي ---
+rpc(OWNER, 'settings_set', { p_key: 'ai_autopublish', p_value: false });
+const wg = mkWork(PA, 'نشر تلقائي متوقف', 1, 2, 'g');
+const rg = rpc(PA, 'pub_submit_manga', { p_id: wg.id });
+fin(rg.ai[0], 'passed', okRes(1)); fin(rg.ai[1], 'passed', okRes(2));
+eq([mstat(wg.id), nAuto(wg.id)], ['pending', 0], 'النشر التلقائي موقوف: لا نشر');
+ok(rpc(REV, 'rev_queue', { p_ai: 'clean' }).items.some(x => x.id === wg.id), 'لكنها معلّمة "سليمة" لتسهيل قرار المراجع');
+rpc(OWNER, 'settings_set', { p_key: 'ai_autopublish', p_value: true });
+rpc(REV, 'rev_decide', { p_type: 'manga', p_id: wg.id, p_decision: 'approved' });
+eq(cstat(wg.chs[0].id), 'published', 'والقبول اليدوي ينشر فصلها');
+
+// --- ناشر "أحمر" أو موقوف: لا نشر تلقائي أبداً ---
+const PR = newPub('ai_pub_red');
+rpc(OWNER, 'trust_override', { p_user: PR, p_level: 'red', p_reason: 'سوابق مخالفات للتجربة' });
+const wr = mkWork(PR, 'ناشر أحمر', 1, 2, 'r');
+const rr2 = rpc(PR, 'pub_submit_manga', { p_id: wr.id });
+fin(rr2.ai[0], 'passed', okRes(1)); fin(rr2.ai[1], 'passed', okRes(2));
+eq(mstat(wr.id), 'pending', 'ناشر أحمر: يبقى للمراجعة البشرية مهما كانت النتيجة');
+eq(rpc(REV, 'rev_queue', { p_ai: 'clean' }).items.some(x => x.id === wr.id), true, 'مع إظهار أن الذكاء رآه سليماً');
+// --- الناشر الأخضر ينشر مباشرة، والفحص يلحقه بملاحظات بعد النشر ---
+rpc(OWNER, 'settings_set', { p_key: 'review_chapters', p_value: 'new_only' });
+rpc(OWNER, 'trust_override', { p_user: PA, p_level: 'green', p_reason: 'ناشر موثوق للتجربة' });
+const c3a = rpc(PA, 'pub_save_chapter', { p: { manga_id: wa.id, number: 3 } }); rpc(PA, 'pub_set_pages', { p_chapter: c3a.id, p_pages: mkPages(c3a.id, 3, 'a3') });
+r21 = rpc(PA, 'pub_submit_chapter', { p_id: c3a.id });
+eq([r21.status, r21.ai.length, cstat(c3a.id)], ['published', 1, 'published'], 'الأخضر ينشر مباشرة ويُفحص بعد النشر');
+rpc(OWNER, 'settings_set', { p_key: 'review_chapters', p_value: 'all' });
+fin(r21.ai[0], 'flagged', badRes(3, [2], 'الصفحة 2 إعلان تجاري'), 'إعلان');
+eq(cstat(c3a.id), 'published', 'الذكاء لا يسحب بنفسه');
+const lateNote = rpc(REV, 'ai_note_list', {}).items.find(x => x.target_id === c3a.id);
+ok(lateNote && lateNote.state === 'flagged' && lateNote.target_status === 'published', 'لكن ملاحظة "مشتبه بعد النشر" تصل للمراجعين');
+ok(rpc(REV, 'notif_list', {}).items.some(n => n.link === '#/review/notes' && n.title.includes('منشور')), 'مع تنبيه برابط صفحة الملاحظات');
+eq(rpc(REV, 'ai_note_action', { p_check: lateNote.id, p_action: 'takedown', p_reason: 'إعلان مدسوس داخل الفصل' }).notes_state, 'taken_down', 'المراجع يسحبه بنقرة');
+eq(cstat(c3a.id), 'rejected', 'وصار مرفوضاً');
+rpc(OWNER, 'trust_override', { p_user: PA, p_level: 'white', p_reason: 'إعادة للوضع العادي' });
+
+// --- الفحص موقوف من الإعدادات ---
+rpc(OWNER, 'settings_set', { p_key: 'ai_review', p_value: 'off' });
+const wh = mkWork(PA, 'الفحص موقوف', 1, 2, 'h');
+const rh = rpc(PA, 'pub_submit_manga', { p_id: wh.id });
+eq([rh.ai, rh.status], [[], 'pending'], 'الفحص موقوف: لا فحوص ويرجع الأمر كله للمراجعين');
+eq(rpc(PA, 'ai_todo'), [], 'ولا مهام');
+expectErr(() => rpc(REV, 'ai_requeue', { p_type: 'manga', p_id: wh.id }), 'AI_OFF', 'ولا إعادة فحص');
+rpc(OWNER, 'settings_set', { p_key: 'ai_review', p_value: 'on' });
+rpc(REV, 'rev_decide', { p_type: 'manga', p_id: wh.id, p_decision: 'rejected', p_reason: 'إيقاف تجريبي للفحص', p_category: 'other' });
+// --- الحد اليومي ---
+const used = +admin(`select coalesce(sum(pages_total),0) from public.ai_checks where state in ('passed','flagged') and finished_at > now() - interval '24 hours'`);
+rpc(OWNER, 'settings_set', { p_key: 'ai_daily_pages', p_value: Math.max(50, used) });
+const wi = mkWork(PA, 'تجاوز الحد اليومي', 1, 60, 'i');
+const ri = rpc(PA, 'pub_submit_manga', { p_id: wi.id });
+const cli = svc('ai_claim', { p_check: ri.ai[1], p_caller: PA });
+eq([cli.finished, cli.state], [true, 'skipped'], 'تجاوز الحد اليومي: يُتخطى الفحص ويُراجع يدوياً');
+ok(cli.summary.includes('الحد اليومي'), 'مع السبب');
+rpc(OWNER, 'settings_set', { p_key: 'ai_daily_pages', p_value: 1500 });
+expectErr(() => rpc(OWNER, 'settings_set', { p_key: 'ai_daily_pages', p_value: 10 }), 'BAD_VALUE', 'حد يومي صغير جداً مرفوض');
+expectErr(() => rpc(OWNER, 'settings_set', { p_key: 'ai_review', p_value: 'maybe' }), 'BAD_VALUE', 'قيمة ai_review غير صالحة');
+expectErr(() => rpc(OWNER, 'settings_set', { p_key: 'ai_autopublish', p_value: 'yes' }), 'BAD_VALUE', 'وقيمة ai_autopublish');
+expectErr(() => rpc(REV, 'settings_set', { p_key: 'ai_review', p_value: 'off' }), 'FORBIDDEN', 'المراجع لا يغيّر إعدادات الفحص');
+// --- عمل لم يعد بانتظار المراجعة: يُتخطى ---
+const wj = mkWork(PA, 'يُحذف أثناء الفحص', 1, 2, 'j');
+const rj = rpc(PA, 'pub_submit_manga', { p_id: wj.id });
+rpc(REV, 'rev_decide', { p_type: 'manga', p_id: wj.id, p_decision: 'rejected', p_reason: 'رفض قبل اكتمال الفحص', p_category: 'other' });
+eq(svc('ai_claim', { p_check: rj.ai[0], p_caller: PA }).state, 'skipped', 'العمل المرفوض أثناء الفحص يُتخطى');
+// --- التقدم والإلغاء ---
+const wk = mkWork(PA, 'تقدم الفحص', 1, 2, 'k');
+const rk = rpc(PA, 'pub_submit_manga', { p_id: wk.id });
+eq(svc('ai_progress', { p_check: rk.ai[1], p_pages: [] }).cancelled, true, 'لا تقدم لفحص لم يُحجز');
+svc('ai_claim', { p_check: rk.ai[1], p_caller: PA });
+expectErr(() => svc('ai_progress', { p_check: rk.ai[1], p_pages: { a: 1 } }), 'BAD_VALUE', 'نتائج غير صالحة مرفوضة');
+eq(svc('ai_progress', { p_check: rk.ai[1], p_pages: [{ i: 1, cat: 'manga', flag: false }] }).ok, true, 'حفظ تقدم');
+eq(svc('ai_caller', { p_uid: OWNER }), { id: OWNER, role: 'owner', suspended: false }, 'ai_caller يعرّف المستدعي (لاختبار الاتصال للمالك فقط)');
+svc('ai_record_test', { p_ok: true, p_model: 'gemini-test', p_msg: 'تم' });
+const hl = rpc(OWNER, 'admin_health', {});
+eq([hl.version, hl.ai.on, hl.ai.last_test.ok, hl.ai.last_test.model], ['4.1', true, true, 'gemini-test'], 'لوحة المالك: حالة الفحص وآخر اختبار');
+ok(hl.ai.today.passed > 0 && hl.ai.today.flagged > 0 && hl.ai.open_notes === rpc(REV, 'ai_note_list', {}).open, 'وإحصاءات اليوم');
+eq(rpc(null, 'site_info').version, '4.1', 'نسخة الموقع 4.1');
+eq(rpc(OWNER, 'settings_get', {}).ai_last_test.ok, true, 'والمالك يقرأ آخر اختبار من الإعدادات');
+// --- حذف المانجا يحذف فحوصها (لا يتامى) ---
+const wl = mkWork(PA, 'مسودة تُحذف', 1, 2, 'l');
+ok(+admin(`select count(*) from public.ai_checks where manga_id='${wl.id}'`) === 0, 'المسودة بلا فحوص');
+
+}
 
 H.summary();

@@ -12,7 +12,7 @@ const lastEvent = (hist, ...evs) => (hist || []).find(h => evs.includes(h.event)
 
 route('/dash', async ctx => {
   ctx.title('لوحة الناشر');
-  const d = await rpc('pub_dashboard'); const s = d.stats;
+  const d = await rpc('pub_dashboard'); const s = d.stats; aiResume();
   const att = d.mangas.filter(m => ['changes_requested'].includes(m.status) || (m.status === 'archived' && m.archive_kind === 'rejected') || m.pending_reason_chapters > 0);
   const tr = d.trust || 'white', rv = d.review || {};
   ctx.show(H`<div class="page"><div class="wrap">
@@ -52,7 +52,7 @@ async function mangaEditor(ctx, id) {
   ctx.show(H`<div class="page"><div class="wrap">
     <a class="muted small" href="#/dash">← لوحة الناشر</a>
     <div class="dash-top" style="margin-top:6px"><h1>${id ? m.title : 'مانجا جديدة'}</h1>${id ? stChip(st) : ''}</div>
-    ${st === 'pending' ? H`<div class="alert info">هذه المانجا قيد المراجعة. لا يمكن تعديلها حتى يصدر القرار، وسيصلك إشعار.</div>` : ''}
+    ${st === 'pending' ? H`<div class="alert info">هذه المانجا قيد المراجعة. لا يمكن تعديلها حتى يصدر القرار، وسيصلك إشعار.${d && d.ai_busy ? ' يجري الآن فحص آلي سريع، وقد تُنشر مباشرة إن اجتازته.' : ''}</div>` : ''}
     ${st === 'changes_requested' ? H`<div class="alert info"><b>طلب المراجعون تعديلاً:</b> ${mreason ? mreason.reason : ''}<div class="small muted">عدّل ما طُلب ثم أعد الإرسال.</div></div>` : ''}
     ${st === 'archived' && m.archive_kind === 'rejected' ? H`<div class="alert bad"><b>رُفضت هذه المانجا:</b> ${m.archive_reason || (mreason && mreason.reason) || ''}<div class="small muted">وُضعت في الأرشيف وهي مخفية عن الزوار. يمكنك تعديلها وإعادة إرسالها للمراجعة.</div></div>` : ''}
     ${st === 'archived' && m.archive_kind !== 'rejected' ? H`<div class="alert bad"><b>هذه المانجا في الأرشيف:</b> ${m.archive_reason || ''}</div>` : ''}
@@ -121,7 +121,7 @@ FORM.saveManga = async (f, v) => {
 ACT.submitManga = async () => {
   if (ME.dirty && !await confirmDlg('لديك تغييرات غير محفوظة لن تُرسل. احفظها أولاً.', { ok: 'متابعة بدونها', title: 'تغييرات غير محفوظة' })) return;
   if (!await confirmDlg('سيُرسل العمل وكل فصوله الجاهزة للمراجعة، ولن تستطيع تعديله حتى يصدر القرار.', { ok: 'أرسل للمراجعة', title: 'إرسال للمراجعة' })) return;
-  await rpc('pub_submit_manga', { p_id: ME.id }); toast('أُرسلت المانجا للمراجعة', 'ok'); ME.dirty = false; render();
+  const r = await rpc('pub_submit_manga', { p_id: ME.id }); aiAfterSubmit(r); toast(r && r.status === 'approved' ? 'اجتازت المانجا المراجعة ونُشرت' : 'أُرسلت المانجا للمراجعة', 'ok'); ME.dirty = false; render();
 };
 ACT.deleteManga = async () => {
   if (!await confirmDlg('المسودة الفارغة تُحذف نهائياً، وما سبق إرساله ينتقل للأرشيف ويُخفى عن الزوار. هل تريد المتابعة؟', { danger: true, ok: 'متابعة', title: 'حذف المانجا' })) return;
@@ -164,7 +164,7 @@ route('/dash/chapter/:id', async ctx => {
   ctx.show(H`<div class="page"><div class="wrap">
     <a class="muted small" href="#/dash/manga/${m.id}">← ${m.title}</a>
     <div class="dash-top" style="margin-top:6px"><h1>فصل ${numStr(ch.number)}${ch.title && ch.title !== 'الفصل ' + numStr(ch.number) ? ' — ' + ch.title : ''}</h1>${stChip(ch.status)}</div>
-    ${ch.status === 'pending' ? H`<div class="alert info">هذا الفصل قيد المراجعة ولا يمكن تعديله الآن.</div>` : ''}
+    ${ch.status === 'pending' ? H`<div class="alert info">هذا الفصل قيد المراجعة ولا يمكن تعديله الآن.${ch.ai_busy ? ' يجري الآن فحص آلي سريع، وقد يُنشر مباشرة إن اجتازه.' : ''}</div>` : ''}
     ${['changes_requested', 'rejected'].includes(ch.status) ? H`<div class="alert ${ch.status === 'rejected' ? 'bad' : 'info'}"><b>${ch.status === 'rejected' ? 'رُفض هذا الفصل' : 'طُلب تعديل'}:</b> ${ch.reason || (lastRej && lastRej.reason) || ''}<div class="small muted">عدّل الصفحات أو البيانات ثم أعد الإرسال.</div></div>` : ''}
     ${ch.status === 'published' ? H`<div class="alert ok">منشور. <a href="#/read/${ch.id}"><u>قراءة</u></a></div>` : ''}
     ${m.status === 'archived' ? H`<div class="alert bad">المانجا في الأرشيف.</div>` : ''}
@@ -264,7 +264,7 @@ ACT.submitChapter = async () => {
   const form = $('form[data-form=saveChapter]'); const v = formVals(form);
   await rpc('pub_save_chapter', { p: { id: CE.id, number: +v.number, title: v.title, language: v.language } });
   await savePagesNow();
-  const r = await rpc('pub_submit_chapter', { p_id: CE.id });
+  const r = await rpc('pub_submit_chapter', { p_id: CE.id }); aiAfterSubmit(r);
   toast(r.status === 'published' ? 'نُشر الفصل مباشرة (ناشر موثوق)' : 'أُرسل الفصل للمراجعة', 'ok'); const mid = CE.manga.id; CE.dirty = false; go('#/dash/manga/' + mid);
 };
 ACT.previewChapter = async el => { if (CE.dirty || CE.tiles.some(t => !CE.saved.has(t.path))) { if (CE.tiles.some(t => t.state === 'busy')) throw mkErr('انتظر اكتمال الرفع.', 'BUSY'); await savePagesNow(); } go('#/read/' + CE.id); };

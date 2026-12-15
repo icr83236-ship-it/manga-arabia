@@ -8,7 +8,7 @@ const L = require('./lib.cjs'); const { ok } = L; const fs = require('fs');
   await p.click('#cpinst'); const inst = await p.evaluate(() => navigator.clipboard.readText());
   const want = fs.readFileSync(__dirname + '/../tools/installer.sql', 'utf8').replace('__BASE__', 'https://icr83236-ship-it.github.io/manga-arabia/source-v4/sql/').trim();
   ok(inst === want, 'الأمر المنسوخ يطابق ملف المثبّت المفحوص (' + inst.length + ' حرفاً)');
-  ok(inst.length < 1500 && !inst.includes('__BASE__') && ['01_core', '10_grants', 'http_get'].every(x => inst.includes(x)), 'الأمر قصير ويشمل كل الملفات');
+  ok(inst.length < 1500 && !inst.includes('__BASE__') && ['01_core', '99_grants', 'http_get'].every(x => inst.includes(x)), 'الأمر قصير ويشمل كل الملفات');
   ok((await p.innerText('#instkb')).includes('KB'), 'يعرض حجم الأمر');
   // تنظيف ما يلصقه المستخدم في خانة الرابط
   const REF = 'qdtibsevlttwwbqyuqia', GOOD = 'https://' + REF + '.supabase.co', PROD = /^https:\/\/[a-z0-9-]{8,40}\.supabase\.co$/i;
@@ -20,17 +20,17 @@ const L = require('./lib.cjs'); const { ok } = L; const fs = require('fs');
   ok((await p.inputValue('#u')) === GOOD, 'الرابط ?p=رمز يملأ الخانة تلقائياً');
   await p.goto(L.APP + 'setup_test.html'); await p.waitForSelector('#cpinst');
   await p.click('#cpinst'); await p.click('details:has(#parts) > summary'); await p.waitForSelector('#parts .btn', { state: 'visible' });
-  ok(await p.locator('#parts .btn').count() === 4, 'أربعة أزرار نسخ للأجزاء');
+  ok(await p.locator('#parts .btn').count() === 5, 'خمسة أزرار نسخ للأجزاء');
   const sqlAll = fs.readFileSync(__dirname + '/../schema.sql', 'utf8');
   let got = '';
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 5; i++) {
     await p.locator('#parts .btn').nth(i).click(); await p.waitForTimeout(250);
     const t = await p.evaluate(() => navigator.clipboard.readText()); got += (got ? '\n' : '') + t;
     ok(t.length > 20000 && (await p.locator('#parts .btn').nth(i).textContent()).includes('تم النسخ'), `نسخ الجزء ${i + 1} (${Math.round(t.length / 1024)}KB)`);
   }
   const norm = s => s.replace(/\r/g, '').trim();
-  const fileParts = ['01_core', '02_helpers', '03_auth', '04_public', '05_user', '06_publisher', '07_review', '08_admin', '09_storage', '10_grants'].map(n => fs.readFileSync(__dirname + `/../sql/${n}.sql`, 'utf8'));
-  ok(norm(got.replace(/\n+/g, '\n')) === norm(fileParts.join('\n').replace(/\n+/g, '\n')), 'الأجزاء الأربعة معاً = ملفات SQL كاملة بالترتيب بلا نقص');
+  const fileParts = ['01_core', '02_helpers', '03_auth', '04_public', '05_user', '06_publisher', '07_review', '08_admin', '09_storage', '11_v41_messages', '12_v41_reels', '13_v41_ai', '99_grants'].map(n => fs.readFileSync(__dirname + `/../sql/${n}.sql`, 'utf8'));
+  ok(norm(got.replace(/\n+/g, '\n')) === norm(fileParts.join('\n').replace(/\n+/g, '\n')), 'الأجزاء الخمسة معاً = ملفات SQL كاملة بالترتيب بلا نقص');
   await p.click('#parts details >> nth=0 >> summary'); await p.waitForTimeout(300);
   ok((await p.locator('#parts textarea').first().inputValue()).includes('create'), 'عرض النص اليدوي يعمل');
   const anon = fs.readFileSync(__dirname + '/.anon', 'utf8').trim(); const pub = process.env.PUBLISHABLE && fs.existsSync(__dirname + '/.pub') ? fs.readFileSync(__dirname + '/.pub', 'utf8').trim() : '';

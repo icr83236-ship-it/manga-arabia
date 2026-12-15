@@ -51,7 +51,8 @@ const CAT_AR = { quality: 'جودة', violation: 'مخالفة', incomplete: 'ن
 const EV_AR = { submitted: 'أُرسل للمراجعة', resubmitted: 'أُعيد إرساله بعد التعديل', deleted: 'حذفه الناشر (أرشيف)', approved: 'قُبل', auto_approved: 'قُبل تلقائياً (ناشر موثوق)', rejected: 'رُفض', changes_requested: 'طُلب تعديل', archived: 'أُرشف', restored: 'استُعيد', vote: 'تصويت' };
 const REP_REASON = { missing_pages: 'صفحات ناقصة', duplicate_pages: 'صفحات مكررة', bad_translation: 'ترجمة سيئة', violation: 'محتوى مخالف', abusive_comment: 'تعليق مسيء', other: 'سبب آخر' };
 const REP_STATUS = { new: 'جديد', reviewing: 'قيد الفحص', confirmed: 'مؤكد', unconfirmed: 'غير مؤكد', closed: 'مغلق' };
-const REP_TYPE = { publisher: 'ناشر', manga: 'مانجا', chapter: 'فصل', comment: 'تعليق' };
+const REP_TYPE = { publisher: 'ناشر', manga: 'مانجا', chapter: 'فصل', comment: 'تعليق', message: 'رسالة', reel: 'ريل' };
+const repReasonLabel = (reason, type) => (type === 'message' && reason === 'abusive_comment') ? 'رسالة مسيئة' : (type === 'reel' && reason === 'abusive_comment') ? 'ريل مسيء' : (REP_REASON[reason] || reason);
 
 // ---------- أيقونات ----------
 const ICONS = {
@@ -66,7 +67,7 @@ const ICONS = {
   chat: 'M4 5h16v11H9l-5 4z', reply: 'M10 8L4 13l6 5M4 13h10a6 6 0 016 6', bookmark: 'M6 3h12v18l-6-4-6 4z', logout: 'M10 4H5v16h5M15 8l4 4-4 4M19 12H9',
   menu: 'M4 6h16M4 12h16M4 18h16', alert: 'M12 3l10 18H2zM12 10v5M12 18h.01', clock: 'M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2', fit: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', cols: 'M12 3v18M3 5h18v14H3z',
   verified: 'M5 12l5 5L20 7', refresh: 'M20 12a8 8 0 10-3 6.200M20 5v7h-7', copy: 'M9 9h11v11H9zM5 15V4h11', key: 'M14 10a4 4 0 11-3 6.500L4 20v-3l7-7M16 8h.01', users: 'M9 11a3 3 0 100-6 3 3 0 000 6zM2 20a7 7 0 0114 0M16 6a3 3 0 010 6M18 20a6 6 0 00-3-5', archive: 'M3 4h18v4H3zM5 8v12h14V8M10 13h4',
-  more: 'M5 12h.01M12 12h.01M19 12h.01', link: 'M10 14a4 4 0 005.700 0l3-3a4 4 0 00-5.700-5.700l-1 1M14 10a4 4 0 00-5.700 0l-3 3a4 4 0 005.700 5.700l1-1'
+  more: 'M5 12h.01M12 12h.01M19 12h.01', reel: 'M4 4h16v16H4zM4 9h16M9 4v5M15 4v5M10 13l5 3-5 3z', mail: 'M3 6h18v12H3zM3 7l9 6 9-6', play: 'M8 5l11 7-11 7z', ai: 'M12 3l1.8 4.6L18 9l-4.200 1.400L12 15l-1.800-4.600L6 9l4.200-1.400zM18 15l.8 2.200L21 18l-2.200.8L18 21l-.8-2.200L15 18l2.200-.8z', link: 'M10 14a4 4 0 005.700 0l3-3a4 4 0 00-5.700-5.700l-1 1M14 10a4 4 0 00-5.700 0l-3 3a4 4 0 005.700 5.700l1-1'
 };
 const ic = (n, cls = '') => raw(`<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n] || ''}"/></svg>`);
 const starSvg = f => `<svg viewBox="0 0 24 24" class="${f ? 'f' : ''}"><path d="${ICONS.star}"/></svg>`;

@@ -29,6 +29,13 @@ function rpc(uid, fn, args = {}, ip) {
   const last = out.split('\n').filter(Boolean).pop();
   return last === undefined ? null : JSON.parse(last);
 }
+// svc('fn', {args}) => ينفّذ بدور service_role كما تفعل دالة Edge بمفتاح الخدمة
+function svc(fn, args = {}) {
+  const sql = `begin;\nset local role service_role;\ndo $$ begin perform set_config('request.jwt.claims', $c$${JSON.stringify({ role: 'service_role' })}$c$, true); end $$;\nselect _t.rpc('${fn}', $a$${JSON.stringify(args)}$a$::jsonb);\ncommit;`;
+  const out = run(sql);
+  const last = out.split('\n').filter(Boolean).pop();
+  return last === undefined ? null : JSON.parse(last);
+}
 // sqlAs(uid, 'select ...') لتجربة وصول مباشر للجداول بدور المتصفح
 function sqlAs(uid, stmt, ip) {
   return run(`begin;\n${claimsSql(uid, ip)}\n${stmt.replace(/;\s*$/, '')};\ncommit;`);
@@ -47,4 +54,4 @@ function expectErr(fn, hint, name) {
 function summary() { console.log(`\n${pass} passed, ${fail} failed`); if (fail) { console.log(fails.join('\n')); process.exit(1); } }
 function uuid() { return require('crypto').randomUUID(); }
 function section(n) { console.log('\n## ' + n); }
-module.exports = { run, admin, q1, rpc, sqlAs, ok, eq, expectErr, summary, uuid, section };
+module.exports = { run, admin, q1, rpc, svc, sqlAs, ok, eq, expectErr, summary, uuid, section };

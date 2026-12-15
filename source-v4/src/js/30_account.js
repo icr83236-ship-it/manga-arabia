@@ -132,17 +132,18 @@ route('/settings', async ctx => {
   const sw = (name, label, on, sub) => H`<label class="opt-row"><div class="tx"><b>${label}</b>${sub ? H`<div class="muted small">${sub}</div>` : ''}</div><input type="checkbox" name="${name}" ${on ? 'checked' : ''}></label>`;
   ctx.show(H`<div class="page"><div class="wrap" style="max-width:720px"><h1>الإعدادات</h1>
     <form class="panel" data-form="saveProfile" style="margin-top:14px"><h2>الملف الشخصي</h2>
-      <div class="row" style="gap:14px;margin-bottom:14px">${avatar(me, true)}<div><label class="btn sm" for="avf">تغيير الصورة</label><input type="file" id="avf" accept="image/*" style="display:none" data-file="avatar">${me.avatar ? H` <button type="button" class="btn sm ghost" data-act="avatarDel">إزالة</button>` : ''}<div class="hint">تُصغَّر الصورة تلقائياً.</div></div></div>
+      <div class="row" style="gap:14px;margin-bottom:14px">${avatar(me, true)}<div><label class="btn sm" for="avf">تغيير الصورة</label><input type="file" id="avf" accept="image/*" style="display:none" data-file="avatar">${me.avatar ? H` <button type="button" class="btn sm ghost" data-act="avatarDel">إزالة</button>` : ''}<div class="hint">تستطيع تحريك الصورة وتكبيرها وتدويرها قبل الحفظ.</div></div></div>
       <div class="field"><label for="sn">الاسم الظاهر</label><input id="sn" name="name" value="${me.name}" maxlength="40" required></div>
       <div class="field"><label for="su">اسم المستخدم</label><input id="su" name="username" value="${me.username}" maxlength="24" dir="ltr"></div>
       <div class="field"><label for="sb">نبذة</label><textarea id="sb" name="bio" maxlength="400">${me.bio || ''}</textarea></div>
       ${['publisher', 'owner'].includes(me.role) ? H`<div class="field"><label for="st">اسم الفريق (يظهر في صفحة الناشر)</label><input id="st" name="team" value="${me.team || ''}" maxlength="60"></div>` : ''}
       <button class="btn primary" type="submit">حفظ الملف</button></form>
     <form class="panel" data-form="savePrivacy"><h2>الخصوصية والإشعارات</h2>
-      ${sw('stats', 'إظهار إحصائياتي في ملفي', pr.stats !== false)}${sw('favorites', 'إظهار مفضلتي للآخرين', pr.favorites)}${sw('activity', 'إظهار نشاطي الأخير', pr.activity)}
+      ${sw('stats', 'إظهار إحصائياتي في ملفي', pr.stats !== false)}${sw('favorites', 'إظهار مفضلتي للآخرين', pr.favorites)}${sw('activity', 'إظهار نشاطي الأخير', pr.activity)}${sw('dm', 'السماح للأعضاء بمراسلتي', pr.dm !== false, 'إن أغلقتها لا يستطيع أحد بدء محادثة جديدة معك، وتبقى محادثاتك الحالية.')}
       <div class="lbl" style="margin:14px 0 4px">أريد إشعاراً عند</div>
       ${sw('new_chapter', 'صدور فصل جديد من مانجا في مكتبتي', np.new_chapter !== false)}${sw('comment_reply', 'رد أحد على تعليقي', np.comment_reply !== false)}${sw('review_result', 'قرار مراجعة أعمالي', np.review_result !== false)}${sw('publisher_activity', 'نشاط الناشرين الذين أتابعهم', np.publisher_activity !== false)}
       <button class="btn primary" type="submit" style="margin-top:12px">حفظ</button></form>
+    <div class="panel" id="blk"><h2>الأعضاء المحظورون</h2><div id="blk-body">${spinner()}</div></div>
     <form class="panel" data-form="changePw" autocomplete="off"><h2>كلمة المرور</h2><div class="field"><label for="pw1">كلمة مرور جديدة</label><input id="pw1" name="p1" type="password" minlength="8" required dir="ltr" autocomplete="new-password"></div><div class="field"><label for="pw2">تأكيد كلمة المرور</label><input id="pw2" name="p2" type="password" minlength="8" required dir="ltr" autocomplete="new-password"></div><button class="btn" type="submit">تغيير كلمة المرور</button></form>
     ${me.role === 'owner' ? H`<div class="panel"><h2>حذف الحساب</h2><p class="muted small">حساب المالك لا يُحذف من هنا.</p></div>` : H`<form class="panel" data-form="delAccount" autocomplete="off"><h2>حذف الحساب</h2>
       <p class="muted small">يحذف حسابك وبريدك ومكتبتك وتقييماتك وتعليقاتك نهائياً ولا يمكن التراجع. بدون ذلك يبقى حسابك محفوظاً دائماً. كلمة المرور تُحفظ مشفّرة ولا يراها أحد.</p>
@@ -151,13 +152,23 @@ route('/settings', async ctx => {
     <div class="panel"><h2>المظهر والقراءة</h2><div class="row wrap-r"><button class="btn" data-act="theme">${ic('moon')} تبديل المظهر (فاتح / داكن)</button><button class="btn" data-act="resetRead">إعادة إعدادات القراءة</button></div><p class="muted small" style="margin-top:10px">البريد: <span class="kbd">${me.email || ''}</span> · الرتبة: ${ROLE_AR[me.role]}</p></div>
     <div class="row"><button class="btn bad" data-act="logout">${ic('logout')} تسجيل الخروج</button></div>
   </div></div>`);
+  loadBlocked(ctx);
 }, { auth: true });
+async function loadBlocked(ctx) {
+  const box = $('#blk-body'); if (!box) return;
+  try {
+    const list = await rpc('block_list'); if (!ctx.live()) return;
+    box.innerHTML = list.length ? H`<p class="muted small" style="margin-bottom:8px">لا يستطيع هؤلاء مراسلتك، ولا تستطيع مراسلتهم.</p>${list.map(u => H`<div class="opt-row" style="align-items:center">${avatar(u)}<div class="tx"><a href="#/user/${u.username}"><b>${u.name}</b></a><div class="muted small">@${u.username}</div></div><button class="btn sm" data-act="unblock" data-id="${u.id}">إلغاء الحظر</button></div>`)}`
+      : H`<p class="muted small">لم تحظر أحداً.</p>`;
+  } catch (e) { if (ctx.live()) box.innerHTML = H`<p class="muted small">${e.message}</p>`; }
+}
+ACT.unblock = async el => { await rpc('user_block', { p_user: el.dataset.id, p_block: false }); toast('أُلغي الحظر', 'ok'); const row = el.closest('.opt-row'); row.remove(); const b = $('#blk-body'); if (b && !$('.opt-row', b)) b.innerHTML = H`<p class="muted small">لم تحظر أحداً.</p>`; };
 FORM.saveProfile = async (f, v) => {
   const p = { name: v.name, bio: v.bio, username: v.username }; if ('team' in v) p.team = v.team;
   me = await rpc('update_profile', { p }); toast('حُفظ الملف الشخصي', 'ok'); chrome(); render();
 };
 FORM.savePrivacy = async (f, v) => {
-  me = await rpc('update_profile', { p: { privacy: { stats: v.stats, favorites: v.favorites, activity: v.activity }, notif_prefs: { new_chapter: v.new_chapter, comment_reply: v.comment_reply, review_result: v.review_result, publisher_activity: v.publisher_activity } } });
+  me = await rpc('update_profile', { p: { privacy: { stats: v.stats, favorites: v.favorites, activity: v.activity, dm: v.dm }, notif_prefs: { new_chapter: v.new_chapter, comment_reply: v.comment_reply, review_result: v.review_result, publisher_activity: v.publisher_activity } } });
   toast('حُفظت الإعدادات', 'ok');
 };
 FORM.changePw = async (f, v) => {
@@ -169,14 +180,19 @@ FORM.delAccount = async (f, v) => {
   const r = await rawFetch('POST', '/auth/v1/token?grant_type=password', { body: { email: String(me.email || '').toLowerCase(), password: v.pw }, noAuth: true });
   if (!r.ok) { if (r.status === 400 || r.status === 422) loginFailed(); throw mkErr('كلمة المرور غير صحيحة.', 'BAD_PW'); }
   if (!await confirmDlg('سيُحذف حسابك نهائياً ولا يمكن استرجاعه. هل أنت متأكد؟', { danger: true, ok: 'حذف حسابي', title: 'حذف الحساب' })) return;
-  const old = me.avatar; await rpc('delete_my_account');
-  if (old) { try { await storageRemove('avatars', [old]); } catch { } }
+  // خطوة تمهيد: يحذف الخادم ريلاتك من القاعدة ويعيد مسارات ملفاتك فنحذفها من التخزين، ثم الحذف النهائي
+  const prep = await rpc('delete_my_account', { p_prepare: true });
+  for (const [bucket, list] of [['reels', prep.reels || []], ['avatars', prep.avatars || []]]) {
+    for (let i = 0; i < list.length; i += 100) { try { await storageRemove(bucket, list.slice(i, i + 100)); } catch { } }
+  }
+  await rpc('delete_my_account');
   loginOk(); setSession(null); me = null; authChanged('logout'); go('#/'); toast('تم حذف حسابك نهائياً', 'ok');
 };
 document.addEventListener('change', e => {
   const el = e.target.closest('[data-file="avatar"]'); if (!el || !el.files[0]) return; const file = el.files[0]; el.value = '';
   busy(el.closest('form').querySelector('label.btn'), async () => {
-    const img = await processImage(file, { maxW: 256, cropRatio: 1, quality: .85, maxBytes: 400000 });
+    const img = await cropImage(file, { size: 256, maxBytes: 400000, title: 'اضبط صورة حسابك' });
+    if (!img) return;
     const path = `${me.id}/a-${rid()}.${img.ext}`;
     await uploadRetry('avatars', path, img.blob);
     const old = me.avatar; me = await rpc('update_profile', { p: { avatar: path } });

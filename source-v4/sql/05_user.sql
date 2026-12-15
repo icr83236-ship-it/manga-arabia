@@ -99,16 +99,25 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
--- المستخدم يحذف حسابه نهائياً (البريد والمكتبة والتقييمات والتعليقات). المالك وأصحاب الأعمال لا يحذفون من هنا.
-create or replace function public.delete_my_account() returns jsonb
+-- المستخدم يحذف حسابه نهائياً (البريد والمكتبة والتقييمات والتعليقات والمحادثات والريلز).
+-- المالك وأصحاب الأعمال لا يحذفون من هنا.
+-- p_prepare = true: مرحلة تمهيد: يتحقق من الشروط، ويحذف ريلات المستخدم من القاعدة، ويعيد مسارات ملفاته (صورة الحساب وصور الريلز) ليحذفها المتصفح من التخزين؛ ثم يُستدعى الحذف الفعلي.
+drop function if exists public.delete_my_account();
+create or replace function public.delete_my_account(p_prepare boolean default false) returns jsonb
 language plpgsql security definer set search_path = public, extensions, pg_temp as $$
-declare uid uuid := public._need_login(); p public.profiles;
+declare uid uuid := public._need_login(); p public.profiles; v_reels jsonb; v_avatars jsonb;
 begin
   select * into p from public.profiles where id = uid;
   if not found then perform public._fail('NOT_FOUND', 'الحساب غير موجود.'); end if;
   if p.role = 'owner' then perform public._fail('OWNER_CANNOT_DELETE', 'حساب المالك لا يُحذف من هنا.'); end if;
   if exists (select 1 from public.mangas where publisher_id = uid) then
     perform public._fail('HAS_WORKS', 'لديك أعمال على الموقع. تواصل مع الإدارة لحذفها أولاً ثم احذف حسابك.');
+  end if;
+  if coalesce(p_prepare, false) then
+    select coalesce(jsonb_agg(rp.path), '[]') into v_reels from public.reel_pages rp join public.reels r on r.id = rp.reel_id where r.author_id = uid;
+    select coalesce(jsonb_agg(o.name), '[]') into v_avatars from storage.objects o where o.bucket_id = 'avatars' and left(o.name, 37) = uid::text || '/';
+    delete from public.reels where author_id = uid;
+    return jsonb_build_object('prepared', true, 'avatars', v_avatars, 'reels', v_reels);
   end if;
   perform public._audit('account.self_delete', 'user', uid::text, jsonb_build_object('username', p.username, 'role', p.role), null, 'حذف ذاتي');
   delete from auth.users where id = uid;
@@ -258,7 +267,8 @@ declare
   v_manga uuid; v_pub uuid; v_label text; r_id uuid;
 begin
   if uid is not null then perform public._need_user(); end if;
-  if p_type not in ('publisher', 'manga', 'chapter', 'comment') then perform public._fail('BAD_TYPE', 'نوع البلاغ غير صالح.'); end if;
+  if p_type not in ('publisher', 'manga', 'chapter', 'comment', 'message', 'reel') then perform public._fail('BAD_TYPE', 'نوع البلاغ غير صالح.'); end if;
+  if p_type = 'message' and uid is null then perform public._fail('AUTH_REQUIRED', 'سجّل الدخول أولاً.'); end if;
   if p_reason not in ('missing_pages', 'duplicate_pages', 'bad_translation', 'violation', 'abusive_comment', 'other') then perform public._fail('BAD_REASON', 'اختر سبب البلاغ.'); end if;
   if p_reason = 'other' and char_length(v_details) < 10 then perform public._fail('DETAILS_REQUIRED', 'اكتب تفاصيل البلاغ (10 أحرف على الأقل).'); end if;
   if char_length(v_details) > 1500 or char_length(v_evid) > 600 then perform public._fail('TOO_LONG', 'النص أطول من المسموح.'); end if;
@@ -269,9 +279,16 @@ begin
   elsif p_type = 'chapter' then
     select c.manga_id, m.publisher_id, m.title || ' — الفصل ' || public._num(c.number) into v_manga, v_pub, v_label
       from public.chapters c join public.mangas m on m.id = c.manga_id where c.id = p_target and c.status = 'published';
-  else
+  elsif p_type = 'comment' then
     select c.manga_id, c.user_id, left(c.body, 80) into v_manga, v_pub, v_label from public.comments c where c.id = p_target and not c.hidden and c.deleted_at is null;
     v_pub := null;
+  elsif p_type = 'reel' then
+    select left(r.title, 80) into v_label from public.reels r where r.id = p_target and r.status = 'published';
+  else
+    -- رسالة خاصة: يبلّغ عنها المستلم فقط (عضو بالمحادثة وليس المرسل). نص الرسالة يُحفظ كدليل لأن الطاقم لا يرى المراسلات إلا بالبلاغ.
+    select 'رسالة من ' || coalesce((select display_name from public.profiles where id = dm.sender_id), '—'), left(dm.body, 600) into v_label, v_evid
+      from public.dm_messages dm join public.dm_threads t on t.id = dm.thread_id
+     where dm.id = p_target and dm.deleted_at is null and (t.user_a = uid or t.user_b = uid) and dm.sender_id <> uid;
   end if;
   if v_label is null then perform public._fail('NOT_FOUND', 'العنصر المُبلَّغ عنه غير موجود.'); end if;
   if uid is not null and exists (select 1 from public.reports where reporter_id = uid and target_type = p_type and target_id = p_target and reason = p_reason and status in ('new', 'reviewing')) then
