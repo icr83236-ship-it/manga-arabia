@@ -18,7 +18,8 @@ export const LIMITS = {
   maxImageBytes: 8 * 1024 * 1024,
 };
 
-export const DEFAULT_MODELS = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+// الأسرع والأرخص أولاً. Google سحبت 2.5 عن الحسابات الجديدة، و flash-latest يتأخر أحياناً بسبب الضغط (503)، فيُجرَّب بعد الأخف.
+export const DEFAULT_MODELS = ['gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-3.5-flash', 'gemini-flash-lite-latest'];
 
 const CATS = ['manga', 'credits', 'blank', 'photo', 'screenshot', 'ad', 'other'];
 

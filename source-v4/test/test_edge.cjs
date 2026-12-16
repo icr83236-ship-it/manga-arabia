@@ -119,7 +119,7 @@ let core;
     eq(w.gemCalls.length, 3, '3 طلبات'); eq(w.gemCalls.map((c) => c.body.contents[0].parts.filter((p) => p.inline_data).length).sort(), [1, 4, 4], 'أحجام المجموعات');
     const c = w.checks[ID]; eq(c.state, 'passed', 'ختم passed'); eq(c.result.total, 9, 'total'); eq(c.result.flagged, 0, 'flagged 0'); eq(c.result.pages.length, 9, '9 نتائج'); eq(c.result.notes, [], 'بلا ملاحظات');
     eq(c.result.pages.map((p) => p.i), [1, 2, 3, 4, 5, 6, 7, 8, 9], 'ترتيب الصفحات');
-    ok(c.model === 'gemini-flash-latest', 'النموذج المسجّل'); ok(/9 صفحة/.test(c.summary), 'ملخص');
+    ok(c.model === 'gemini-3.5-flash-lite', 'النموذج المسجّل'); ok(/9 صفحة/.test(c.summary), 'ملخص');
     ok(!JSON.stringify(w.log).includes('GEM-SECRET'), 'المفتاح لا يظهر في RPC'); ok(!JSON.stringify(r.json).includes('GEM-SECRET'), 'المفتاح لا يظهر في الرد');
     const rs = await w.call({ action: 'run', check_id: ID }); eq(rs.json.done, true, 'استدعاء ثانٍ على فحص منتهٍ'); eq(rs.json.state, 'passed', 'يعيد الحالة'); eq(w.gemCalls.length, 3, 'لا طلبات جديدة');
     const st = await w.call({ action: 'run', check_id: ID }, 'tok-staff'); ok(typeof st.json.summary === 'string', 'المراجع يرى الملخص'); }
@@ -162,10 +162,10 @@ let core;
     ok(/^الغلاف:/.test(w.checks[ID].result.reasons[0]), 'تسمية الغلاف'); eq(w.gemCalls.length, 1, 'طلب واحد'); }
 
   section('8. 429 على نموذج → ينتقل للتالي');
-  { const w = world({ gemini: (body, model) => model === 'gemini-flash-latest' ? { status: 429, json: { error: { message: 'quota', details: [{ retryDelay: '12s' }] } } } : okResp(tagsOf(body).map((_, k) => pg(k + 1))) });
+  { const w = world({ gemini: (body, model) => model === 'gemini-3.5-flash-lite' ? { status: 429, json: { error: { message: 'quota', details: [{ retryDelay: '12s' }] } } } : okResp(tagsOf(body).map((_, k) => pg(k + 1))) });
     w.addCheck(ID, { pages: 4 });
-    const r = await w.call({ action: 'run', check_id: ID }); eq(r.json.state, 'passed', 'نجح بالبديل'); eq(w.checks[ID].model, 'gemini-2.5-flash', 'سُجّل النموذج البديل');
-    eq(w.gemCalls.map((c) => c.model), ['gemini-flash-latest', 'gemini-2.5-flash'], 'جرّب الأول ثم الثاني'); }
+    const r = await w.call({ action: 'run', check_id: ID }); eq(r.json.state, 'passed', 'نجح بالبديل'); eq(w.checks[ID].model, 'gemini-flash-latest', 'سُجّل النموذج البديل');
+    eq(w.gemCalls.map((c) => c.model), ['gemini-3.5-flash-lite', 'gemini-flash-latest'], 'جرّب الأول ثم الثاني'); }
 
   section('9. كل النماذج 429 → تحرير الحجز وإعادة لاحقاً، ثم الاستكمال بدون إعادة ما أُنجز');
   { let limited = false; let calls = 0;
@@ -261,8 +261,8 @@ let core;
 
   section('21. GEMINI_MODEL يُجرَّب أولاً');
   { const w = world(); w.addCheck(ID, { pages: 1 }); await w.call({ action: 'run', check_id: ID }, 'tok-pub', { ...ENV, GEMINI_MODEL: 'my-model-1' }); eq(w.gemCalls[0].model, 'my-model-1', 'النموذج المخصّص أولاً'); }
-  { const w = world({ gemini: (b, m) => m === 'gemini-flash-latest' ? { status: 404, json: { error: { message: 'not found' } } } : okResp(tagsOf(b).map((_, k) => pg(k + 1))) }); w.addCheck(ID, { pages: 8 });
-    const r = await w.call({ action: 'run', check_id: ID }); eq(r.json.state, 'passed', '404 → بديل'); ok(w.gemCalls.filter((c) => c.model === 'gemini-flash-latest').length <= 2, 'لا يعيد نموذجاً ميتاً مراراً'); }
+  { const w = world({ gemini: (b, m) => m === 'gemini-3.5-flash-lite' ? { status: 404, json: { error: { message: 'not found' } } } : okResp(tagsOf(b).map((_, k) => pg(k + 1))) }); w.addCheck(ID, { pages: 8 });
+    const r = await w.call({ action: 'run', check_id: ID }); eq(r.json.state, 'passed', '404 → بديل'); ok(w.gemCalls.filter((c) => c.model === 'gemini-3.5-flash-lite').length <= 2, 'لا يعيد نموذجاً ميتاً مراراً'); }
 
   section('22. أمان');
   { const w = world(); w.addCheck(ID, { pages: 2 }); await w.call({ action: 'run', check_id: ID });
