@@ -321,7 +321,7 @@ revoke all on all sequences in schema public from anon, authenticated;
 -- ---------- بيانات أولية ----------
 insert into public.site_settings(key, value) values
   ('site_name', '"عالم المانجا"'),
-  ('open_signup', 'false'),
+  ('open_signup', 'true'),
   ('review_chapters', '"all"'),
   ('required_approvals', '1'),
   ('min_pages', '1'),

@@ -4,6 +4,8 @@ const L = require('./lib.cjs'); const { ok, U } = L;
   const log = s => console.log('\n# ' + s);
   // ---- 1) موقع بلا مالك ----
   log('موقع جديد بلا مالك');
+  // التسجيل مفتوح افتراضياً في 4.1 (تُختبر الحالة المفتوحة في e2e13)؛ هنا نغلقه لاختبار وضع الدعوة فقط
+  await L.sql("update public.site_settings set value='false' where key='open_signup'");
   const cO = await L.ctx('desktop'); const o = await L.page(cO, 'owner');
   await o.goto(L.APP); await L.ready(o);
   ok((await L.hash(o)) === '#/join', 'يوجّه لصفحة الانضمام إذا لا مالك: ' + await L.hash(o));

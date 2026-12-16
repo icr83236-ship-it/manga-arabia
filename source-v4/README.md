@@ -24,7 +24,7 @@ bash test/up.sh reset              # قاعدة اختبار جديدة + بنا
 node test/test_sql.cjs             # اختبارات SQL (قاعدة جديدة فقط)
 node test/test_edge.cjs            # دالة الفحص بـ Gemini وهمي
 node test/static.cjs && eslint -c test/eslint.config.cjs dist/.app.js
-TAIL=20 bash test/run_e2e.sh 1 8   # متصفح كامل (e2e1..8)، ثم e2e10 و e2e11 و e2e12 على القاعدة نفسها
+TAIL=20 bash test/run_e2e.sh 1 8   # متصفح كامل (e2e1..8)، ثم e2e10 و e2e11 و e2e12 و e2e13 على القاعدة نفسها
 JWT_TTL=30 bash test/run_e2e.sh 9 9
 ```
 اختبار الترقية: استعد لقطة قاعدة 4.0 فيها بيانات، شغّل المثبّت فوقها، ثم `MID=<معرّف مانجا> CID=<معرّف فصل> node test/e2e_upgrade.cjs`.

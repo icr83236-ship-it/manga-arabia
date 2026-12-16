@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-jK55fgDBGB1NU/CbQOQ0sxfCMbRbllAwK5XBgb8mZbc=' 'sha256-KyuXA+42hGmdNldxW21tPVw0AF4xX4KTaCram31l+0g='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://qdtibsevlttwwbqyuqia.supabase.co; connect-src https://qdtibsevlttwwbqyuqia.supabase.co; base-uri 'none'; object-src 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-jK55fgDBGB1NU/CbQOQ0sxfCMbRbllAwK5XBgb8mZbc=' 'sha256-5BBFDNDONQZ2C7CejJVxybsgj9W0Uqp5bwJcgO6Tcl4='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://qdtibsevlttwwbqyuqia.supabase.co; connect-src https://qdtibsevlttwwbqyuqia.supabase.co; base-uri 'none'; object-src 'none'; form-action 'none'">
 <meta name="theme-color" content="#0d1230">
 <meta name="color-scheme" content="dark light">
 <meta name="referrer" content="strict-origin-when-cross-origin">
@@ -76,7 +76,10 @@ h1{font-size:clamp(1.9rem,5vw,2.8rem)} h2{font-size:1.5rem} h3{font-size:1.15rem
 .bottom a[aria-current]{color:var(--pink)}
 .bottom a[aria-current]::before{content:"";position:absolute;top:0;width:28px;height:3px;border-radius:0 0 4px 4px;background:var(--pink)}
 .bottom .badge-n{top:6px;inset-inline-end:calc(50% - 20px)}
+a.join-top{display:none}
+.join-cta{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:0 0 16px;padding:14px 16px}.join-cta .btn{margin-inline-start:auto}
 @media(min-width:860px){
+  a.join-top{display:inline-flex}
   .top nav{display:flex} .search-top{display:block} .bottom{display:none} body{padding-bottom:0}
 }
 
@@ -924,7 +927,8 @@ route('/', async ctx => {
       <div class="sechead"><h2>التصنيفات</h2></div><div class="row wrap-r" style="gap:8px">${((site && site.genres) || []).map(g => H`<a class="chip" href="#/browse?g=${encodeURIComponent(g)}">${g}</a>`)}</div>
       ${d.stats ? H`<p class="muted small center" style="margin-top:34px">${d.stats.mangas} مانجا · ${d.stats.chapters} فصل · ${d.stats.publishers} ناشر</p>` : ''}`;
   }
-  if (!ctx.show(H`${hero}<div class="page"><div class="wrap">${body}</div></div>`)) return;
+  const joinCta = !me && site && site.open_signup ? H`<div class="panel join-cta"><div class="grow"><b>انضم لعالم المانجا</b><div class="muted small">أنشئ حساباً مجانياً لحفظ مكتبتك ومتابعة قراءتك من أي جهاز.</div></div><a class="btn primary" href="#/join">إنشاء حساب</a></div>` : '';
+  if (!ctx.show(H`${hero}<div class="page"><div class="wrap">${joinCta}${body}</div></div>`)) return;
   loadHomeReels(ctx);
   if (slides.length > 1) {
     let i = 0; const el = $('#feat');
@@ -1404,14 +1408,15 @@ const homeFor = r => r === 'owner' ? '#/admin' : r === 'publisher' ? '#/dash' : 
 route('/login', async ctx => {
   if (me) return go(safeNext(ctx.q.next) || '#/');
   ctx.title('تسجيل الدخول');
-  const lock = loginLock();
+  const lock = loginLock(); const open = !!(site && site.open_signup);
   ctx.show(H`<div class="page"><div class="wrap"><div class="panel authbox"><h1>تسجيل الدخول</h1><p class="muted">أهلاً بعودتك.</p>
     <form data-form="login" style="margin-top:16px" autocomplete="on">
       <div class="field"><label for="le">البريد الإلكتروني</label><input id="le" name="email" type="email" required autocomplete="username" dir="ltr" inputmode="email"></div>
       <div class="field"><label for="lp">كلمة المرور</label><input id="lp" name="password" type="password" required autocomplete="current-password" dir="ltr"></div>
       <div class="alert bad" id="lerr" ${lock ? '' : 'hidden'}>${lock ? 'محاولات كثيرة خاطئة. انتظر ' + lock + ' ثانية.' : ''}</div>
       <button class="btn primary" style="width:100%;margin-top:12px" type="submit">دخول</button></form>
-    <p class="muted small" style="margin-top:16px">الحسابات تُنشأ بدعوة من إدارة الموقع فقط. <a href="#/join"><u>لديك رمز دعوة؟</u></a></p>
+    ${open ? H`<div class="center" style="margin-top:18px"><p class="muted small" style="margin-bottom:8px">ما عندك حساب؟</p><a class="btn" style="width:100%" href="#/join">إنشاء حساب جديد</a></div>`
+      : H`<p class="muted small" style="margin-top:16px">الحسابات تُنشأ بدعوة من إدارة الموقع فقط. <a href="#/join"><u>لديك رمز دعوة؟</u></a></p>`}
     <p class="faint small">نسيت كلمة المرور؟ تواصل مع إدارة الموقع لإعادة تعيينها.</p></div></div></div>`);
 });
 FORM.login = async (f, v) => {
@@ -1426,9 +1431,10 @@ route('/join', async ctx => {
   ctx.title('إنشاء حساب');
   const open = site && site.open_signup; const code = ctx.q.code || '';
   ctx.show(H`<div class="page"><div class="wrap"><div class="panel authbox"><h1>إنشاء حساب</h1>
-    <p class="muted">${open ? 'التسجيل مفتوح حالياً. رمز الدعوة اختياري.' : 'الموقع مغلق للتسجيل العام. تحتاج رمز دعوة من الإدارة.'}</p>
+    <p class="muted">${open ? 'سجّل بالبريد وكلمة مرور وابدأ فوراً. ما تحتاج دعوة.' : 'الموقع مغلق للتسجيل العام. تحتاج رمز دعوة من الإدارة.'}</p>
     <form data-form="join" style="margin-top:16px" autocomplete="on">
-      <div class="field"><label for="jc">رمز الدعوة${open ? ' (اختياري)' : ''}</label><input id="jc" name="code" value="${code}" ${open ? '' : 'required'} dir="ltr" autocomplete="off" placeholder="XXXXX-XXXXX-XXXXX-XXXXX" style="letter-spacing:.05em"></div>
+      ${open ? H`<details class="field" ${code ? 'open' : ''}><summary class="muted small" style="cursor:pointer">عندي رمز دعوة (اختياري)</summary><input id="jc" name="code" value="${code}" dir="ltr" autocomplete="off" placeholder="XXXXX-XXXXX-XXXXX-XXXXX" style="letter-spacing:.05em;margin-top:8px"></details>`
+        : H`<div class="field"><label for="jc">رمز الدعوة</label><input id="jc" name="code" value="${code}" required dir="ltr" autocomplete="off" placeholder="XXXXX-XXXXX-XXXXX-XXXXX" style="letter-spacing:.05em"></div>`}
       <div class="field"><label for="jn">الاسم الظاهر</label><input id="jn" name="name" required minlength="2" maxlength="40" autocomplete="name"></div>
       <div class="field"><label for="ju">اسم المستخدم (اختياري)</label><input id="ju" name="username" maxlength="24" dir="ltr" autocomplete="off" placeholder="ali_90"><div class="hint">3 إلى 24 حرفاً: أحرف وأرقام وشرطة سفلية.</div></div>
       <div class="field"><label for="je">البريد الإلكتروني</label><input id="je" name="email" type="email" required dir="ltr" autocomplete="email" inputmode="email"></div>
@@ -1458,7 +1464,7 @@ FORM.join = async (f, v) => {
 // ---------- مركز الحساب ----------
 route('/me', async ctx => {
   ctx.title('حسابي');
-  if (!me) return ctx.show(H`<div class="page"><div class="wrap"><div class="panel authbox center"><h1>مرحباً بك</h1><p class="muted">سجّل الدخول لحفظ مكتبتك ومتابعة القراءة من أي جهاز.</p><div class="col" style="margin-top:16px"><a class="btn primary" href="#/login">تسجيل الدخول</a><a class="btn" href="#/join">لديّ رمز دعوة</a><button class="btn ghost" data-act="theme">${ic('moon')} تبديل المظهر</button></div></div></div></div>`);
+  if (!me) return ctx.show(H`<div class="page"><div class="wrap"><div class="panel authbox center"><h1>مرحباً بك</h1><p class="muted">سجّل الدخول لحفظ مكتبتك ومتابعة القراءة من أي جهاز.</p><div class="col" style="margin-top:16px"><a class="btn primary" href="#/login">تسجيل الدخول</a><a class="btn" href="#/join">${site && site.open_signup ? 'إنشاء حساب جديد' : 'لديّ رمز دعوة'}</a><button class="btn ghost" data-act="theme">${ic('moon')} تبديل المظهر</button></div></div></div></div>`);
   const link = (href, icon, title, sub, n) => H`<a class="q-item" href="${href}" style="margin:0 0 10px"><span class="icon-btn" style="background:var(--surface2)">${ic(icon)}</span><div class="grow"><b>${title}</b><div class="muted small">${sub}</div></div>${n ? H`<span class="badge-n" style="position:static">${n}</span>` : ''}</a>`;
   ctx.show(H`<div class="page"><div class="wrap" style="max-width:640px">
     <div class="row" style="gap:14px;margin-bottom:18px">${avatar(me, true)}<div class="grow"><h1 style="font-size:1.8rem">${me.name}</h1><div class="muted">@${me.username} · <span class="chip">${ROLE_AR[me.role]}</span></div></div></div>
@@ -2782,7 +2788,7 @@ async function tabSettings() {
   const tog = (k, label, hint) => H`<label class="opt-row"><div class="tx"><b>${label}</b><div class="muted small">${hint}</div></div><input type="checkbox" name="${k}" ${s[k] ? 'checked' : ''}></label>`;
   return H`<form class="panel" data-form="saveSettings"><h2>إعدادات الموقع</h2>
     <div class="field"><label for="s_site_name">اسم الموقع</label><input id="s_site_name" name="site_name" value="${s.site_name}" maxlength="40"></div>
-    ${tog('open_signup', 'فتح التسجيل للجميع', 'مغلق افتراضياً. عند إغلاقه لا ينشئ حساباً إلا من لديه دعوة.')}${tog('comments_enabled', 'تفعيل التعليقات', 'إيقافه يخفي التعليقات ويمنع إضافة جديدة.')}
+    ${tog('open_signup', 'فتح التسجيل للجميع', 'مفتوح افتراضياً: أي شخص ينشئ حسابه بنفسه. عند إغلاقه لا ينشئ حساباً إلا من لديه دعوة.')}${tog('comments_enabled', 'تفعيل التعليقات', 'إيقافه يخفي التعليقات ويمنع إضافة جديدة.')}
     <div class="field" style="margin-top:12px"><label for="s_review_chapters">مراجعة الفصول</label><select id="s_review_chapters" name="review_chapters"><option value="all" ${s.review_chapters === 'all' ? 'selected' : ''}>مراجعة كل الفصول</option><option value="new_only" ${s.review_chapters === 'new_only' ? 'selected' : ''}>الناشر الموثوق (الأخضر) تُنشر فصوله الجديدة مباشرة بعد قبول مانجته</option></select><div class="hint">المانجا الجديدة تُراجع دائماً مهما كانت الثقة.</div></div>
     ${num('required_approvals', 'عدد الموافقات المطلوبة', 'من 1 إلى 5. المالك يحسم القرار فوراً دائماً.')}${num('min_pages', 'أقل عدد صفحات للفصل', '')}${num('max_pages', 'أكثر عدد صفحات للفصل', '')}
     <h3 style="margin:16px 0 8px">عتبات مستوى ثقة الناشر</h3>${num('trust_purple_min', 'فصول مقبولة للوصول للبنفسجي', '')}${num('trust_green_min', 'فصول مقبولة للوصول للأخضر', '')}${num('trust_purple_rate', 'أقل نسبة قبول للبنفسجي', 'من 0.1 إلى 1', 0.05)}${num('trust_green_rate', 'أقل نسبة قبول للأخضر', 'من 0.1 إلى 1', 0.05)}${num('trust_red_strikes', 'مخالفات مؤكدة للوصول للأحمر', '')}
@@ -2885,7 +2891,7 @@ function chrome() {
     <button class="icon-btn" data-act="theme" aria-label="تبديل المظهر (فاتح / داكن)">${ic('moon')}</button>
     ${me ? H`<a class="icon-btn" href="#/notifications" aria-label="الإشعارات${me.unread ? ' (' + me.unread + ' جديد)' : ''}" data-m="/notifications">${ic('bell')}${me.unread ? H`<span class="badge-n">${me.unread > 99 ? '99+' : me.unread}</span>` : ''}</a>
       <a class="icon-btn" href="#/me" aria-label="حسابي" data-m="/me,/settings,/become-publisher">${avatar(me)}</a>`
-      : H`<a class="btn sm primary" href="#/login">دخول</a>`}
+      : H`${site && site.open_signup ? H`<a class="btn sm join-top" href="#/join">حساب جديد</a>` : ''}<a class="btn sm primary" href="#/login">دخول</a>`}
   </div>`);
   const b = (href, icon, label, m, n) => H`<a href="${href}" data-m="${m}">${ic(icon)}<span>${label}</span>${n ? H`<span class="badge-n">${n > 99 ? '99+' : n}</span>` : ''}</a>`;
   const items = me

@@ -8,14 +8,15 @@ const homeFor = r => r === 'owner' ? '#/admin' : r === 'publisher' ? '#/dash' : 
 route('/login', async ctx => {
   if (me) return go(safeNext(ctx.q.next) || '#/');
   ctx.title('تسجيل الدخول');
-  const lock = loginLock();
+  const lock = loginLock(); const open = !!(site && site.open_signup);
   ctx.show(H`<div class="page"><div class="wrap"><div class="panel authbox"><h1>تسجيل الدخول</h1><p class="muted">أهلاً بعودتك.</p>
     <form data-form="login" style="margin-top:16px" autocomplete="on">
       <div class="field"><label for="le">البريد الإلكتروني</label><input id="le" name="email" type="email" required autocomplete="username" dir="ltr" inputmode="email"></div>
       <div class="field"><label for="lp">كلمة المرور</label><input id="lp" name="password" type="password" required autocomplete="current-password" dir="ltr"></div>
       <div class="alert bad" id="lerr" ${lock ? '' : 'hidden'}>${lock ? 'محاولات كثيرة خاطئة. انتظر ' + lock + ' ثانية.' : ''}</div>
       <button class="btn primary" style="width:100%;margin-top:12px" type="submit">دخول</button></form>
-    <p class="muted small" style="margin-top:16px">الحسابات تُنشأ بدعوة من إدارة الموقع فقط. <a href="#/join"><u>لديك رمز دعوة؟</u></a></p>
+    ${open ? H`<div class="center" style="margin-top:18px"><p class="muted small" style="margin-bottom:8px">ما عندك حساب؟</p><a class="btn" style="width:100%" href="#/join">إنشاء حساب جديد</a></div>`
+      : H`<p class="muted small" style="margin-top:16px">الحسابات تُنشأ بدعوة من إدارة الموقع فقط. <a href="#/join"><u>لديك رمز دعوة؟</u></a></p>`}
     <p class="faint small">نسيت كلمة المرور؟ تواصل مع إدارة الموقع لإعادة تعيينها.</p></div></div></div>`);
 });
 FORM.login = async (f, v) => {
@@ -30,9 +31,10 @@ route('/join', async ctx => {
   ctx.title('إنشاء حساب');
   const open = site && site.open_signup; const code = ctx.q.code || '';
   ctx.show(H`<div class="page"><div class="wrap"><div class="panel authbox"><h1>إنشاء حساب</h1>
-    <p class="muted">${open ? 'التسجيل مفتوح حالياً. رمز الدعوة اختياري.' : 'الموقع مغلق للتسجيل العام. تحتاج رمز دعوة من الإدارة.'}</p>
+    <p class="muted">${open ? 'سجّل بالبريد وكلمة مرور وابدأ فوراً. ما تحتاج دعوة.' : 'الموقع مغلق للتسجيل العام. تحتاج رمز دعوة من الإدارة.'}</p>
     <form data-form="join" style="margin-top:16px" autocomplete="on">
-      <div class="field"><label for="jc">رمز الدعوة${open ? ' (اختياري)' : ''}</label><input id="jc" name="code" value="${code}" ${open ? '' : 'required'} dir="ltr" autocomplete="off" placeholder="XXXXX-XXXXX-XXXXX-XXXXX" style="letter-spacing:.05em"></div>
+      ${open ? H`<details class="field" ${code ? 'open' : ''}><summary class="muted small" style="cursor:pointer">عندي رمز دعوة (اختياري)</summary><input id="jc" name="code" value="${code}" dir="ltr" autocomplete="off" placeholder="XXXXX-XXXXX-XXXXX-XXXXX" style="letter-spacing:.05em;margin-top:8px"></details>`
+        : H`<div class="field"><label for="jc">رمز الدعوة</label><input id="jc" name="code" value="${code}" required dir="ltr" autocomplete="off" placeholder="XXXXX-XXXXX-XXXXX-XXXXX" style="letter-spacing:.05em"></div>`}
       <div class="field"><label for="jn">الاسم الظاهر</label><input id="jn" name="name" required minlength="2" maxlength="40" autocomplete="name"></div>
       <div class="field"><label for="ju">اسم المستخدم (اختياري)</label><input id="ju" name="username" maxlength="24" dir="ltr" autocomplete="off" placeholder="ali_90"><div class="hint">3 إلى 24 حرفاً: أحرف وأرقام وشرطة سفلية.</div></div>
       <div class="field"><label for="je">البريد الإلكتروني</label><input id="je" name="email" type="email" required dir="ltr" autocomplete="email" inputmode="email"></div>
@@ -62,7 +64,7 @@ FORM.join = async (f, v) => {
 // ---------- مركز الحساب ----------
 route('/me', async ctx => {
   ctx.title('حسابي');
-  if (!me) return ctx.show(H`<div class="page"><div class="wrap"><div class="panel authbox center"><h1>مرحباً بك</h1><p class="muted">سجّل الدخول لحفظ مكتبتك ومتابعة القراءة من أي جهاز.</p><div class="col" style="margin-top:16px"><a class="btn primary" href="#/login">تسجيل الدخول</a><a class="btn" href="#/join">لديّ رمز دعوة</a><button class="btn ghost" data-act="theme">${ic('moon')} تبديل المظهر</button></div></div></div></div>`);
+  if (!me) return ctx.show(H`<div class="page"><div class="wrap"><div class="panel authbox center"><h1>مرحباً بك</h1><p class="muted">سجّل الدخول لحفظ مكتبتك ومتابعة القراءة من أي جهاز.</p><div class="col" style="margin-top:16px"><a class="btn primary" href="#/login">تسجيل الدخول</a><a class="btn" href="#/join">${site && site.open_signup ? 'إنشاء حساب جديد' : 'لديّ رمز دعوة'}</a><button class="btn ghost" data-act="theme">${ic('moon')} تبديل المظهر</button></div></div></div></div>`);
   const link = (href, icon, title, sub, n) => H`<a class="q-item" href="${href}" style="margin:0 0 10px"><span class="icon-btn" style="background:var(--surface2)">${ic(icon)}</span><div class="grow"><b>${title}</b><div class="muted small">${sub}</div></div>${n ? H`<span class="badge-n" style="position:static">${n}</span>` : ''}</a>`;
   ctx.show(H`<div class="page"><div class="wrap" style="max-width:640px">
     <div class="row" style="gap:14px;margin-bottom:18px">${avatar(me, true)}<div class="grow"><h1 style="font-size:1.8rem">${me.name}</h1><div class="muted">@${me.username} · <span class="chip">${ROLE_AR[me.role]}</span></div></div></div>

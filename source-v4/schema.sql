@@ -321,7 +321,7 @@ revoke all on all sequences in schema public from anon, authenticated;
 -- ---------- بيانات أولية ----------
 insert into public.site_settings(key, value) values
   ('site_name', '"عالم المانجا"'),
-  ('open_signup', 'false'),
+  ('open_signup', 'true'),
   ('review_chapters', '"all"'),
   ('required_approvals', '1'),
   ('min_pages', '1'),
@@ -655,7 +655,7 @@ declare
   v_name text; v_user text; v_base text; v_try int := 0;
 begin
   v_code := upper(regexp_replace(coalesce(new.raw_user_meta_data ->> 'invite_code', ''), '[^A-Za-z0-9]', '', 'g'));
-  v_open := public._setting_bool('open_signup', false);
+  v_open := public._setting_bool('open_signup', true);
   if v_code <> '' then
     select * into v_inv from public.invites
      where code_hash = encode(extensions.digest(v_code, 'sha256'), 'hex')
@@ -717,16 +717,16 @@ language plpgsql security definer set search_path = public, extensions, pg_temp 
 declare v_code text := upper(regexp_replace(coalesce(p_code, ''), '[^A-Za-z0-9]', '', 'g')); v_inv public.invites;
 begin
   if v_code = '' then
-    return jsonb_build_object('open', public._setting_bool('open_signup', false), 'invite', null);
+    return jsonb_build_object('open', public._setting_bool('open_signup', true), 'invite', null);
   end if;
   perform public._rate('invite_check', 15, 600);
   select * into v_inv from public.invites
    where code_hash = encode(extensions.digest(v_code, 'sha256'), 'hex')
      and used_at is null and revoked_at is null and expires_at > now();
   if not found or (v_inv.role = 'owner' and exists (select 1 from public.profiles where role = 'owner')) then
-    return jsonb_build_object('open', public._setting_bool('open_signup', false), 'invite', jsonb_build_object('valid', false));
+    return jsonb_build_object('open', public._setting_bool('open_signup', true), 'invite', jsonb_build_object('valid', false));
   end if;
-  return jsonb_build_object('open', public._setting_bool('open_signup', false), 'invite', jsonb_build_object('valid', true, 'role', v_inv.role));
+  return jsonb_build_object('open', public._setting_bool('open_signup', true), 'invite', jsonb_build_object('valid', true, 'role', v_inv.role));
 end $$;
 
 -- ---------- معلومات عامة عن الموقع ----------
@@ -734,7 +734,7 @@ create or replace function public.site_info() returns jsonb
 language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select jsonb_build_object(
     'name', public._setting('site_name'),
-    'open_signup', public._setting_bool('open_signup', false),
+    'open_signup', public._setting_bool('open_signup', true),
     'comments_enabled', public._setting_bool('comments_enabled', true),
     'has_owner', exists (select 1 from public.profiles where role = 'owner'),
     'genres', coalesce((select jsonb_agg(name order by sort, name) from public.genres), '[]'::jsonb),

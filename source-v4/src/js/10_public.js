@@ -29,7 +29,8 @@ route('/', async ctx => {
       <div class="sechead"><h2>التصنيفات</h2></div><div class="row wrap-r" style="gap:8px">${((site && site.genres) || []).map(g => H`<a class="chip" href="#/browse?g=${encodeURIComponent(g)}">${g}</a>`)}</div>
       ${d.stats ? H`<p class="muted small center" style="margin-top:34px">${d.stats.mangas} مانجا · ${d.stats.chapters} فصل · ${d.stats.publishers} ناشر</p>` : ''}`;
   }
-  if (!ctx.show(H`${hero}<div class="page"><div class="wrap">${body}</div></div>`)) return;
+  const joinCta = !me && site && site.open_signup ? H`<div class="panel join-cta"><div class="grow"><b>انضم لعالم المانجا</b><div class="muted small">أنشئ حساباً مجانياً لحفظ مكتبتك ومتابعة قراءتك من أي جهاز.</div></div><a class="btn primary" href="#/join">إنشاء حساب</a></div>` : '';
+  if (!ctx.show(H`${hero}<div class="page"><div class="wrap">${joinCta}${body}</div></div>`)) return;
   loadHomeReels(ctx);
   if (slides.length > 1) {
     let i = 0; const el = $('#feat');

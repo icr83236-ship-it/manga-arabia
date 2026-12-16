@@ -19,6 +19,10 @@ function role(id) { return admin(`select role from public.profiles where id='${i
 
 // ===================================================================
 section('1. الحسابات المغلقة وحساب المالك الأول');
+// الافتراضي في 4.1: التسجيل مفتوح لأي شخص (يغلقه المالك من الإعدادات)
+eq(JSON.parse(admin("select public.site_info()::text")).open_signup, true, 'الافتراضي: التسجيل مفتوح للجميع');
+eq(JSON.parse(admin("select public.signup_status('')::text")).open, true, 'signup_status يخبر أن التسجيل مفتوح افتراضياً');
+admin("update public.site_settings set value='false' where key='open_signup'"); // بقية الاختبارات تبدأ بوضع الدعوة
 expectErr(() => signup('x@x.com'), 'SIGNUP_CLOSED', 'تسجيل بدون دعوة مرفوض (التسجيل مغلق)');
 expectErr(() => signup('x@x.com', { invite_code: 'AAAA-BBBB' }), 'INVITE_INVALID', 'رمز دعوة مزيف مرفوض');
 expectErr(() => signup('x@x.com', { role: 'owner' }), 'SIGNUP_CLOSED', 'تمرير role=owner في البيانات لا يفيد');
