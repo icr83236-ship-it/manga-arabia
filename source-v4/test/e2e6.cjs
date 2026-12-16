@@ -233,7 +233,7 @@ const pollDb = async (sql, want, ms = 6000) => { const t0 = Date.now(); let v; w
 
   log('الصحة');
   await L.open(own, '#/admin?tab=health'); await own.waitForSelector('.opt-row');
-  const ht = await L.vtext(own); ok(ht.includes('قاعدة البيانات تعمل') && ht.includes('تأكيد البريد معطّل'), 'فحوص الصحة تعمل: قاعدة البيانات + تأكيد البريد');
+  const ht = await L.vtext(own); ok(ht.includes('قاعدة البيانات تعمل') && ht.includes('دالة التسجيل (signup) تعمل') && !ht.includes('ما زال مفعّلاً'), 'فحوص الصحة تعمل: قاعدة البيانات + دالة التسجيل، ولا تحذير تأكيد البريد');
   ok(!/NaN|undefined|null/.test(ht), 'بلا قيم فارغة');
   await L.shot(own, 'p6_health');
 

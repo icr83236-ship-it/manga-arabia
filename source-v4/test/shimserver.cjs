@@ -115,6 +115,17 @@ async function handleAuth(req, res, u, body) {
     if (!AUTOCONFIRM) return send(res, 200, await userObj(uid));
     return send(res, 200, await sessionFor(uid));
   }
+  if (p === '/admin/users' && req.method === 'POST') {
+    const w = who(req); if (w.fail || w.role !== 'service_role') return gErr(res, 403, 'not_admin', 'User not allowed');
+    const b = j(); const email = String(b.email || '').trim().toLowerCase(), pw = String(b.password || '');
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return gErr(res, 422, 'validation_failed', 'Unable to validate email address: invalid format');
+    if (pw.length < 6) return gErr(res, 422, 'weak_password', 'Password should be at least 6 characters.');
+    const r = await psql(`select 1 from auth.users where email = ${lit(email)}`);
+    if (r.out) return gErr(res, 422, 'email_exists', 'A user with this email address has already been registered');
+    const ins = await psql(`insert into auth.users(email, encrypted_password, raw_user_meta_data, email_confirmed_at) values (${lit(email)}, extensions.crypt(${lit(pw)}, extensions.gen_salt('bf')), ${lit(JSON.stringify(b.user_metadata || {}))}::jsonb, ${b.email_confirm ? 'now()' : 'null'}) returning id`);
+    if (ins.code !== 0) return gErr(res, 500, 'unexpected_failure', 'Database error creating new user');
+    return send(res, 200, await userObj(ins.out.split('\n')[0]));
+  }
   if (p === '/token' && req.method === 'POST') {
     const gt = u.searchParams.get('grant_type'), b = j();
     if (gt === 'password') {
@@ -281,9 +292,19 @@ function fakeGemini(url, init, cfg) {
   fs.appendFileSync('/tmp/fakegem.calls', JSON.stringify({ n: parts.length, mode: cfg.mode || 'clean' }) + '\n');
   return J(200, { candidates: [{ content: { parts: [{ text: JSON.stringify(arr) }] }, finishReason: 'STOP' }] });
 }
+let EDGE_SIGNUP = null;
+async function handleSignupFn(req, res, u, body) {
+  if (fs.existsSync('/tmp/nofn')) return send(res, 404, { message: 'Function not found' }); // محاكاة: الدالة غير منشورة
+  if (!EDGE_SIGNUP) EDGE_SIGNUP = await import(require('url').pathToFileURL(path.join(__dirname, '..', 'edge', 'signup', 'core.mjs')).href);
+  const env = { SUPABASE_URL: 'http://127.0.0.1:' + API_PORT, SUPABASE_SERVICE_ROLE_KEY: sign({ role: 'service_role', iss: 'supabase', iat: 1700000000, exp: 4102444800 }) };
+  const headers = { ...req.headers, 'x-forwarded-for': req.headers['x-test-ip'] || '127.0.0.1' };
+  const r = await EDGE_SIGNUP.handle(new Request('http://edge.local' + u.pathname, { method: req.method, headers, body: body.length && req.method === 'POST' ? body : undefined }), env, fetch);
+  return send(res, r.status, await r.text(), { 'content-type': 'application/json' });
+}
 async function handleFunctions(req, res, u, body) {
-  if (u.pathname !== '/functions/v1/ai-check') return send(res, 404, { message: 'Function not found' });
   if (req.method === 'OPTIONS') return send(res, 204, '');
+  if (u.pathname === '/functions/v1/signup') return handleSignupFn(req, res, u, body);
+  if (u.pathname !== '/functions/v1/ai-check') return send(res, 404, { message: 'Function not found' });
   if (!EDGE) EDGE = await import(require('url').pathToFileURL(path.join(__dirname, '..', 'edge', 'ai-check', 'core.mjs')).href);
   let cfg = { mode: 'nokey' }; try { cfg = JSON.parse(fs.readFileSync(FAKE_CFG, 'utf8')); } catch { }  // بلا ملف سيناريو = لا مفتاح Gemini (السلوك الافتراضي قبل الإعداد)
   const env = { SUPABASE_URL: 'http://127.0.0.1:' + API_PORT, SUPABASE_SERVICE_ROLE_KEY: sign({ role: 'service_role', iss: 'supabase', iat: 1700000000, exp: 4102444800 }), SUPABASE_ANON_KEY: ANON, ...(cfg.mode === 'nokey' ? {} : { GEMINI_API_KEY: 'fake-key' }) };

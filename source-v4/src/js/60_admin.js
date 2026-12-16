@@ -171,11 +171,13 @@ FORM.auditF = (f, v) => go('#/admin' + qs({ tab: 'audit', a: v.a }));
 async function tabHealth() {
   const h = await rpc('admin_health');
   let gs = null; try { const r = await rawFetch('GET', '/auth/v1/settings', { noAuth: true, timeout: 8000 }); if (r.ok) gs = r.body; } catch { }
+  let fnOk = false; try { const r = await rawFetch('OPTIONS', '/functions/v1/signup', { noAuth: true, timeout: 8000 }); fnOk = r.status < 400; } catch { }
   const row = (ok, t, sub) => H`<div class="opt-row"><span style="color:${ok === true ? 'var(--ok)' : ok === false ? 'var(--bad)' : 'var(--muted)'}">${ic(ok === true ? 'check' : ok === false ? 'alert' : 'clock')}</span><div class="tx"><b>${t}</b>${sub ? H`<div class="muted small">${sub}</div>` : ''}</div></div>`;
   const mb = b => (b / 1048576).toFixed(1) + ' م.ب';
   return H`<div class="panel"><h2>حالة النظام</h2>
     ${row(h.ok, 'قاعدة البيانات تعمل', 'الإصدار ' + h.version + ' · ' + fmtDT(h.time))}
-    ${gs ? row(gs.mailer_autoconfirm === true, gs.mailer_autoconfirm ? 'تأكيد البريد معطّل (صحيح)' : 'تأكيد البريد (Confirm email) ما زال مفعّلاً!', gs.mailer_autoconfirm ? 'الحسابات الجديدة تدخل مباشرة.' : 'عطّله من Supabase ← Authentication ← Providers ← Email وإلا لن يتمكن المدعوون من الدخول.') : row(null, 'تعذّر قراءة إعدادات المصادقة', '')}
+    ${row(fnOk, fnOk ? 'دالة التسجيل (signup) تعمل' : 'دالة التسجيل (signup) غير منشورة', fnOk ? 'الحسابات الجديدة تُنشأ مؤكَّدة البريد ويدخل صاحبها مباشرة، بغض النظر عن إعداد Confirm email.' : 'التسجيل يعتمد هنا على تعطيل «Confirm email» من Supabase.')}
+    ${gs ? row(gs.mailer_autoconfirm === true || fnOk, gs.mailer_autoconfirm ? 'تأكيد البريد معطّل (صحيح)' : fnOk ? 'تأكيد البريد في Supabase مفعّل، ولا مشكلة' : 'تأكيد البريد (Confirm email) ما زال مفعّلاً!', gs.mailer_autoconfirm ? 'الحسابات الجديدة تدخل مباشرة.' : fnOk ? 'دالة signup تنشئ الحساب مؤكَّداً من السيرفر، فلا تحتاج لتغيير أي إعداد.' : 'عطّله من Supabase ← Authentication ← Providers ← Email وإلا لن يتمكن الأعضاء الجدد من الدخول.') : row(null, 'تعذّر قراءة إعدادات المصادقة', '')}
     ${gs ? row(gs.disable_signup === false || gs.disable_signup === undefined, 'التسجيل على مستوى Supabase مفتوح للمشغّل', 'الإغلاق الفعلي يتم داخل قاعدة البيانات: لا يُنشأ حساب بلا دعوة صالحة، حتى لو استُدعي واجهة Supabase مباشرة.') : ''}
     ${row(true, 'حجم قاعدة البيانات', mb(h.db_bytes))}${row(true, 'ملفات التخزين', h.storage_files + ' ملف · ' + mb(h.storage_bytes))}
     ${row(true, 'نشاط الإدارة', h.actions_last_hour + ' إجراء في آخر ساعة' + (h.last_signup ? ' · آخر تسجيل ' + ago(h.last_signup) : ''))}

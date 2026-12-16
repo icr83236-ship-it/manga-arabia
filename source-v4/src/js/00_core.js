@@ -172,10 +172,20 @@ async function doLogin(email, password) {
   loginOk(); setSession(r.body);
   await loadMe(); authChanged('login');
 }
+// التسجيل يمر أولاً بدالة السيرفر «signup» (تنشئ الحساب مؤكَّد البريد فلا يتوقف على إعداد Confirm email ولا على رسائل البريد).
+// إن لم تكن الدالة منشورة أو لم تصل نرجع للتسجيل المباشر عبر Supabase Auth كما كان.
 async function doSignup(email, password, data) {
-  const r = await rawFetch('POST', '/auth/v1/signup', { body: { email: String(email).trim().toLowerCase(), password, data }, noAuth: true });
+  const em = String(email).trim().toLowerCase(); const d = data || {};
+  let viaFn = false;
+  try {
+    const r = await rawFetch('POST', '/functions/v1/signup', { body: { email: em, password, name: d.name, username: d.username, code: d.invite_code }, noAuth: true, timeout: 25000 });
+    if (r.ok && r.body && r.body.ok) viaFn = true;
+    else if (r.status >= 400 && r.status < 500 && r.status !== 404 && r.body && r.body.message) throw mkErr(r.body.message, r.body.error || 'ERR', r.status);
+  } catch (e) { if (e && e.code && e.code !== 'NETWORK') throw e; }
+  if (viaFn) { await doLogin(em, password); return; }
+  const r = await rawFetch('POST', '/auth/v1/signup', { body: { email: em, password, data }, noAuth: true });
   if (!r.ok) throw toErr(r);
-  if (!r.body || !r.body.access_token) throw mkErr('أُنشئ الحساب لكنه يحتاج تأكيد البريد. على المالك تعطيل «Confirm email» من إعدادات Supabase (Authentication ← Providers ← Email).', 'CONFIRM_EMAIL', 200);
+  if (!r.body || !r.body.access_token) throw mkErr('أُنشئ الحساب لكنه يحتاج تأكيد البريد. على المالك تعطيل «Confirm email» من إعدادات Supabase (Authentication ← Providers ← Email).', 'CONFIRM_EMAIL', 0);
   setSession(r.body); await loadMe(); authChanged('login');
 }
 async function doLogout() {

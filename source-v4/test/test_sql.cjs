@@ -1128,6 +1128,26 @@ eq(rpc(OWNER, 'settings_get', {}).ai_last_test.ok, true, 'والمالك يقر�
 const wl = mkWork(PA, 'مسودة تُحذف', 1, 2, 'l');
 ok(+admin(`select count(*) from public.ai_checks where manga_id='${wl.id}'`) === 0, 'المسودة بلا فحوص');
 
+section('22. بوابة التسجيل signup_gate (لدالة Edge «signup» فقط)');
+expectErr(() => rpc(null, 'signup_gate', { p_ip: '1.1.1.1' }), 'permission denied', 'المتصفح (anon) لا يستدعي بوابة التسجيل');
+expectErr(() => rpc(OWNER, 'signup_gate', { p_ip: '1.1.1.1' }), 'permission denied', 'ولا العضو المسجّل (حتى المالك)');
+expectErr(() => admin("select public.signup_gate('1.1.1.1', '')"), 'FORBIDDEN', 'حتى postgres بلا دور service_role مرفوض');
+admin("update public.site_settings set value='true' where key='open_signup'");
+eq(svc('signup_gate', { p_ip: '10.0.0.1', p_code: '' }), { ok: true }, 'التسجيل مفتوح: يمر بلا دعوة');
+admin("update public.site_settings set value='false' where key='open_signup'");
+eq(svc('signup_gate', { p_ip: '10.0.0.1', p_code: '' }).code, 'SIGNUP_CLOSED', 'عند الإغلاق: SIGNUP_CLOSED (ويرجع ok:false فتُحسب المحاولة)');
+eq(svc('signup_gate', { p_ip: '10.0.0.1', p_code: 'AAAAA-BBBBB-CCCCC-DDDDD' }).code, 'INVITE_INVALID', 'رمز دعوة مزيف: INVITE_INVALID');
+const gi = rpc(OWNER, 'invite_create', { p_role: 'publisher', p_note: 'بوابة', p_days: 7 });
+eq(svc('signup_gate', { p_ip: '10.0.0.1', p_code: gi.code }), { ok: true }, 'دعوة صالحة تمر حتى والتسجيل مغلق');
+ok(+admin("select count(*) from public.invites where used_at is not null and note = 'بوابة'") === 0, 'والبوابة لا تستهلك الدعوة (المشغّل وحده يستهلكها)');
+ok(+admin("select count(*) from public.rate_events where action = 'signup' and key like '%10.0.0.1%'") === 0, 'العنوان لا يُخزَّن خاماً (يُخزَّن مجزَّأً بملح)');
+for (let i = 0; i < 26; i++) svc('signup_gate', { p_ip: '10.0.0.1', p_code: '' });
+expectErr(() => svc('signup_gate', { p_ip: '10.0.0.1', p_code: '' }), 'RATE_LIMITED', 'بعد 30 محاولة بالساعة من الشبكة نفسها: حد');
+eq(svc('signup_gate', { p_ip: '10.0.0.2', p_code: gi.code }).ok, true, 'شبكة أخرى غير متأثرة بالحد');
+eq(svc('signup_gate', { p_ip: '', p_code: '' }).ok === false, true, 'عنوان فارغ يُعامل كمجهول (ولا يكسر شيئاً)');
+admin("update public.rate_events set at = now() - interval '2 hours' where action = 'signup'");
+eq(svc('signup_gate', { p_ip: '10.0.0.1', p_code: gi.code }).ok, true, 'يتجدد الحد بعد ساعة');
+
 }
 
 H.summary();

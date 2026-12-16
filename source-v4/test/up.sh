@@ -2,7 +2,7 @@
 # يشغّل بيئة الاختبار كاملة: postgres + (اختياري إعادة بناء القاعدة) + خادم shim + بناء الواجهة
 # الاستعمال: bash test/up.sh [reset] ; متغيرات: JWT_TTL  AUTOCONFIRM
 cd /home/claude/mw/v4
-rm -f /tmp/fakegem.json /tmp/fakegem.calls
+rm -f /tmp/fakegem.json /tmp/fakegem.calls /tmp/nofn
 bash test/pgstart.sh
 if [ "$1" = "reset" ]; then bash test/reset.sh > /tmp/reset.log 2>&1 || { tail -5 /tmp/reset.log; exit 1; }; fi
 pkill -f shimserver.cjs; sleep 0.5

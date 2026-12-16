@@ -49,9 +49,9 @@ details summary{cursor:pointer;color:var(--mu);margin-top:6px}
 <p>سجّل الدخول (يمكنك بحساب GitHub)، ثم اضغط <b>New project</b>. الاسم: <code>manga-world</code>. اختر كلمة سر قوية للقاعدة واحفظها في مكان آمن (لن تحتاجها في الموقع). المنطقة: الأقرب لك. اضغط <b>Create new project</b> وانتظر دقيقتين حتى يكتمل.</p>
 <a class="btn" href="https://supabase.com/dashboard" target="_blank" rel="noopener">فتح Supabase</a></div>
 
-<div class="card" data-step="2"><label class="tick"><input type="checkbox"> تمّت</label><h2><span class="n">2</span>أطفئ «تأكيد البريد»</h2>
-<p>من القائمة: <b>Authentication ← Sign In / Providers ← Email</b>، أطفئ خيار <b>Confirm email</b> ثم <b>Save</b>. السبب: الموقع يقبل الحسابات بدعوات فقط، ولا يرسل رسائل بريد.</p>
-<p class="mu sm">لو اختلف اسم الخيار قليلاً عندك فابحث عن خيار تأكيد البريد الإلكتروني للمستخدمين الجدد وأطفئه. الفحص في الخطوة 4 يخبرك إن كان ما زال مفعّلاً.</p></div>
+<div class="card" data-step="2"><label class="tick"><input type="checkbox"> تمّت</label><h2><span class="n">2</span>أطفئ «تأكيد البريد» (موصى به)</h2>
+<p>من القائمة: <b>Authentication ← Sign In / Providers ← Email</b>، أطفئ خيار <b>Confirm email</b> ثم <b>Save</b>. السبب: الموقع لا يرسل رسائل بريد، فيدخل العضو الجديد فوراً بعد التسجيل.</p>
+<p class="mu sm">لو اختلف اسم الخيار قليلاً عندك فابحث عن خيار تأكيد البريد الإلكتروني للمستخدمين الجدد وأطفئه. إن بقي مفعّلاً ولم تُنشر دالة التسجيل فسيخبرك الفحص في الخطوة 4.</p></div>
 
 <div class="card" data-step="3"><label class="tick"><input type="checkbox"> تمّت</label><h2><span class="n">3</span>ثبّت قاعدة البيانات (أمر واحد)</h2>
 <p>من القائمة اليسرى: <b>SQL Editor ← New query</b>. اضغط «نسخ الأمر» أدناه، ثم الصقه في المحرر (احذف أي نص قديم أولاً)، ثم اضغط <b>Run</b>. الأمر قصير، وهو يسحب ملفات القاعدة من مستودعك وينفذها كلها تلقائياً (إما تنجح كلها أو لا يتغير شيء).</p>
@@ -142,7 +142,11 @@ $('#chk').onclick = async function () {
     if (!r.ok) { add('x', '✗ لم أستطع الوصول للمشروع (رمز ' + r.status + '). تأكد من الرابط وأن المشروع انتهى من التجهيز.'); return; }
     var s = await r.json(); add('y', '✓ المشروع يعمل والمفتاح مقبول');
     if (s.mailer_autoconfirm === true) add('y', '✓ «تأكيد البريد» مطفأ (صحيح)');
-    else if (s.mailer_autoconfirm === false) { okAll = false; add('x', '✗ «تأكيد البريد» ما زال مفعّلاً. ارجع للخطوة 2 وأطفئه، وإلا لن يستطيع أحد التسجيل.'); }
+    else if (s.mailer_autoconfirm === false) {
+      var fo = false; try { var rf = await fetch(url + '/functions/v1/signup', { method: 'OPTIONS', headers: H }); fo = rf.status < 400; } catch (e) { }
+      if (fo) add('y', '✓ دالة التسجيل (signup) منشورة: لا يهم إعداد «تأكيد البريد»');
+      else { okAll = false; add('x', '✗ «تأكيد البريد» ما زال مفعّلاً ودالة التسجيل (signup) غير منشورة. أطفئ «تأكيد البريد» (الخطوة 2) أو انشر الدالة.'); }
+    }
     if (s.disable_signup === true) { okAll = false; add('x', '✗ التسجيل معطّل من إعدادات Supabase (Allow new users to sign up). فعّله؛ الموقع نفسه يمنع التسجيل بلا دعوة.'); }
   } catch (e) { add('x', '✗ تعذّر الاتصال. تأكد من الإنترنت والرابط.'); return; }
   try {

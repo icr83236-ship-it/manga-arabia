@@ -67,6 +67,35 @@ begin
   return substr(v_code, 1, 5) || '-' || substr(v_code, 6, 5) || '-' || substr(v_code, 11, 5) || '-' || substr(v_code, 16, 5);
 end $$;
 
+-- ---------- بوابة التسجيل (تستدعيها دالة Edge «signup» فقط بمفتاح الخدمة، لا المتصفح) ----------
+-- تنشئ الدالة الحساب مؤكَّد البريد من جهة السيرفر، فلا يتوقف التسجيل على إعداد «Confirm email».
+-- هنا: حد لكل عنوان شبكة (30 محاولة بالساعة) + فحص: التسجيل مفتوح أو الدعوة صالحة (يرجع ok:false بدل الخطأ كي تُحسب المحاولة). المشغّل on_auth_user_created يبقى الحَكَم الأخير.
+create or replace function public.signup_gate(p_ip text, p_code text default '') returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare
+  v_code text := upper(regexp_replace(coalesce(p_code, ''), '[^A-Za-z0-9]', '', 'g'));
+  k text := 'a:' || encode(extensions.digest(btrim(coalesce(nullif(p_ip, ''), 'unknown')) || coalesce(public._setting('ip_salt') #>> '{}', ''), 'sha256'), 'hex');
+  n int; v_inv public.invites;
+begin
+  if coalesce(auth.role(), '') <> 'service_role' then
+    perform public._fail('FORBIDDEN', 'هذه الدالة داخلية.');
+  end if;
+  select count(*) into n from public.rate_events where key = k and action = 'signup' and at > now() - interval '1 hour';
+  if n >= 30 then perform public._fail('RATE_LIMITED', 'محاولات تسجيل كثيرة من نفس الشبكة. حاول بعد قليل.'); end if;
+  insert into public.rate_events(key, action) values (k, 'signup');
+  if random() < 0.02 then delete from public.rate_events where at < now() - interval '2 days'; end if;
+  if v_code <> '' then
+    select * into v_inv from public.invites
+     where code_hash = encode(extensions.digest(v_code, 'sha256'), 'hex') and used_at is null and revoked_at is null and expires_at > now();
+    if not found or (v_inv.role = 'owner' and exists (select 1 from public.profiles where role = 'owner')) then
+      return jsonb_build_object('ok', false, 'code', 'INVITE_INVALID', 'message', 'رمز الدعوة غير صالح أو مستعمل أو منتهي.');
+    end if;
+  elsif not public._setting_bool('open_signup', true) then
+    return jsonb_build_object('ok', false, 'code', 'SIGNUP_CLOSED', 'message', 'التسجيل مغلق. تحتاج رمز دعوة من الإدارة.');
+  end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
 -- ---------- معلومات التسجيل للواجهة (تُستدعى قبل التسجيل لإظهار رسالة واضحة) ----------
 create or replace function public.signup_status(p_code text default '') returns jsonb
 language plpgsql security definer set search_path = public, extensions, pg_temp as $$
