@@ -1132,6 +1132,9 @@ section('22. بوابة التسجيل signup_gate (لدالة Edge «signup» �
 expectErr(() => rpc(null, 'signup_gate', { p_ip: '1.1.1.1' }), 'permission denied', 'المتصفح (anon) لا يستدعي بوابة التسجيل');
 expectErr(() => rpc(OWNER, 'signup_gate', { p_ip: '1.1.1.1' }), 'permission denied', 'ولا العضو المسجّل (حتى المالك)');
 expectErr(() => admin("select public.signup_gate('1.1.1.1', '')"), 'FORBIDDEN', 'حتى postgres بلا دور service_role مرفوض');
+const privs = admin(`select string_agg(r||'.'||f||'='||has_function_privilege(r, 'public.'||f, 'execute')::text, ',' order by r, f) from unnest(array['anon','authenticated','service_role']) r, unnest(array['signup_gate(text,text)','ai_claim(uuid,uuid)']) f`);
+ok(privs.includes('service_role.signup_gate(text,text)=true') && privs.includes('service_role.ai_claim(uuid,uuid)=true'), 'service_role يملك تنفيذ دوال الخدمة صراحةً (كما يلزم في Supabase الحقيقي): ' + privs);
+ok(!/(anon|authenticated)\.(signup_gate|ai_claim)[^,]*=true/.test(privs), 'anon و authenticated لا يملكان تنفيذ دوال الخدمة');
 admin("update public.site_settings set value='true' where key='open_signup'");
 eq(svc('signup_gate', { p_ip: '10.0.0.1', p_code: '' }), { ok: true }, 'التسجيل مفتوح: يمر بلا دعوة');
 admin("update public.site_settings set value='false' where key='open_signup'");

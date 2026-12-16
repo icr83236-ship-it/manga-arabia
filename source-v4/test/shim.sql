@@ -29,7 +29,8 @@ $$ select coalesce(nullif(current_setting('request.jwt.claims', true), '')::json
 -- نفس الامتيازات الافتراضية التي يعطيها Supabase لمخطط public
 alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
 alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
-alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
+-- كما في Supabase الحقيقي: service_role لا يحصل تلقائياً على تنفيذ الدوال الجديدة (99_grants يمنحه صراحةً)، حتى يكشف الاختبار أي نقص
+alter default privileges in schema public grant all on functions to anon, authenticated;
 
 create table storage.buckets(
   id text primary key, name text, public boolean default false,

@@ -40,6 +40,11 @@ begin
     end if;
   end loop;
 end $$;
+-- دوال الخدمة (تستدعيها دوال Edge بمفتاح service_role فقط: signup_gate و ai_claim و ai_finish ...). في Supabase لا يحصل service_role
+-- تلقائياً على صلاحية تنفيذ دوال أنشأها postgres، فتُمنح له صراحةً (هو أصلاً يتجاوز كل قيود الجداول). المتصفح (anon/authenticated) لا يصله شيء.
+grant usage on schema public to service_role;
+grant execute on all functions in schema public to service_role;
+alter default privileges in schema public grant execute on functions to service_role;
 -- دوال التخزين تعمل باسم المستخدم داخل سياسات storage، فتحتاج أن تصل لـ auth.uid()
 grant usage on schema extensions to anon, authenticated;
 
