@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-jK55fgDBGB1NU/CbQOQ0sxfCMbRbllAwK5XBgb8mZbc=' 'sha256-ber7ZpvN+OzSNIRWNccJyrrCH8Omh72MUc9AW6SUnoA='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://qdtibsevlttwwbqyuqia.supabase.co; connect-src https://qdtibsevlttwwbqyuqia.supabase.co; base-uri 'none'; object-src 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-jK55fgDBGB1NU/CbQOQ0sxfCMbRbllAwK5XBgb8mZbc=' 'sha256-KyuXA+42hGmdNldxW21tPVw0AF4xX4KTaCram31l+0g='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://qdtibsevlttwwbqyuqia.supabase.co; connect-src https://qdtibsevlttwwbqyuqia.supabase.co; base-uri 'none'; object-src 'none'; form-action 'none'">
 <meta name="theme-color" content="#0d1230">
 <meta name="color-scheme" content="dark light">
 <meta name="referrer" content="strict-origin-when-cross-origin">
@@ -337,6 +337,139 @@ body.reading .top,body.reading .bottom{display:none}
 .authbox h1{font-size:2rem;margin-bottom:6px}
 .netbar{position:fixed;top:var(--top-h);inset-inline:0;z-index:49;background:var(--warn);color:#1b1400;text-align:center;padding:5px;font-size:.88rem;font-weight:600}
 .setup{max-width:640px;margin:40px auto}
+/* ===== 4.1: قصّ صورة الحساب ===== */
+.crop-wrap{display:flex;justify-content:center;margin:12px 0 8px}
+.crop-vp{position:relative;border-radius:var(--r);overflow:hidden;background:#fff;touch-action:none;cursor:grab;outline-offset:3px;max-width:100%}
+.crop-vp:active{cursor:grabbing}
+.crop-vp canvas{display:block;width:100%;height:100%}
+.crop-mask{position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+  background:radial-gradient(circle at center,transparent 0,transparent calc(50% - 1px),rgba(7,9,28,.62) calc(50% + 1px));
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
+.crop-mask::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 2px #fff,0 0 0 3px rgba(7,9,28,.5)}
+.crop-ctl{display:flex;align-items:center;gap:10px;justify-content:center;margin-top:8px}
+.crop-ctl input[type=range]{flex:1;max-width:220px;accent-color:var(--pink)}
+
+/* ===== 4.1: الرسائل الخاصة ===== */
+.dm-list{display:flex;flex-direction:column;gap:8px}
+.dm-row{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
+.dm-row:hover{border-color:var(--line2)}
+.dm-row.unread{border-color:var(--pink);background:color-mix(in srgb,var(--pink) 7%,var(--surface))}
+.dm-row .av{width:44px;height:44px}
+.dm-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.dm-last{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:46ch}
+body.chatting{padding-bottom:0}
+body.chatting .bottom{display:none}
+.dm-wrap{max-width:720px;margin-inline:auto;display:flex;flex-direction:column;min-height:calc(100vh - var(--top-h));min-height:calc(100dvh - var(--top-h))}
+.dm-head{position:sticky;top:var(--top-h);z-index:20;display:flex;align-items:center;gap:8px;padding:8px 12px;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.dm-head .av{width:38px;height:38px}
+.dm-box{flex:1;padding:12px 14px 18px;display:flex;flex-direction:column;gap:6px}
+.dm-note{text-align:center;color:var(--faint);font-size:.82rem;margin:6px 0 10px}
+.dm-day{display:flex;justify-content:center;margin:12px 0 4px}
+.dm-day span{font-size:.76rem;color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:99px;padding:1px 12px}
+.dm-m{display:flex;flex-direction:column;max-width:82%}
+.dm-m.mine{align-self:flex-start}
+.dm-m.theirs{align-self:flex-end}
+.dm-b{display:block;text-align:start;padding:8px 13px 6px;border-radius:16px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;border:1px solid var(--line);font-size:.98rem}
+.dm-m.mine .dm-b{background:var(--pink);color:var(--pink-ink);border-color:transparent;border-end-start-radius:4px}
+.dm-m.theirs .dm-b{background:var(--surface2);color:var(--text);border-end-end-radius:4px}
+.dm-m.gone .dm-b{background:transparent;color:var(--faint);font-style:italic;border-style:dashed;cursor:default}
+.dm-t{display:block;font-size:.68rem;opacity:.7;margin-top:2px;text-align:end}
+.dm-acts{display:none;gap:6px;margin-top:5px}
+.dm-m.sel .dm-acts{display:flex}
+.dm-m.mine .dm-acts{justify-content:flex-start}
+.dm-m.sel .dm-b{outline:2px solid var(--blue);outline-offset:2px}
+.dm-foot{position:sticky;bottom:0;z-index:20;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
+.dm-comp{display:flex;gap:8px;align-items:flex-end}
+.dm-comp textarea{flex:1;resize:none;min-height:44px;max-height:140px;padding:10px 14px;border-radius:22px;border:1.5px solid var(--line2);background:var(--surface);line-height:1.5}
+.dm-comp textarea:focus{outline:none;border-color:var(--pink)}
+.dm-comp .btn{height:44px}
+.dm-pill{position:absolute;inset-inline:0;margin-inline:auto;width:max-content;bottom:calc(100% + 8px);box-shadow:var(--shadow)}
+.dm-foot{position:sticky}
+.dm-foot .dm-pill[hidden]{display:none}
+.rep-quote{border-inline-start:3px solid var(--bad);background:var(--surface2);padding:8px 12px;border-radius:var(--r-sm);margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* ===== 4.1: ريلز (بطاقات) ===== */
+.rgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+@media(min-width:640px){.rgrid{grid-template-columns:repeat(3,1fr)}}
+@media(min-width:900px){.rgrid{grid-template-columns:repeat(5,1fr);gap:18px}}
+.rcard{display:block;min-width:0;scroll-snap-align:start}
+.rail .rcard{flex:0 0 132px}
+@media(min-width:640px){.rail .rcard{flex-basis:156px}}
+.rthumb{position:relative;aspect-ratio:9/16;border-radius:var(--r);overflow:hidden;background:var(--surface2);border:1px solid var(--line);box-shadow:3px 3px 0 var(--line)}
+.rthumb img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .25s}
+.rcard:hover .rthumb img{transform:scale(1.04)}
+.rpg{position:absolute;bottom:6px;inset-inline-start:6px;background:rgba(7,9,28,.72);color:#fff;font-size:.7rem;font-weight:700;padding:1px 9px;border-radius:99px}
+.rhid{position:absolute;top:6px;inset-inline-start:6px;background:var(--bad);color:#fff;font-size:.7rem;font-weight:700;padding:1px 9px;border-radius:99px}
+.rmeta{padding:7px 2px 0}
+.rt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:.92rem;line-height:1.45}
+.rby{gap:6px;margin-top:4px;font-size:.8rem;color:var(--muted);min-width:0}
+.rby .av{width:20px;height:20px;font-size:.7rem}
+.rn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.rlk{display:inline-flex;align-items:center;gap:3px;color:var(--pink)}
+.rlk svg{width:13px;height:13px}
+
+/* ===== 4.1: ريلز (المشاهدة) ===== */
+.rv-in{position:relative;width:100%;height:100%;overflow:hidden;background:#000;user-select:none;-webkit-user-select:none}
+.rv-stage{position:absolute;inset:0;touch-action:pan-y;outline:none;overflow:hidden;cursor:pointer}
+.rv-sl{position:absolute;inset:0;display:grid;place-items:center;transition:transform .28s cubic-bezier(.2,.7,.2,1);will-change:transform}
+.rv-in.drag .rv-sl{transition:none}
+.rv-sl img{max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain;display:block;pointer-events:none;-webkit-user-drag:none}
+.rv-end{background:radial-gradient(circle at 50% 40%,#1b2260,#07091c 70%);color:#eef0ff;text-align:center}
+.rv-endbox{padding:20px;font-size:1.3rem}
+.rv-seg{position:absolute;top:calc(8px + env(safe-area-inset-top));inset-inline:10px;z-index:5;display:flex;gap:4px;direction:rtl;pointer-events:none}
+.rv-seg i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.3)}
+.rv-seg i.on{background:#fff}
+.rv-nav{position:absolute;top:50%;translate:0 -50%;z-index:6;width:42px;height:42px;border-radius:50%;background:rgba(7,9,28,.55);color:#fff;display:none;place-items:center;backdrop-filter:blur(4px)}
+.rv-nav:disabled{opacity:.25;cursor:default}
+.rv-nav.prev{inset-inline-end:8px}
+.rv-nav.next{inset-inline-start:8px}
+.rv-nav svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2}
+@media(hover:hover) and (pointer:fine){.rv-nav{display:grid}}
+.rv-pos{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+body.reading .rv{position:fixed;inset:0;z-index:70;background:#05071a;display:flex;justify-content:center}
+.rv-col{position:relative;width:min(100%,520px);height:100%;background:#000}
+.rv-top{position:absolute;top:calc(16px + env(safe-area-inset-top));inset-inline:0;z-index:8;display:flex;align-items:center;gap:8px;padding:0 10px;color:#fff;background:linear-gradient(#000a,transparent);padding-bottom:18px;padding-top:6px}
+.rv-top .av{width:34px;height:34px}
+.rv-an{display:block;font-size:.92rem;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rv-ag{font-size:.72rem;opacity:.75;line-height:1.2}
+.rv-x{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#fff;flex:none}
+.rv-x:hover{background:rgba(255,255,255,.15)}
+.rv-x svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.rv-hid{position:absolute;top:calc(74px + env(safe-area-inset-top));inset-inline:12px;z-index:8;background:var(--bad);color:#fff;border-radius:var(--r-sm);padding:6px 12px;font-size:.84rem}
+.rv-bot{position:absolute;bottom:0;inset-inline:0;z-index:8;padding:34px 14px calc(12px + env(safe-area-inset-bottom));color:#fff;background:linear-gradient(transparent,#000c);pointer-events:none}
+.rv-bot>*{pointer-events:auto}
+.rv-tt b{font-size:1.02rem}
+.rv-cp{font-size:.86rem;opacity:.85;max-height:3.2em;overflow:hidden;white-space:pre-wrap}
+.rv-acts{display:flex;align-items:center;gap:6px;margin-top:8px}
+.rv-like{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px;border-radius:99px;background:rgba(255,255,255,.14);color:#fff;font-weight:700}
+.rv-like svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.9}
+.rv-like.on{background:var(--pink);color:var(--pink-ink)}
+.rv-like.on svg{fill:currentColor}
+.rv-st{display:inline-flex;align-items:center;gap:5px;font-size:.82rem;opacity:.8;margin-inline-start:6px}
+.rv-st svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8}
+.rv-pv{width:min(100%,300px);aspect-ratio:9/14;margin:0 auto;border-radius:var(--r);overflow:hidden;background:#000;position:relative}
+
+/* ===== 4.1: الذكاء الاصطناعي (فحص المانجا) ===== */
+.ai-chip{display:inline-flex;align-items:center;gap:5px;font-size:.74rem;font-weight:700;border-radius:99px;padding:1px 10px;border:1px solid var(--line2);color:var(--muted);white-space:nowrap}
+.ai-chip svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2}
+.ai-chip.clean{color:var(--ok);border-color:var(--ok)}
+.ai-chip.flagged{color:var(--bad);border-color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,transparent)}
+.ai-chip.notes{color:var(--warn);border-color:var(--warn)}
+.ai-chip.busy{color:var(--blue);border-color:var(--blue)}
+.ai-panel{border:1px solid var(--line2);border-radius:var(--r);padding:14px 16px;background:var(--surface);margin:14px 0}
+.ai-panel.flagged{border-color:var(--bad)}
+.ai-panel h3{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.ai-reasons{list-style:none;display:flex;flex-direction:column;gap:6px;margin:8px 0}
+.ai-reasons li{padding:7px 12px;border-radius:var(--r-sm);background:var(--surface2);font-size:.92rem}
+.ai-reasons li.bad{border-inline-start:3px solid var(--bad)}
+.ai-reasons li.warn{border-inline-start:3px solid var(--warn)}
+.ai-run{position:fixed;inset-inline:12px;bottom:calc(var(--nav-h) + 12px + env(safe-area-inset-bottom));z-index:120;max-width:420px;margin-inline:auto;background:var(--surface);border:1px solid var(--line2);border-radius:var(--r);padding:10px 14px;box-shadow:var(--shadow)}
+@media(min-width:860px){.ai-run{bottom:18px;inset-inline-start:18px;inset-inline-end:auto;margin:0}}
+.aipgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:8px}
+.aip .thumbs{display:block}
+.aip .thumbs img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:var(--r-sm);border:1px solid var(--line);cursor:zoom-in}
+.pgt.flag{border-color:var(--bad);box-shadow:0 0 0 2px color-mix(in srgb,var(--bad) 40%,transparent)}
+
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 @media print{.top,.bottom,.rd-bar,.rd-foot{display:none!important}}
 </style>
@@ -405,7 +538,8 @@ const CAT_AR = { quality: 'جودة', violation: 'مخالفة', incomplete: 'ن
 const EV_AR = { submitted: 'أُرسل للمراجعة', resubmitted: 'أُعيد إرساله بعد التعديل', deleted: 'حذفه الناشر (أرشيف)', approved: 'قُبل', auto_approved: 'قُبل تلقائياً (ناشر موثوق)', rejected: 'رُفض', changes_requested: 'طُلب تعديل', archived: 'أُرشف', restored: 'استُعيد', vote: 'تصويت' };
 const REP_REASON = { missing_pages: 'صفحات ناقصة', duplicate_pages: 'صفحات مكررة', bad_translation: 'ترجمة سيئة', violation: 'محتوى مخالف', abusive_comment: 'تعليق مسيء', other: 'سبب آخر' };
 const REP_STATUS = { new: 'جديد', reviewing: 'قيد الفحص', confirmed: 'مؤكد', unconfirmed: 'غير مؤكد', closed: 'مغلق' };
-const REP_TYPE = { publisher: 'ناشر', manga: 'مانجا', chapter: 'فصل', comment: 'تعليق' };
+const REP_TYPE = { publisher: 'ناشر', manga: 'مانجا', chapter: 'فصل', comment: 'تعليق', message: 'رسالة', reel: 'ريل' };
+const repReasonLabel = (reason, type) => (type === 'message' && reason === 'abusive_comment') ? 'رسالة مسيئة' : (type === 'reel' && reason === 'abusive_comment') ? 'ريل مسيء' : (REP_REASON[reason] || reason);
 
 // ---------- أيقونات ----------
 const ICONS = {
@@ -420,7 +554,7 @@ const ICONS = {
   chat: 'M4 5h16v11H9l-5 4z', reply: 'M10 8L4 13l6 5M4 13h10a6 6 0 016 6', bookmark: 'M6 3h12v18l-6-4-6 4z', logout: 'M10 4H5v16h5M15 8l4 4-4 4M19 12H9',
   menu: 'M4 6h16M4 12h16M4 18h16', alert: 'M12 3l10 18H2zM12 10v5M12 18h.01', clock: 'M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2', fit: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', cols: 'M12 3v18M3 5h18v14H3z',
   verified: 'M5 12l5 5L20 7', refresh: 'M20 12a8 8 0 10-3 6.200M20 5v7h-7', copy: 'M9 9h11v11H9zM5 15V4h11', key: 'M14 10a4 4 0 11-3 6.500L4 20v-3l7-7M16 8h.01', users: 'M9 11a3 3 0 100-6 3 3 0 000 6zM2 20a7 7 0 0114 0M16 6a3 3 0 010 6M18 20a6 6 0 00-3-5', archive: 'M3 4h18v4H3zM5 8v12h14V8M10 13h4',
-  more: 'M5 12h.01M12 12h.01M19 12h.01', link: 'M10 14a4 4 0 005.700 0l3-3a4 4 0 00-5.700-5.700l-1 1M14 10a4 4 0 00-5.700 0l-3 3a4 4 0 005.700 5.700l1-1'
+  more: 'M5 12h.01M12 12h.01M19 12h.01', reel: 'M4 4h16v16H4zM4 9h16M9 4v5M15 4v5M10 13l5 3-5 3z', mail: 'M3 6h18v12H3zM3 7l9 6 9-6', play: 'M8 5l11 7-11 7z', ai: 'M12 3l1.8 4.6L18 9l-4.200 1.400L12 15l-1.800-4.600L6 9l4.200-1.400zM18 15l.8 2.200L21 18l-2.200.8L18 21l-.8-2.200L15 18l2.200-.8z', link: 'M10 14a4 4 0 005.700 0l3-3a4 4 0 00-5.700-5.700l-1 1M14 10a4 4 0 00-5.700 0l-3 3a4 4 0 005.700 5.700l1-1'
 };
 const ic = (n, cls = '') => raw(`<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n] || ''}"/></svg>`);
 const starSvg = f => `<svg viewBox="0 0 24 24" class="${f ? 'f' : ''}"><path d="${ICONS.star}"/></svg>`;
@@ -783,6 +917,7 @@ route('/', async ctx => {
       ${cont.length ? H`<div class="sechead"><h2>تابع القراءة</h2><a href="#/library">مكتبتي</a></div><div class="cont">${cont.map(c => H`<a href="#/read/${c.chapter_id}">${cover(c.manga, { print: false })}<div class="grow"><b>${c.manga.title}</b><div class="muted small">الفصل ${numStr(c.number)} · صفحة ${(c.page || 0) + 1}</div><div class="faint tiny">${ago(c.at)}</div></div></a>`)}</div>` : ''}
       <div class="sechead"><h2>آخر التحديثات</h2><a href="#/browse?sort=updated">عرض الكل</a></div>
       <div class="upd">${(d.latest || []).slice(0, 12).map(x => H`<a href="#/read/${x.chapter.id}">${cover(x.manga, { print: false })}<div class="grow"><b>${x.manga.title}</b><div class="muted small">الفصل ${numStr(x.chapter.number)}${x.chapter.title && x.chapter.title !== 'الفصل ' + numStr(x.chapter.number) ? ' — ' + x.chapter.title : ''}</div><div class="faint tiny">${ago(x.chapter.published_at)} · ${x.manga.publisher}</div></div></a>`)}</div>
+      <div id="home-reels"></div>
       ${(d.trending || []).length ? H`<div class="sechead"><h2>الأكثر قراءة</h2><a href="#/browse?sort=trending">المزيد</a></div><div class="rail">${d.trending.map(mcard)}</div>` : ''}
       ${(d.top || []).length ? H`<div class="sechead"><h2>الأعلى تقييماً</h2><a href="#/browse?sort=rating">المزيد</a></div><div class="rail">${d.top.map(mcard)}</div>` : ''}
       ${(d.new || []).length ? H`<div class="sechead"><h2>أعمال جديدة</h2><a href="#/browse?sort=new">المزيد</a></div><div class="rail">${d.new.map(mcard)}</div>` : ''}
@@ -790,6 +925,7 @@ route('/', async ctx => {
       ${d.stats ? H`<p class="muted small center" style="margin-top:34px">${d.stats.mangas} مانجا · ${d.stats.chapters} فصل · ${d.stats.publishers} ناشر</p>` : ''}`;
   }
   if (!ctx.show(H`${hero}<div class="page"><div class="wrap">${body}</div></div>`)) return;
+  loadHomeReels(ctx);
   if (slides.length > 1) {
     let i = 0; const el = $('#feat');
     const to = n => { i = (n + slides.length) % slides.length; el.innerHTML = featSlide(slides[i], false, slides.length, i); };
@@ -907,8 +1043,8 @@ ACT.unrate = async () => { const c = curManga(); await rpc('unrate_manga', { p_m
 // ---------- الإبلاغ ----------
 ACT.reportTarget = async el => reportDlg(el.dataset.type, el.dataset.id, el.dataset.label);
 async function reportDlg(type, id, label) {
-  const reasons = type === 'comment' ? ['abusive_comment', 'violation', 'other'] : type === 'chapter' ? ['missing_pages', 'duplicate_pages', 'bad_translation', 'violation', 'other'] : ['violation', 'other'];
-  const r = await modal('إبلاغ عن ' + REP_TYPE[type], H`<p class="muted small">${label || ''}</p><div class="field"><label for="rr">السبب</label><select id="rr">${reasons.map(k => H`<option value="${k}">${REP_REASON[k]}</option>`)}</select></div>
+  const reasons = (type === 'comment' || type === 'message' || type === 'reel') ? ['abusive_comment', 'violation', 'other'] : type === 'chapter' ? ['missing_pages', 'duplicate_pages', 'bad_translation', 'violation', 'other'] : ['violation', 'other'];
+  const r = await modal('إبلاغ عن ' + REP_TYPE[type], H`<p class="muted small">${label || ''}</p><div class="field"><label for="rr">السبب</label><select id="rr">${reasons.map(k => H`<option value="${k}">${repReasonLabel(k, type)}</option>`)}</select></div>
     <div class="field"><label for="rd">تفاصيل (اختياري)</label><textarea id="rd" maxlength="1000"></textarea></div><div class="field"><label for="re">رابط دليل (اختياري)</label><input type="url" id="re" placeholder="https://" dir="ltr"></div>
     <p class="hint">يصل البلاغ للمراجعين ولا يُحذف أي محتوى تلقائياً. يُتحقق من كل بلاغ يدوياً.</p>`,
     [{ label: 'إلغاء', value: undefined }, { label: 'إرسال البلاغ', cls: 'primary', collect: bg => ({ reason: $('#rr', bg).value, details: $('#rd', bg).value.trim(), evidence: $('#re', bg).value.trim() }) }]);
@@ -984,11 +1120,13 @@ route('/user/:ref', async ctx => {
   ctx.title(d.name); const s = d.stats;
   ctx.show(H`<div class="page"><div class="wrap">
     <div class="row" style="gap:16px;flex-wrap:wrap">${avatar(d, true)}<div class="grow"><h1>${d.name}</h1><div class="muted">@${d.username} ${d.role ? H`<span class="chip">${ROLE_AR[d.role]}</span>` : ''} ${d.is_publisher ? H`<a class="chip" href="#/publisher/${d.username}">صفحة الناشر</a>` : ''}</div><p class="desc muted" style="margin-top:6px">${d.bio || ''}</p>
-      <div class="faint small">انضم ${fmtDate(d.joined)}${d.followers ? ' · ' + d.followers + ' متابع' : ''}</div>${d.is_me ? H`<a class="btn sm" style="margin-top:8px" href="#/settings">تعديل الملف</a>` : ''}</div></div>
+      <div class="faint small">انضم ${fmtDate(d.joined)}${d.followers ? ' · ' + d.followers + ' متابع' : ''}</div>${d.is_me ? H`<a class="btn sm" style="margin-top:8px" href="#/settings">تعديل الملف</a>` : (me && (!site || site.messages_enabled !== false) ? H`<button class="btn sm primary" style="margin-top:8px" data-act="dmStart" data-id="${d.id}">${ic('chat')} مراسلة</button>` : '')}</div></div>
+    <div id="u-reels"></div>
     ${s ? H`<div class="stats"><div class="stat"><b>${s.read}</b><span>فصل مقروء</span></div><div class="stat"><b>${s.library}</b><span>في المكتبة</span></div><div class="stat"><b>${s.ratings}</b><span>تقييم</span></div><div class="stat"><b>${s.comments}</b><span>تعليق</span></div></div>` : H`<p class="muted small" style="margin-top:12px">أخفى هذا العضو إحصائياته.</p>`}
     ${d.favorites ? H`<div class="sechead"><h2>المفضلة</h2></div>${d.favorites.length ? H`<div class="grid">${d.favorites.map(mcard)}</div>` : empty('لا مفضلات بعد', '')}` : ''}
     ${d.activity && d.activity.length ? H`<div class="sechead"><h2>نشاط حديث</h2></div><div class="panel">${d.activity.map(a => H`<div class="opt-row"><div class="tx">قيّم <a href="#/manga/${a.manga_id}"><b>${a.manga}</b></a> ${stars(a.stars)}</div><span class="faint tiny">${ago(a.at)}</span></div>`)}</div>` : ''}
   </div></div>`);
+  loadProfileReels(ctx, d.id);
 });
 
 // ---- 20_reader.js
@@ -1152,6 +1290,109 @@ ACT.rdSettings = async () => {
   const keep = R.cur; flushProgress(false); paintReader(false); gotoPage(keep, false);
 };
 
+// ---- 25_crop.js
+// ======================================================================
+//  قصّ الصور في المتصفح (صورة الحساب): تحريك + تكبير + تدوير قبل الرفع
+//  يعيد { blob, w, h, ext } أو null إن أُلغي. لا يرفع شيئاً بنفسه.
+// ======================================================================
+async function cropImage(file, { size = 256, maxBytes = 400000, title = 'اضبط صورتك' } = {}) {
+  if (!/^image\/(jpeg|png|webp|gif|bmp)$/i.test(file.type || '')) throw mkErr(`«${file.name}» ليس صورة مدعومة (JPG, PNG, WebP).`, 'BAD_TYPE');
+  if (file.size > 40e6) throw mkErr(`«${file.name}» كبير جداً (أكثر من 40 ميغابايت).`, 'TOO_BIG');
+  const bmp = await loadBitmap(file);
+  if (!bmp.width || !bmp.height) throw mkErr(`«${file.name}» صورة تالفة.`, 'BAD_IMG');
+
+  // نسخة عمل بحد أقصى 2048 بكسل تُدوَّر عند الحاجة (تحفظ الذاكرة وتبقي الرسم سريعاً)
+  const k = Math.min(1, 2048 / Math.max(bmp.width, bmp.height));
+  const rotated = rot => {
+    const w = Math.max(1, Math.round(bmp.width * k)), h = Math.max(1, Math.round(bmp.height * k)), swap = rot % 180 !== 0;
+    const c = document.createElement('canvas'); c.width = swap ? h : w; c.height = swap ? w : h;
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+    x.translate(c.width / 2, c.height / 2); x.rotate(rot * Math.PI / 180); x.drawImage(bmp, -w / 2, -h / 2, w, h);
+    return c;
+  };
+
+  const st = { rot: 0, zoom: 1, cx: 0, cy: 0, src: rotated(0), V: 280 };
+  const ZMIN = 1, ZMAX = 4;
+  const scale = () => Math.max(st.V / st.src.width, st.V / st.src.height) * st.zoom;
+  const clampC = () => {
+    const s = scale(), hw = st.V / (2 * s), hh = st.V / (2 * s);
+    st.cx = Math.min(st.src.width - hw, Math.max(hw, st.cx)); st.cy = Math.min(st.src.height - hh, Math.max(hh, st.cy));
+  };
+  const reset = () => { st.zoom = 1; st.cx = st.src.width / 2; st.cy = st.src.height / 2; clampC(); };
+  reset();
+
+  const body = H`<p class="muted small">اسحب الصورة لتحريكها. كبّر بالشريط أو بإصبعين. الدائرة هي ما سيظهر للآخرين.</p>
+    <div class="crop-wrap"><div class="crop-vp" id="cvp" tabindex="0" autofocus role="img" aria-label="منطقة القصّ. الأسهم للتحريك، زر الزائد والناقص للتكبير"><canvas id="cc"></canvas><span class="crop-mask"></span></div></div>
+    <div class="crop-ctl"><button type="button" class="btn sm" id="czm" aria-label="تصغير">−</button><input id="cz" type="range" min="${ZMIN}" max="${ZMAX}" step="0.01" value="1" dir="ltr" aria-label="التكبير"><button type="button" class="btn sm" id="czp" aria-label="تكبير">+</button></div>
+    <div class="row wrap-r" style="justify-content:center;margin-top:10px"><button type="button" class="btn sm" id="crot">${ic('refresh')} تدوير</button><button type="button" class="btn sm ghost" id="crst">إعادة الضبط</button></div>`;
+  const done = modal(title, body, [{ label: 'إلغاء', value: false }, { label: 'اعتماد الصورة', cls: 'primary', value: true }]);
+  const root = modalEl; if (!root) { if (bmp.close) bmp.close(); return null; }
+  const vp = $('#cvp', root), cv = $('#cc', root), zr = $('#cz', root);
+  st.V = Math.max(200, Math.min(280, Math.floor($('.crop-wrap', root).clientWidth) || 280));
+  vp.style.width = vp.style.height = st.V + 'px';
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = cv.height = Math.round(st.V * dpr);
+  reset();
+  const ctx2 = cv.getContext('2d');
+  const draw = () => {
+    clampC(); const s = scale();
+    ctx2.setTransform(dpr, 0, 0, dpr, 0, 0); ctx2.fillStyle = '#fff'; ctx2.fillRect(0, 0, st.V, st.V);
+    ctx2.drawImage(st.src, st.V / 2 - st.cx * s, st.V / 2 - st.cy * s, st.src.width * s, st.src.height * s);
+    zr.value = String(st.zoom);
+  };
+  // تكبير حول نقطة (mx,my) داخل النافذة: تبقى نقطة الصورة تحت الإصبع في مكانها
+  const zoomAt = (z, mx = st.V / 2, my = st.V / 2) => {
+    z = Math.min(ZMAX, Math.max(ZMIN, z)); const s0 = scale();
+    const px = st.cx + (mx - st.V / 2) / s0, py = st.cy + (my - st.V / 2) / s0;
+    st.zoom = z; const s1 = scale(); st.cx = px - (mx - st.V / 2) / s1; st.cy = py - (my - st.V / 2) / s1; draw();
+  };
+  const local = e => { const r = vp.getBoundingClientRect(); return { x: (e.clientX - r.left) * st.V / r.width, y: (e.clientY - r.top) * st.V / r.height }; };
+  const ptrs = new Map(); let pinch = 0;
+  vp.addEventListener('pointerdown', e => { vp.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, local(e)); if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); } e.preventDefault(); });
+  vp.addEventListener('pointermove', e => {
+    if (!ptrs.has(e.pointerId)) return; const prev = ptrs.get(e.pointerId), now = local(e); ptrs.set(e.pointerId, now);
+    if (ptrs.size === 1) { const s = scale(); st.cx -= (now.x - prev.x) / s; st.cy -= (now.y - prev.y) / s; draw(); }
+    else if (ptrs.size === 2) {
+      const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (pinch > 0 && d > 0) zoomAt(st.zoom * d / pinch, (a.x + b.x) / 2, (a.y + b.y) / 2);
+      pinch = d;
+    }
+  });
+  const up = e => { ptrs.delete(e.pointerId); pinch = 0; if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); } };
+  vp.addEventListener('pointerup', up); vp.addEventListener('pointercancel', up); vp.addEventListener('lostpointercapture', up);
+  vp.addEventListener('wheel', e => { e.preventDefault(); const p = local(e); zoomAt(st.zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1), p.x, p.y); }, { passive: false });
+  vp.addEventListener('keydown', e => {
+    const s = scale(), step = 12 / s; let h = true;
+    if (e.key === 'ArrowLeft') st.cx -= step; else if (e.key === 'ArrowRight') st.cx += step; else if (e.key === 'ArrowUp') st.cy -= step; else if (e.key === 'ArrowDown') st.cy += step;
+    else if (e.key === '+' || e.key === '=') return void (e.preventDefault(), zoomAt(st.zoom * 1.15)); else if (e.key === '-') return void (e.preventDefault(), zoomAt(st.zoom / 1.15)); else h = false;
+    if (h) { e.preventDefault(); draw(); }
+  });
+  zr.addEventListener('input', () => zoomAt(+zr.value));
+  $('#czm', root).addEventListener('click', () => zoomAt(st.zoom / 1.2)); $('#czp', root).addEventListener('click', () => zoomAt(st.zoom * 1.2));
+  $('#crst', root).addEventListener('click', () => { st.rot = 0; st.src = rotated(0); reset(); draw(); });
+  $('#crot', root).addEventListener('click', () => { st.rot = (st.rot + 90) % 360; st.src = rotated(st.rot); reset(); draw(); });
+  draw();
+
+  const ok = await done;
+  if (ok !== true) { if (bmp.close) bmp.close(); return null; }
+  // الإخراج النهائي: مربع size×size من نفس المنطقة المعروضة
+  const out = document.createElement('canvas'); out.width = out.height = size;
+  const ox = out.getContext('2d'), f = size / st.V, s = scale();
+  ox.fillStyle = '#fff'; ox.fillRect(0, 0, size, size);
+  ox.imageSmoothingQuality = 'high';
+  ox.drawImage(st.src, (st.V / 2 - st.cx * s) * f, (st.V / 2 - st.cy * s) * f, st.src.width * s * f, st.src.height * s * f);
+  let blob = null;
+  for (let q = .88; q > .3; q -= .14) {
+    blob = await new Promise(r => out.toBlob(r, 'image/webp', q));
+    if (!blob || blob.type !== 'image/webp') blob = await new Promise(r => out.toBlob(r, 'image/jpeg', q));
+    if (blob && blob.size <= maxBytes) break;
+  }
+  if (bmp.close) bmp.close();
+  if (!blob) throw mkErr('تعذّر معالجة الصورة.', 'BAD_IMG');
+  if (blob.size > maxBytes) throw mkErr('الصورة ما زالت كبيرة بعد الضغط. جرّب صورة أبسط.', 'TOO_BIG');
+  return { blob, w: size, h: size, ext: blob.type === 'image/webp' ? 'webp' : 'jpg' };
+}
+
 // ---- 30_account.js
 // ======================================================================
 //  الحساب: دخول، تسجيل بدعوة، إعدادات، مكتبة، إشعارات، طلب النشر
@@ -1287,17 +1528,18 @@ route('/settings', async ctx => {
   const sw = (name, label, on, sub) => H`<label class="opt-row"><div class="tx"><b>${label}</b>${sub ? H`<div class="muted small">${sub}</div>` : ''}</div><input type="checkbox" name="${name}" ${on ? 'checked' : ''}></label>`;
   ctx.show(H`<div class="page"><div class="wrap" style="max-width:720px"><h1>الإعدادات</h1>
     <form class="panel" data-form="saveProfile" style="margin-top:14px"><h2>الملف الشخصي</h2>
-      <div class="row" style="gap:14px;margin-bottom:14px">${avatar(me, true)}<div><label class="btn sm" for="avf">تغيير الصورة</label><input type="file" id="avf" accept="image/*" style="display:none" data-file="avatar">${me.avatar ? H` <button type="button" class="btn sm ghost" data-act="avatarDel">إزالة</button>` : ''}<div class="hint">تُصغَّر الصورة تلقائياً.</div></div></div>
+      <div class="row" style="gap:14px;margin-bottom:14px">${avatar(me, true)}<div><label class="btn sm" for="avf">تغيير الصورة</label><input type="file" id="avf" accept="image/*" style="display:none" data-file="avatar">${me.avatar ? H` <button type="button" class="btn sm ghost" data-act="avatarDel">إزالة</button>` : ''}<div class="hint">تستطيع تحريك الصورة وتكبيرها وتدويرها قبل الحفظ.</div></div></div>
       <div class="field"><label for="sn">الاسم الظاهر</label><input id="sn" name="name" value="${me.name}" maxlength="40" required></div>
       <div class="field"><label for="su">اسم المستخدم</label><input id="su" name="username" value="${me.username}" maxlength="24" dir="ltr"></div>
       <div class="field"><label for="sb">نبذة</label><textarea id="sb" name="bio" maxlength="400">${me.bio || ''}</textarea></div>
       ${['publisher', 'owner'].includes(me.role) ? H`<div class="field"><label for="st">اسم الفريق (يظهر في صفحة الناشر)</label><input id="st" name="team" value="${me.team || ''}" maxlength="60"></div>` : ''}
       <button class="btn primary" type="submit">حفظ الملف</button></form>
     <form class="panel" data-form="savePrivacy"><h2>الخصوصية والإشعارات</h2>
-      ${sw('stats', 'إظهار إحصائياتي في ملفي', pr.stats !== false)}${sw('favorites', 'إظهار مفضلتي للآخرين', pr.favorites)}${sw('activity', 'إظهار نشاطي الأخير', pr.activity)}
+      ${sw('stats', 'إظهار إحصائياتي في ملفي', pr.stats !== false)}${sw('favorites', 'إظهار مفضلتي للآخرين', pr.favorites)}${sw('activity', 'إظهار نشاطي الأخير', pr.activity)}${sw('dm', 'السماح للأعضاء بمراسلتي', pr.dm !== false, 'إن أغلقتها لا يستطيع أحد بدء محادثة جديدة معك، وتبقى محادثاتك الحالية.')}
       <div class="lbl" style="margin:14px 0 4px">أريد إشعاراً عند</div>
       ${sw('new_chapter', 'صدور فصل جديد من مانجا في مكتبتي', np.new_chapter !== false)}${sw('comment_reply', 'رد أحد على تعليقي', np.comment_reply !== false)}${sw('review_result', 'قرار مراجعة أعمالي', np.review_result !== false)}${sw('publisher_activity', 'نشاط الناشرين الذين أتابعهم', np.publisher_activity !== false)}
       <button class="btn primary" type="submit" style="margin-top:12px">حفظ</button></form>
+    <div class="panel" id="blk"><h2>الأعضاء المحظورون</h2><div id="blk-body">${spinner()}</div></div>
     <form class="panel" data-form="changePw" autocomplete="off"><h2>كلمة المرور</h2><div class="field"><label for="pw1">كلمة مرور جديدة</label><input id="pw1" name="p1" type="password" minlength="8" required dir="ltr" autocomplete="new-password"></div><div class="field"><label for="pw2">تأكيد كلمة المرور</label><input id="pw2" name="p2" type="password" minlength="8" required dir="ltr" autocomplete="new-password"></div><button class="btn" type="submit">تغيير كلمة المرور</button></form>
     ${me.role === 'owner' ? H`<div class="panel"><h2>حذف الحساب</h2><p class="muted small">حساب المالك لا يُحذف من هنا.</p></div>` : H`<form class="panel" data-form="delAccount" autocomplete="off"><h2>حذف الحساب</h2>
       <p class="muted small">يحذف حسابك وبريدك ومكتبتك وتقييماتك وتعليقاتك نهائياً ولا يمكن التراجع. بدون ذلك يبقى حسابك محفوظاً دائماً. كلمة المرور تُحفظ مشفّرة ولا يراها أحد.</p>
@@ -1306,13 +1548,23 @@ route('/settings', async ctx => {
     <div class="panel"><h2>المظهر والقراءة</h2><div class="row wrap-r"><button class="btn" data-act="theme">${ic('moon')} تبديل المظهر (فاتح / داكن)</button><button class="btn" data-act="resetRead">إعادة إعدادات القراءة</button></div><p class="muted small" style="margin-top:10px">البريد: <span class="kbd">${me.email || ''}</span> · الرتبة: ${ROLE_AR[me.role]}</p></div>
     <div class="row"><button class="btn bad" data-act="logout">${ic('logout')} تسجيل الخروج</button></div>
   </div></div>`);
+  loadBlocked(ctx);
 }, { auth: true });
+async function loadBlocked(ctx) {
+  const box = $('#blk-body'); if (!box) return;
+  try {
+    const list = await rpc('block_list'); if (!ctx.live()) return;
+    box.innerHTML = list.length ? H`<p class="muted small" style="margin-bottom:8px">لا يستطيع هؤلاء مراسلتك، ولا تستطيع مراسلتهم.</p>${list.map(u => H`<div class="opt-row" style="align-items:center">${avatar(u)}<div class="tx"><a href="#/user/${u.username}"><b>${u.name}</b></a><div class="muted small">@${u.username}</div></div><button class="btn sm" data-act="unblock" data-id="${u.id}">إلغاء الحظر</button></div>`)}`
+      : H`<p class="muted small">لم تحظر أحداً.</p>`;
+  } catch (e) { if (ctx.live()) box.innerHTML = H`<p class="muted small">${e.message}</p>`; }
+}
+ACT.unblock = async el => { await rpc('user_block', { p_user: el.dataset.id, p_block: false }); toast('أُلغي الحظر', 'ok'); const row = el.closest('.opt-row'); row.remove(); const b = $('#blk-body'); if (b && !$('.opt-row', b)) b.innerHTML = H`<p class="muted small">لم تحظر أحداً.</p>`; };
 FORM.saveProfile = async (f, v) => {
   const p = { name: v.name, bio: v.bio, username: v.username }; if ('team' in v) p.team = v.team;
   me = await rpc('update_profile', { p }); toast('حُفظ الملف الشخصي', 'ok'); chrome(); render();
 };
 FORM.savePrivacy = async (f, v) => {
-  me = await rpc('update_profile', { p: { privacy: { stats: v.stats, favorites: v.favorites, activity: v.activity }, notif_prefs: { new_chapter: v.new_chapter, comment_reply: v.comment_reply, review_result: v.review_result, publisher_activity: v.publisher_activity } } });
+  me = await rpc('update_profile', { p: { privacy: { stats: v.stats, favorites: v.favorites, activity: v.activity, dm: v.dm }, notif_prefs: { new_chapter: v.new_chapter, comment_reply: v.comment_reply, review_result: v.review_result, publisher_activity: v.publisher_activity } } });
   toast('حُفظت الإعدادات', 'ok');
 };
 FORM.changePw = async (f, v) => {
@@ -1324,14 +1576,19 @@ FORM.delAccount = async (f, v) => {
   const r = await rawFetch('POST', '/auth/v1/token?grant_type=password', { body: { email: String(me.email || '').toLowerCase(), password: v.pw }, noAuth: true });
   if (!r.ok) { if (r.status === 400 || r.status === 422) loginFailed(); throw mkErr('كلمة المرور غير صحيحة.', 'BAD_PW'); }
   if (!await confirmDlg('سيُحذف حسابك نهائياً ولا يمكن استرجاعه. هل أنت متأكد؟', { danger: true, ok: 'حذف حسابي', title: 'حذف الحساب' })) return;
-  const old = me.avatar; await rpc('delete_my_account');
-  if (old) { try { await storageRemove('avatars', [old]); } catch { } }
+  // خطوة تمهيد: يحذف الخادم ريلاتك من القاعدة ويعيد مسارات ملفاتك فنحذفها من التخزين، ثم الحذف النهائي
+  const prep = await rpc('delete_my_account', { p_prepare: true });
+  for (const [bucket, list] of [['reels', prep.reels || []], ['avatars', prep.avatars || []]]) {
+    for (let i = 0; i < list.length; i += 100) { try { await storageRemove(bucket, list.slice(i, i + 100)); } catch { } }
+  }
+  await rpc('delete_my_account');
   loginOk(); setSession(null); me = null; authChanged('logout'); go('#/'); toast('تم حذف حسابك نهائياً', 'ok');
 };
 document.addEventListener('change', e => {
   const el = e.target.closest('[data-file="avatar"]'); if (!el || !el.files[0]) return; const file = el.files[0]; el.value = '';
   busy(el.closest('form').querySelector('label.btn'), async () => {
-    const img = await processImage(file, { maxW: 256, cropRatio: 1, quality: .85, maxBytes: 400000 });
+    const img = await cropImage(file, { size: 256, maxBytes: 400000, title: 'اضبط صورة حسابك' });
+    if (!img) return;
     const path = `${me.id}/a-${rid()}.${img.ext}`;
     await uploadRetry('avatars', path, img.blob);
     const old = me.avatar; me = await rpc('update_profile', { p: { avatar: path } });
@@ -1341,6 +1598,434 @@ document.addEventListener('change', e => {
 });
 ACT.avatarDel = async () => { const old = me.avatar; me = await rpc('update_profile', { p: { avatar: null } }); if (old) storageRemove('avatars', [old]); chrome(); render(); };
 ACT.resetRead = () => { store.del('mw_read'); toast('أُعيدت إعدادات القراءة', 'ok'); };
+
+// ---- 35_messages.js
+// ======================================================================
+//  الرسائل الخاصة بين الأعضاء (4.1): صندوق الوارد، المحادثة، الحظر، الإبلاغ
+// ======================================================================
+const tfm = new Intl.DateTimeFormat('ar-IQ-u-nu-latn', { hour: 'numeric', minute: '2-digit' });
+const dayKey = t => { const d = new Date(t); return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); };
+function dayLabel(t) {
+  const n = new Date(), k = dayKey(t); if (k === dayKey(n)) return 'اليوم';
+  const y = new Date(n); y.setDate(n.getDate() - 1); return k === dayKey(y) ? 'أمس' : fmtDate(t);
+}
+const dmOn = () => !(site && site.messages_enabled === false);
+function setUnreadDm(n) { if (me && me.unread_dm !== n) { me.unread_dm = n; chrome(); } }
+
+// ---------- صندوق الوارد ----------
+const dmRow = t => {
+  const last = t.last.deleted ? 'حُذفت هذه الرسالة' : (t.last.mine ? 'أنت: ' : '') + (t.last.body || '');
+  return H`<a class="dm-row ${t.unread ? 'unread' : ''}" href="#/messages/${t.id}">${avatar(t.other)}<div class="grow"><div class="row"><b class="dm-name">${t.other.name}</b>${t.other.role ? H`<span class="chip">${ROLE_AR[t.other.role]}</span>` : ''}${t.blocked ? H`<span class="chip">محظور</span>` : ''}<span class="sp"></span><span class="faint tiny">${ago(t.at)}</span></div><div class="dm-last ${t.unread ? '' : 'muted'} small">${last}</div></div>${t.unread ? H`<span class="badge-n" style="position:static" aria-label="${t.unread} غير مقروءة">${t.unread}</span>` : ''}</a>`;
+};
+route('/messages', async ctx => {
+  const page = Math.max(1, +ctx.q.page || 1);
+  ctx.title('الرسائل');
+  const d = await rpc('dm_list', { p_page: page });
+  setUnreadDm(d.unread);
+  const inbox = x => x.items.length ? H`<div class="dm-list">${x.items.map(dmRow)}</div>${pager(page, x.total, 30, 'dmPage')}` : empty('لا توجد محادثات', 'افتح ملف أي عضو واضغط «مراسلة» لتبدأ محادثة.');
+  if (!ctx.show(H`<div class="page"><div class="wrap" style="max-width:720px"><div class="dash-top"><h1>الرسائل</h1></div>
+    ${dmOn() ? '' : H`<div class="alert warn" style="margin:10px 0">المراسلة متوقفة حالياً من إدارة الموقع. تستطيع قراءة محادثاتك القديمة فقط.</div>`}
+    <p class="muted small" style="margin:6px 0 14px">المحادثات خاصة بين الطرفين. لا يطّلع الطاقم على رسالة إلا إذا أبلغ أحدكما عنها.</p>
+    <div id="dm-inbox">${inbox(d)}</div></div></div>`)) return;
+  let sig = JSON.stringify(d);
+  const iv = setInterval(async () => {
+    if (document.hidden || !ctx.live()) return;
+    try {
+      const n = await rpc('dm_list', { p_page: page }); if (!ctx.live()) return; setUnreadDm(n.unread);
+      const s = JSON.stringify(n); if (s !== sig) { sig = s; const box = $('#dm-inbox'); if (box) box.innerHTML = String(inbox(n)); }
+    } catch { }
+  }, 12000);
+  onCleanup(() => clearInterval(iv));
+}, { auth: true });
+ACT.dmPage = el => go('#/messages?page=' + el.dataset.page);
+
+// بدء محادثة من ملف عضو
+ACT.dmStart = async el => {
+  if (!me) return go('#/login?next=' + encodeURIComponent(location.hash));
+  const r = await rpc('dm_start', { p_user: el.dataset.id }); go('#/messages/' + r.id);
+};
+
+// ---------- المحادثة ----------
+let dmT = null; // حالة المحادثة المفتوحة حالياً
+const dmBubble = m => m.deleted
+  ? H`<div class="dm-m ${m.mine ? 'mine' : 'theirs'} gone" data-mid="${m.id}"><div class="dm-b">حُذفت هذه الرسالة</div></div>`
+  : H`<div class="dm-m ${m.mine ? 'mine' : 'theirs'}" data-mid="${m.id}"><button type="button" class="dm-b" data-act="dmSel" aria-label="خيارات الرسالة">${m.body}<span class="dm-t">${tfm.format(new Date(m.at))}</span></button>
+    <div class="dm-acts">${m.mine ? H`<button class="btn sm bad" data-act="dmDel">حذف</button>` : H`<button class="btn sm" data-act="dmRep">${ic('flag')} إبلاغ</button>`}<button class="btn sm" data-act="dmCopy">نسخ</button></div></div>`;
+const dayChip = t => H`<div class="dm-day"><span>${dayLabel(t)}</span></div>`;
+function dmBox(T) {
+  let prev = '';
+  const parts = T.msgs.map(m => { const k = dayKey(m.at); const sep = k !== prev ? dayChip(m.at) : ''; prev = k; return H`${sep}${dmBubble(m)}`; });
+  return H`<p class="dm-note">محادثة خاصة بينكما. لا يطّلع الطاقم على رسالة إلا إذا أبلغ أحدكما عنها.</p>${T.more ? H`<div class="center"><button class="btn sm" data-act="dmOlder">عرض رسائل أقدم</button></div>` : ''}${T.msgs.length ? '' : H`<p class="muted small center" id="dm-empty" style="margin:30px 0">لا رسائل بعد. ابدأ المحادثة بتحية 👋</p>`}${parts}`;
+}
+const dmSig = t => [t.blocked_by_me, t.can_send, dmOn()].join('|');
+function dmComposer(T) {
+  const t = T.thread;
+  if (!dmOn()) return H`<div class="alert warn">المراسلة متوقفة حالياً من إدارة الموقع.</div>`;
+  if (t.blocked_by_me) return H`<div class="alert info row wrap-r"><span class="grow">حظرت هذا العضو، فلا يمكنك مراسلته.</span><button class="btn sm" data-act="dmBlock">إلغاء الحظر</button></div>`;
+  if (!t.can_send) return H`<div class="alert info">لا يمكنك مراسلة هذا العضو.</div>`;
+  return H`<form class="dm-comp" data-form="dmSend" autocomplete="off"><textarea name="body" rows="1" maxlength="2000" placeholder="اكتب رسالة…" aria-label="رسالتك" required></textarea><button class="btn primary" type="submit">إرسال</button></form>`;
+}
+const dmNear = () => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 170;
+const dmScrollEnd = () => { window.scrollTo(0, document.documentElement.scrollHeight); const p = $('#dm-pill'); if (p) p.hidden = true; };
+function autosize(ta) { ta.style.height = 'auto'; ta.style.height = Math.min(140, ta.scrollHeight + 2) + 'px'; }
+
+route('/messages/:id', async ctx => {
+  if (!UUID_RE.test(ctx.params.id)) throw mkErr('رابط غير صالح.', 'BAD_ID');
+  const d = await rpc('dm_messages', { p_thread: ctx.params.id, p_limit: 40 });
+  const T = dmT = { id: ctx.params.id, thread: d.thread, msgs: d.messages.slice(), more: d.has_more, last: d.last_seq, ctx, n: 0, busy: false };
+  const o = d.thread.other;
+  ctx.title(o.name); setUnreadDm(d.unread);
+  document.body.classList.add('chatting');
+  if (!ctx.show(H`<div class="dm-wrap"><div class="dm-head"><a class="icon-btn" href="#/messages" aria-label="رجوع إلى الرسائل">${ic('chevR')}</a>
+      <a class="row grow" href="#/user/${o.username}" style="min-width:0">${avatar(o)}<b class="dm-name">${o.name}</b>${o.role ? H`<span class="chip">${ROLE_AR[o.role]}</span>` : ''}</a>
+      <button class="icon-btn" data-act="dmMenu" aria-label="خيارات المحادثة">${ic('more')}</button></div>
+    <div class="dm-box" id="dm-box" role="log" aria-live="polite">${dmBox(T)}</div>
+    <div class="dm-foot"><button class="btn sm primary dm-pill" id="dm-pill" data-act="dmDown" hidden>رسائل جديدة ↓</button><div id="dm-comp">${dmComposer(T)}</div></div></div>`)) return;
+  dmScrollEnd();
+  const iv = setInterval(() => dmPoll(T), 4000);
+  const vis = () => { if (!document.hidden) dmPoll(T, true); };
+  const sc = () => { if (dmNear()) { const p = $('#dm-pill'); if (p) p.hidden = true; } };
+  document.addEventListener('visibilitychange', vis); window.addEventListener('scroll', sc, { passive: true });
+  onCleanup(() => { clearInterval(iv); document.removeEventListener('visibilitychange', vis); window.removeEventListener('scroll', sc); document.body.classList.remove('chatting'); if (dmT === T) dmT = null; });
+}, { auth: true });
+
+async function dmPoll(T, full) {
+  if (!T.ctx.live() || T.busy || (document.hidden && !full)) return;
+  T.busy = true;
+  try {
+    T.n++;
+    const r = (full || T.n % 5 === 0) ? await rpc('dm_messages', { p_thread: T.id, p_limit: 40 }) : await rpc('dm_messages', { p_thread: T.id, p_after: T.last, p_limit: 100 });
+    if (T.ctx.live()) dmApply(T, r);
+  } catch (e) { if (e && e.code === 'NOT_FOUND') { T.ctx.live() && go('#/messages'); } } finally { T.busy = false; }
+}
+function dmApply(T, r) {
+  const sig0 = dmSig(T.thread); T.thread = r.thread; setUnreadDm(r.unread);
+  const have = new Map(T.msgs.map(m => [m.id, m])); const fresh = []; let changed = false;
+  for (const m of r.messages) { const o = have.get(m.id); if (o) { if (o.deleted !== m.deleted) { o.deleted = m.deleted; o.body = m.body; changed = true; } } else if (m.seq > T.last) fresh.push(m); }
+  if (r.last_seq > T.last) T.last = r.last_seq;
+  if (dmSig(T.thread) !== sig0) { const c = $('#dm-comp'); if (c) c.innerHTML = String(dmComposer(T)); }
+  if (changed) dmRepaint(T);
+  if (fresh.length) dmAppend(T, fresh);
+}
+function dmRepaint(T) { const box = $('#dm-box'); if (!box) return; const y = window.scrollY, near = dmNear(); box.innerHTML = String(dmBox(T)); if (near) dmScrollEnd(); else window.scrollTo(0, y); }
+function dmAppend(T, list) {
+  const box = $('#dm-box'); if (!box) return; const near = dmNear(); let mineNew = false;
+  const em = $('#dm-empty'); if (em) em.remove();
+  let prev = T.msgs.length ? dayKey(T.msgs[T.msgs.length - 1].at) : '';
+  for (const m of list) {
+    if (T.msgs.some(x => x.id === m.id)) continue;
+    T.msgs.push(m); if (m.mine) mineNew = true; const k = dayKey(m.at);
+    box.insertAdjacentHTML('beforeend', String(H`${k !== prev ? dayChip(m.at) : ''}${dmBubble(m)}`)); prev = k;
+  }
+  if (m_last(T) > T.last) T.last = m_last(T);
+  if (near || mineNew) dmScrollEnd(); else { const p = $('#dm-pill'); if (p) p.hidden = false; }
+}
+const m_last = T => T.msgs.length ? T.msgs[T.msgs.length - 1].seq : 0;
+
+FORM.dmSend = async (f, v) => {
+  const T = dmT; if (!T || !T.ctx.live()) return; const body = (v.body || '').trim(); if (!body) return;
+  const m = await rpc('dm_send', { p_thread: T.id, p_body: body });
+  const ta = $('textarea', f); if (ta) { ta.value = ''; autosize(ta); }
+  dmAppend(T, [m]); dmScrollEnd(); if (ta) ta.focus();
+};
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+  const ta = e.target.closest && e.target.closest('form[data-form=dmSend] textarea'); if (!ta) return;
+  if (!window.matchMedia('(pointer: fine)').matches) return; // على الهاتف: Enter سطر جديد، والإرسال بالزر
+  e.preventDefault(); ta.form.requestSubmit();
+});
+document.addEventListener('input', e => { const ta = e.target.closest && e.target.closest('form[data-form=dmSend] textarea'); if (ta) autosize(ta); });
+
+ACT.dmDown = () => dmScrollEnd();
+ACT.dmSel = el => { const m = el.closest('.dm-m'), open = !m.classList.contains('sel'); $$('.dm-m.sel').forEach(x => x.classList.remove('sel')); if (open) m.classList.add('sel'); };
+const dmMsg = el => { const T = dmT; const id = el.closest('.dm-m').dataset.mid; return { T, m: T && T.msgs.find(x => x.id === id) }; };
+ACT.dmCopy = async el => { const { m } = dmMsg(el); if (!m) return; try { await navigator.clipboard.writeText(m.body || ''); toast('نُسخت الرسالة', 'ok'); } catch { toast('تعذّر النسخ', 'bad'); } };
+ACT.dmDel = async el => {
+  const { T, m } = dmMsg(el); if (!m) return;
+  if (!await confirmDlg('ستُحذف هذه الرسالة من المحادثة عند الطرفين، ويظهر مكانها أنها حُذفت.', { danger: true, ok: 'حذف الرسالة', title: 'حذف الرسالة' })) return;
+  await rpc('dm_delete_message', { p_id: m.id }); m.deleted = true; m.body = null; dmRepaint(T); toast('حُذفت الرسالة', 'ok');
+};
+ACT.dmRep = el => { const { T, m } = dmMsg(el); if (!m) return; return reportDlg('message', m.id, 'رسالة من ' + T.thread.other.name); };
+ACT.dmOlder = async el => {
+  const T = dmT; if (!T || !T.msgs.length) return;
+  const r = await rpc('dm_messages', { p_thread: T.id, p_before: T.msgs[0].seq, p_limit: 40, p_mark: false });
+  if (!T.ctx.live()) return;
+  const h0 = document.documentElement.scrollHeight, y = window.scrollY;
+  T.msgs = [...r.messages, ...T.msgs]; T.more = r.has_more; $('#dm-box').innerHTML = String(dmBox(T));
+  window.scrollTo(0, y + document.documentElement.scrollHeight - h0);
+};
+ACT.dmMenu = () => {
+  const T = dmT; if (!T) return; const o = T.thread.other;
+  modal('خيارات المحادثة', H`<div class="col"><button class="btn" data-act="dmGo" data-href="#/user/${o.username}">${ic('user')} عرض الملف الشخصي</button>
+    <button class="btn" data-act="dmClear">${ic('trash')} حذف المحادثة من عندي</button>
+    <button class="btn ${T.thread.blocked_by_me ? '' : 'bad'}" data-act="dmBlock">${ic('lock')} ${T.thread.blocked_by_me ? 'إلغاء حظر ' : 'حظر '}${o.name}</button></div>
+    <p class="hint" style="margin-top:12px">حذف المحادثة يخفيها عندك فقط. الحظر يمنع الطرفين من المراسلة حتى تلغيه.</p>`, [{ label: 'إغلاق', value: undefined }]);
+};
+ACT.dmGo = el => { closeModal(); go(el.dataset.href); };
+ACT.dmClear = async () => {
+  const T = dmT; if (!T) return; closeModal();
+  if (!await confirmDlg('ستختفي كل رسائل هذه المحادثة من عندك فقط. تبقى عند الطرف الآخر، وإن راسلك مجدداً تظهر الرسائل الجديدة.', { danger: true, ok: 'حذف من عندي', title: 'حذف المحادثة' })) return;
+  await rpc('dm_clear', { p_thread: T.id }); toast('حُذفت المحادثة من عندك', 'ok'); go('#/messages');
+};
+ACT.dmBlock = async () => {
+  const T = dmT; if (!T) return; closeModal(); const o = T.thread.other, was = T.thread.blocked_by_me;
+  if (!was && !await confirmDlg(`لن تستطيع مراسلة ${o.name} ولن يستطيع مراسلتك حتى تلغي الحظر.`, { danger: true, ok: 'حظر', title: 'حظر العضو' })) return;
+  await rpc('user_block', { p_user: o.id, p_block: !was });
+  toast(was ? 'أُلغي الحظر' : 'تم الحظر', 'ok'); await dmPoll(T, true);
+};
+
+// ---- 36_reels.js
+// ======================================================================
+//  ريلز (4.1): قصص مصوّرة من 4 إلى 5 صفحات ينشرها الأعضاء بأنفسهم.
+//  تُقلَّب بالسحب يميناً ويساراً (على طريقة المانجا: السحب لليمين = التالي).
+//  لا ذكاء اصطناعي هنا: الإشراف بالإبلاغ ثم إخفاء المراجعين.
+// ======================================================================
+const reelsEnabled = () => !(site && site.reels_enabled === false);
+const newUuid = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
+const reelUrl = p => publicUrl('reels', p);
+const reelCard = r => H`<a class="rcard" href="#/reel/${r.id}"><div class="rthumb">${r.thumb ? H`<img src="${reelUrl(r.thumb)}" alt="" loading="lazy" decoding="async" draggable="false">` : ''}<span class="rpg">${r.pages} صفحات</span>${r.status === 'hidden' ? H`<span class="rhid">مخفي</span>` : ''}</div>
+  <div class="rmeta"><b class="rt">${r.title}</b><div class="row rby">${avatar(r.author)}<span class="grow rn">${r.author.name}</span><span class="rlk">${ic('heart')} ${r.likes}</span></div></div></a>`;
+
+// ---------- القائمة ----------
+route('/reels', async ctx => {
+  const mine = ctx.q.mine === '1', sort = ctx.q.sort === 'popular' ? 'popular' : 'new', page = Math.max(1, +ctx.q.page || 1);
+  if (mine && !me) return go('#/login?next=' + encodeURIComponent(location.hash));
+  ctx.title(mine ? 'ريلاتي' : 'ريلز');
+  const d = await rpc('reel_list', { p_sort: sort, p_page: page, p_mine: mine });
+  const tab = (href, t, on) => H`<a class="chip ${on ? 'on' : ''}" href="${href}">${t}</a>`;
+  ctx.show(H`<div class="page"><div class="wrap"><div class="dash-top"><h1>${mine ? 'ريلاتي' : 'ريلز'}</h1>${d.can_post ? H`<a class="btn primary" href="#/reels/new">${ic('plus')} ريل جديد</a>` : ''}</div>
+    <p class="muted small" style="margin:6px 0 14px">قصص مصوّرة قصيرة من 4 إلى 5 صفحات. افتح أي ريل واسحب يميناً ويساراً للتقليب.</p>
+    <div class="row wrap-r" style="gap:8px;margin-bottom:14px">${tab('#/reels', 'الأحدث', !mine && sort === 'new')}${tab('#/reels?sort=popular', 'الأكثر إعجاباً', !mine && sort === 'popular')}${me ? tab('#/reels?mine=1', 'ريلاتي', mine) : ''}</div>
+    ${d.enabled === false ? empty('الريلز متوقفة حالياً', 'أوقفتها إدارة الموقع مؤقتاً.')
+      : d.items.length ? H`<div class="rgrid">${d.items.map(reelCard)}</div>${pager(page, d.total, 24, 'reelPage')}`
+        : empty(mine ? 'لم تنشر أي ريل بعد' : 'لا توجد ريلز بعد', mine || d.can_post ? 'انشر أول ريل لك من 4 إلى 5 صور.' : 'سيظهر هنا ما ينشره الأعضاء.', d.can_post ? H`<a class="btn primary" href="#/reels/new">انشر ريلاً</a>` : '')}
+  </div></div>`);
+});
+ACT.reelPage = el => { const { q } = parseHash(); q.page = el.dataset.page; go('#/reels' + qs(q)); };
+
+async function loadHomeReels(ctx) {
+  const box = $('#home-reels'); if (!box || !reelsEnabled()) return;
+  try {
+    const d = await rpc('reel_list', { p_sort: 'new', p_page: 1 });
+    if (!ctx.live() || d.enabled === false || !d.items.length) return;
+    box.innerHTML = String(H`<div class="sechead"><h2>ريلز</h2><a href="#/reels">عرض الكل</a></div><div class="rail rrail">${d.items.slice(0, 10).map(reelCard)}</div>`);
+  } catch { }
+}
+async function loadProfileReels(ctx, uid) {
+  const box = $('#u-reels'); if (!box || !reelsEnabled()) return;
+  try {
+    const d = await rpc('reel_list', { p_sort: 'new', p_author: uid, p_page: 1 });
+    if (!ctx.live() || d.enabled === false || !d.items.length) return;
+    box.innerHTML = String(H`<div class="sechead"><h2>ريلز (${d.total})</h2></div><div class="rail rrail">${d.items.slice(0, 12).map(reelCard)}</div>`);
+  } catch { }
+}
+
+// ---------- نشر ريل جديد ----------
+let RN = null; // حالة شاشة النشر
+route('/reels/new', async ctx => {
+  ctx.title('ريل جديد');
+  if (!reelsEnabled()) return ctx.show(H`<div class="page"><div class="wrap">${empty('الريلز متوقفة حالياً', 'أوقفتها إدارة الموقع مؤقتاً.', H`<a class="btn" href="#/">الرئيسية</a>`)}</div></div>`);
+  if (!me.can_post_reels) return ctx.show(H`<div class="page"><div class="wrap">${empty('النشر غير متاح لك الآن', 'النشر في الريلز مقتصر حالياً على الناشرين.', me.role === 'user' ? H`<a class="btn primary" href="#/become-publisher">كيف أصبح ناشراً؟</a>` : H`<a class="btn" href="#/reels">رجوع</a>`)}</div></div>`);
+  RN = { pages: [], work: 0, publishing: false };
+  leaveGuard = () => RN && !RN.publishing && RN.pages.length > 0;
+  if (!ctx.show(H`<div class="page"><div class="wrap" style="max-width:760px"><a class="muted small" href="#/reels">← الريلز</a><h1 style="margin-top:6px">ريل جديد</h1>
+    <form class="panel" data-form="reelPub" autocomplete="off" style="margin-top:12px">
+      <div class="field"><label for="rt1">العنوان</label><input id="rt1" name="title" maxlength="80" required placeholder="عنوان قصير للريل"></div>
+      <div class="field"><label for="rc1">وصف (اختياري)</label><textarea id="rc1" name="caption" maxlength="300" rows="2" placeholder="سطر أو سطران عن الريل"></textarea></div>
+      <div class="lbl" style="margin:6px 0">صفحات الريل <span class="muted small" id="rcount"></span></div>
+      <label class="drop" id="rdrop" for="rpf" style="display:block">اضغط لاختيار الصور أو اسحبها هنا<br><span class="hint">من 4 إلى 5 صور. الصفحة الأولى هي الغلاف. يمكنك تغيير الترتيب بالأسهم.</span></label>
+      <input type="file" id="rpf" accept="image/*" multiple style="display:none" data-file="reelpages">
+      <div class="pgs" id="rpgs"></div>
+      <div id="rprog" hidden style="margin:10px 0"><div class="row"><div class="bar"><i style="width:0"></i></div><span class="muted small" id="rprogt"></span></div></div>
+      <div class="row wrap-r" style="margin-top:12px"><button type="button" class="btn" data-act="reelPreview" id="rprev" disabled>${ic('play')} معاينة</button><button class="btn primary" type="submit" id="rsub" disabled>نشر الريل</button></div>
+      <p class="hint" style="margin-top:10px">تُصغَّر الصور تلقائياً. بالنشر تؤكد أن المحتوى لك ولا يخالف قواعد الموقع. يستطيع أي عضو الإبلاغ عن الريل ويستطيع المراجعون إخفاءه.</p>
+    </form></div></div>`)) return;
+  paintReelPages();
+  const drop = $('#rdrop');
+  ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop', e => addReelFiles(e.dataTransfer.files));
+  onCleanup(() => { if (RN) RN.pages.forEach(p => URL.revokeObjectURL(p.url)); RN = null; });
+}, { auth: true });
+
+document.addEventListener('change', e => { const el = e.target.closest('[data-file="reelpages"]'); if (!el || !el.files.length) return; const fl = Array.from(el.files); el.value = ''; addReelFiles(fl); });
+const rcollator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
+async function addReelFiles(files) {
+  const S = RN; if (!S || S.publishing) return;
+  let fl = Array.from(files).filter(f => /^image\//.test(f.type || '')).sort((a, b) => rcollator.compare(a.name, b.name));
+  if (!fl.length) return toast('اختر ملفات صور (JPG أو PNG أو WebP).', 'bad');
+  const room = 5 - S.pages.length - S.work;
+  if (room <= 0) return toast('الحد الأقصى 5 صور. احذف صورة لتضيف غيرها.', 'bad');
+  if (fl.length > room) { toast(`الحد الأقصى 5 صور؛ أُضيف أول ${room} فقط.`, 'bad'); fl = fl.slice(0, room); }
+  S.work += fl.length; paintReelPages();
+  for (const f of fl) {
+    try {
+      const img = await processImage(f, { maxW: 1080, quality: .84, maxBytes: 900000 });
+      if (RN !== S) return;
+      S.pages.push({ key: rid(), blob: img.blob, w: img.w, h: img.h, ext: img.ext, url: URL.createObjectURL(img.blob) });
+    } catch (e) { toast(e.message || 'تعذّرت معالجة الصورة.', 'bad'); }
+    S.work--; if (RN === S) paintReelPages();
+  }
+}
+function paintReelPages() {
+  const S = RN, box = $('#rpgs'); if (!S || !box) return; const n = S.pages.length;
+  box.innerHTML = String(H`${S.pages.map((p, i) => H`<div class="pgt" data-key="${p.key}"><div class="img" style="background-image:url('${p.url}')"></div><span class="no">${i + 1}</span>
+    <div class="ctl"><button type="button" data-act="rpUp" aria-label="تقديم" ${i === 0 ? 'disabled' : ''}>${ic('chevR')}</button><button type="button" class="x" data-act="rpDel" aria-label="حذف الصورة">${ic('trash')}</button><button type="button" data-act="rpDown" aria-label="تأخير" ${i === n - 1 ? 'disabled' : ''}>${ic('chevL')}</button></div></div>`)}${S.work > 0 ? H`<div class="pgt"><div class="img">جارٍ التجهيز…</div></div>` : ''}`);
+  const total = n, okN = total >= 4 && total <= 5 && S.work === 0;
+  const c = $('#rcount'); if (c) c.textContent = `(${total} من 5)` + (total < 4 ? ' — أضف ' + (4 - total) + ' على الأقل' : '');
+  const sub = $('#rsub'), pv = $('#rprev'); if (sub) sub.disabled = !okN || S.publishing; if (pv) pv.disabled = total < 1 || S.work > 0;
+}
+const rpIdx = el => RN.pages.findIndex(p => p.key === el.closest('.pgt').dataset.key);
+ACT.rpUp = el => { const i = rpIdx(el); if (i > 0) { [RN.pages[i - 1], RN.pages[i]] = [RN.pages[i], RN.pages[i - 1]]; paintReelPages(); } };
+ACT.rpDown = el => { const i = rpIdx(el); if (i >= 0 && i < RN.pages.length - 1) { [RN.pages[i + 1], RN.pages[i]] = [RN.pages[i], RN.pages[i + 1]]; paintReelPages(); } };
+ACT.rpDel = el => { const i = rpIdx(el); if (i < 0) return; URL.revokeObjectURL(RN.pages[i].url); RN.pages.splice(i, 1); paintReelPages(); };
+ACT.reelPreview = () => {
+  if (!RN || !RN.pages.length) return;
+  const pv = reelViewerHtml(RN.pages.map(p => ({ src: p.url })), 'pv');
+  modal('معاينة الريل', H`<div class="rv-pv" id="rv-pv">${pv}</div><p class="hint" style="margin-top:8px">هكذا سيراه الأعضاء: اسحب يميناً ويساراً أو اضغط الأسهم.</p>`, [{ label: 'إغلاق', value: undefined }]);
+  mountReelViewer($('#rv-pv'), { n: RN.pages.length, inModal: true });
+};
+FORM.reelPub = async (f, v) => {
+  const S = RN; if (!S || S.publishing) return;
+  const title = (v.title || '').trim(); if (title.length < 2) throw mkErr('اكتب عنواناً للريل (حرفان على الأقل).', 'BAD_TITLE');
+  if (S.pages.length < 4 || S.pages.length > 5) throw mkErr('الريل يتكوّن من 4 إلى 5 صور.', 'BAD_PAGES');
+  S.publishing = true; paintReelPages();
+  const id = newUuid(), up = [], bar = $('#rprog'), fill = $('#rprog .bar i'), tx = $('#rprogt'); if (bar) bar.hidden = false;
+  try {
+    for (let i = 0; i < S.pages.length; i++) {
+      const p = S.pages[i], path = `${me.id}/${id}-${i + 1}.${p.ext}`;
+      if (tx) tx.textContent = `رفع الصورة ${i + 1} من ${S.pages.length}`;
+      await uploadRetry('reels', path, p.blob, fr => { if (fill) fill.style.width = Math.round(((i + fr) / S.pages.length) * 100) + '%'; });
+      up.push({ path, w: p.w, h: p.h, bytes: p.blob.size });
+    }
+    if (fill) fill.style.width = '100%'; if (tx) tx.textContent = 'جارٍ النشر…';
+    await rpc('reel_publish', { p: { id, title, caption: (v.caption || '').trim(), pages: up } });
+  } catch (e) {
+    S.publishing = false; if (bar) bar.hidden = true; paintReelPages();
+    storageRemove('reels', up.map(x => x.path)); // لا نترك ملفات يتيمة
+    throw e;
+  }
+  leaveGuard = null; toast('نُشر الريل', 'ok'); go('#/reel/' + id);
+};
+
+// ---------- المشاهدة ----------
+// اتجاه التقليب (واجهة عربية): التالي على اليسار. السحب لليمين أو الضغط على النصف الأيسر = التالي.
+function reelViewerHtml(pages, tag) {
+  const N = pages.length;
+  return H`<div class="rv-in" data-rv="${tag}"><div class="rv-seg">${pages.map((_, k) => H`<i data-k="${k}"></i>`)}</div>
+    <div class="rv-stage" tabindex="0" aria-roledescription="معرض صور" aria-label="صفحات الريل">${pages.map((p, k) => H`<div class="rv-sl" data-k="${k}" ${k < 2 ? '' : raw('data-lazy="1"')}><img ${k < 2 ? H`src="${p.src}"` : H`data-src="${p.src}"`} alt="الصفحة ${k + 1} من ${N}" draggable="false"></div>`)}<div class="rv-sl rv-end" data-k="${N}"><div class="rv-endbox" id="rv-endbox-${tag}"></div></div></div>
+    <button type="button" class="rv-nav prev" data-act="rvPrev" aria-label="الصفحة السابقة">${ic('chevR')}</button><button type="button" class="rv-nav next" data-act="rvNext" aria-label="الصفحة التالية">${ic('chevL')}</button>
+    <div class="rv-pos" aria-live="polite"></div></div>`;
+}
+// يربط السحب والضغط والأسهم بمكوّن العرض. يعيد كائناً فيه go/get/destroy
+function mountReelViewer(root, { n, onChange, inModal }) {
+  const rv = $('.rv-in', root), stage = $('.rv-stage', rv), sl = $$('.rv-sl', rv), segs = $$('.rv-seg i', rv), N = n + 1; // الشريحة الأخيرة = شاشة النهاية
+  let c = 0, sx = 0, sy = 0, st = 0, dx = 0, down = false, drag = false, pid = null;
+  rv._api = { go: k => go2(k), get: () => c, N };
+  const place = d => sl.forEach((el, k) => { el.style.transform = `translateX(calc(${-(k - c) * 100}% + ${d}px))`; el.setAttribute('aria-hidden', k === c ? 'false' : 'true'); });
+  const load = k => { const el = sl[k]; if (!el) return; const im = $('img[data-src]', el); if (im) { im.src = im.dataset.src; im.removeAttribute('data-src'); } };
+  const ui = () => {
+    segs.forEach((s, k) => s.classList.toggle('on', c > k || c === n));
+    $('.rv-nav.prev', rv).disabled = c <= 0; $('.rv-nav.next', rv).disabled = c >= N - 1;
+    const pos = $('.rv-pos', rv); if (pos) pos.textContent = c < n ? `صفحة ${c + 1} من ${n}` : 'نهاية الريل';
+    [c - 1, c, c + 1, c + 2].forEach(load);
+    if (onChange) onChange(c, N);
+  };
+  function go2(k) { c = Math.max(0, Math.min(N - 1, k)); place(0); ui(); }
+  const next = () => go2(c + 1), prev = () => go2(c - 1);
+  rv._next = next; rv._prev = prev;
+  stage.addEventListener('pointerdown', e => { if (e.target.closest('button,a,input,textarea')) return; if (e.pointerType === 'mouse' && e.button !== 0) return; down = true; drag = false; sx = e.clientX; sy = e.clientY; st = performance.now(); dx = 0; pid = e.pointerId; });
+  stage.addEventListener('pointermove', e => {
+    if (!down || e.pointerId !== pid) return; const mx = e.clientX - sx, my = e.clientY - sy;
+    if (!drag) { if (Math.abs(mx) > 10 && Math.abs(mx) > Math.abs(my)) { drag = true; try { stage.setPointerCapture(pid); } catch { } rv.classList.add('drag'); } else return; }
+    dx = mx; if ((dx > 0 && c >= N - 1) || (dx < 0 && c <= 0)) dx *= .25; // مقاومة عند الطرفين
+    place(dx);
+  });
+  const end = e => {
+    if (!down || (e && e.pointerId !== pid)) return; down = false; rv.classList.remove('drag');
+    const dt = performance.now() - st, ex = e && e.clientX != null ? e.clientX : sx, ey = e && e.clientY != null ? e.clientY : sy;
+    if (drag) {
+      drag = false; const w = stage.clientWidth || 300, v = Math.abs(dx) / Math.max(dt, 1);
+      if (e && e.type !== 'pointercancel' && (Math.abs(dx) > w * .18 || (v > .45 && Math.abs(dx) > 24))) go2(dx > 0 ? c + 1 : c - 1); else place(0);
+      dx = 0; return;
+    }
+    if (e && e.type === 'pointerup' && Math.abs(ex - sx) < 10 && Math.abs(ey - sy) < 10 && dt < 600) {
+      const r = stage.getBoundingClientRect(); ((ex - r.left) < r.width / 2) ? next() : prev();
+    }
+  };
+  stage.addEventListener('pointerup', end); stage.addEventListener('pointercancel', end);
+  stage.addEventListener('keydown', e => {
+    if (e.key === 'ArrowLeft') { e.preventDefault(); next(); } else if (e.key === 'ArrowRight') { e.preventDefault(); prev(); }
+    else if (e.key === 'Home') { e.preventDefault(); go2(0); } else if (e.key === 'End') { e.preventDefault(); go2(N - 1); }
+  });
+  go2(0);
+  return rv._api;
+}
+const rvOf = el => { const r = el.closest('.rv-in'); return r; };
+ACT.rvNext = el => { const r = rvOf(el); if (r && r._next) r._next(); };
+ACT.rvPrev = el => { const r = rvOf(el); if (r && r._prev) r._prev(); };
+
+route('/reel/:id', async ctx => {
+  if (!UUID_RE.test(ctx.params.id)) throw mkErr('رابط غير صالح.', 'BAD_ID');
+  const r = await rpc('reel_get', { p_id: ctx.params.id });
+  if (!r) return ctx.show(H`<div class="page"><div class="wrap">${empty('الريل غير متاح', 'قد يكون محذوفاً أو مخفياً.', H`<a class="btn primary" href="#/reels">كل الريلز</a>`)}</div></div>`);
+  ctx.title(r.title);
+  const pages = r.pages_list.map(p => ({ src: reelUrl(p.path) })), n = pages.length;
+  const V = { r, liked: !!r.liked, likes: r.likes };
+  document.body.classList.add('reading');
+  const hidden = r.status === 'hidden';
+  if (!ctx.show(H`<div class="rv" id="rv-page"><div class="rv-col">${reelViewerHtml(pages, 'pg')}
+    <div class="rv-top"><a class="rv-x" href="#/reels" aria-label="إغلاق">${ic('x')}</a><a class="row grow rv-au" href="#/user/${r.author.username}" style="min-width:0">${avatar(r.author)}<div style="min-width:0"><b class="rv-an">${r.author.name}</b><div class="rv-ag">${ago(r.at)}</div></div></a><button class="rv-x" data-act="reelMenu" aria-label="خيارات الريل">${ic('more')}</button></div>
+    ${hidden ? H`<div class="rv-hid">هذا الريل مخفي عن الزوار.${r.hidden_reason ? ' السبب: ' + r.hidden_reason : ''}</div>` : ''}
+    <div class="rv-bot"><div class="rv-tt"><b>${r.title}</b>${r.caption ? H`<div class="rv-cp">${r.caption}</div>` : ''}</div>
+      <div class="rv-acts"><button class="rv-like ${V.liked ? 'on' : ''}" data-act="reelLike" aria-pressed="${V.liked}" aria-label="إعجاب">${ic('heart')}<span id="rv-lk">${V.likes}</span></button><span class="rv-st" title="المشاهدات">${ic('eye')} <span id="rv-vw">${r.views}</span></span><span class="sp"></span><button class="rv-x" data-act="reelShare" aria-label="مشاركة الرابط">${ic('link')}</button></div></div>
+  </div></div>`)) return;
+  const root = $('#rv-page'); reelCur = V;
+  const paintEnd = () => { const b = $('#rv-endbox-pg'); if (!b || b.dataset.done) return; b.dataset.done = '1'; b.innerHTML = String(H`<b>انتهى الريل</b><div class="row wrap-r" style="justify-content:center;margin-top:14px"><button class="btn" data-act="rvAgain">إعادة</button><a class="btn primary" href="#/reels">ريلز أخرى</a></div>`); };
+  const api = mountReelViewer(root, { n, onChange: c => { if (c === n) paintEnd(); } });
+  ACT.rvAgain = () => api.go(0);
+  $('.rv-stage', root).focus({ preventScroll: true });
+  const key = e => { if (e.key === 'Escape' && !modalEl) go('#/reels'); };
+  document.addEventListener('keydown', key);
+  const tv = setTimeout(() => { if (ctx.live() && !hidden) rpc('reel_view', { p_id: r.id }).catch(() => { }); }, 1500);
+  onCleanup(() => { document.removeEventListener('keydown', key); clearTimeout(tv); reelCur = null; });
+});
+let reelCur = null;
+ACT.reelLike = async el => {
+  const V = reelCur; if (!V) return; if (!me) return go('#/login?next=' + encodeURIComponent(location.hash));
+  if (V.r.status === 'hidden') return toast('الريل مخفي، لا يمكن الإعجاب به.', 'bad');
+  const want = !V.liked; V.liked = want; V.likes += want ? 1 : -1; paintLike(el);
+  try { const x = await rpc('reel_like', { p_id: V.r.id, p_like: want }); if (x && typeof x.likes === 'number') { V.likes = x.likes; V.liked = !!x.liked; paintLike($('.rv-like')); } }
+  catch (e) { V.liked = !want; V.likes += want ? -1 : 1; paintLike($('.rv-like')); throw e; }
+};
+function paintLike(b) { const V = reelCur; if (!V || !b) return; b.classList.toggle('on', V.liked); b.setAttribute('aria-pressed', String(V.liked)); const s = $('#rv-lk'); if (s) s.textContent = V.likes; }
+ACT.reelShare = async () => {
+  const V = reelCur; if (!V) return; const url = location.href.split('#')[0] + '#/reel/' + V.r.id;
+  if (navigator.share) { try { await navigator.share({ title: V.r.title, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(url); toast('نُسخ رابط الريل', 'ok'); } catch { toast(url); }
+};
+ACT.reelMenu = () => {
+  const V = reelCur; if (!V) return; const r = V.r, staff = me && (me.role === 'reviewer' || me.role === 'owner'), mine = me && r.mine;
+  modal('خيارات الريل', H`<div class="col">
+    ${!mine ? H`<button class="btn" data-act="reelReport">${ic('flag')} إبلاغ عن الريل</button>` : ''}
+    ${staff ? (r.status === 'hidden' ? H`<button class="btn" data-act="reelUnhide">إظهار الريل</button>` : H`<button class="btn bad" data-act="reelHide">إخفاء الريل</button>`) : ''}
+    ${mine || (me && me.role === 'owner') ? H`<button class="btn bad" data-act="reelDelete">${ic('trash')} حذف الريل نهائياً</button>` : ''}
+    <button class="btn" data-act="reelShare">${ic('link')} نسخ الرابط</button></div>`, [{ label: 'إغلاق', value: undefined }]);
+};
+ACT.reelReport = () => { const V = reelCur; if (!V) return; closeModal(); if (!me) return go('#/login?next=' + encodeURIComponent(location.hash)); return reportDlg('reel', V.r.id, V.r.title); };
+ACT.reelHide = async () => {
+  const V = reelCur; if (!V) return; closeModal();
+  const x = await askText('إخفاء الريل', { label: 'سبب الإخفاء (يصل صاحب الريل)', min: 5, ok: 'إخفاء', danger: true }); if (!x) return;
+  await rpc('reel_hide', { p_id: V.r.id, p_reason: x.text }); toast('أُخفي الريل', 'ok'); render();
+};
+ACT.reelUnhide = async () => { const V = reelCur; if (!V) return; closeModal(); await rpc('reel_unhide', { p_id: V.r.id }); toast('أُعيد إظهار الريل', 'ok'); render(); };
+ACT.reelDelete = async () => {
+  const V = reelCur; if (!V) return; closeModal();
+  if (!await confirmDlg('سيُحذف الريل وصوره نهائياً ولا يمكن التراجع.', { danger: true, ok: 'حذف الريل', title: 'حذف الريل' })) return;
+  const out = await rpc('reel_delete', { p_id: V.r.id });
+  await storageRemove('reels', (out && out.paths) || []);
+  toast('حُذف الريل', 'ok'); go(V.r.mine ? '#/reels?mine=1' : '#/reels');
+};
 
 // ---- 40_publisher.js
 // ======================================================================
@@ -1357,7 +2042,7 @@ const lastEvent = (hist, ...evs) => (hist || []).find(h => evs.includes(h.event)
 
 route('/dash', async ctx => {
   ctx.title('لوحة الناشر');
-  const d = await rpc('pub_dashboard'); const s = d.stats;
+  const d = await rpc('pub_dashboard'); const s = d.stats; aiResume();
   const att = d.mangas.filter(m => ['changes_requested'].includes(m.status) || (m.status === 'archived' && m.archive_kind === 'rejected') || m.pending_reason_chapters > 0);
   const tr = d.trust || 'white', rv = d.review || {};
   ctx.show(H`<div class="page"><div class="wrap">
@@ -1397,7 +2082,7 @@ async function mangaEditor(ctx, id) {
   ctx.show(H`<div class="page"><div class="wrap">
     <a class="muted small" href="#/dash">← لوحة الناشر</a>
     <div class="dash-top" style="margin-top:6px"><h1>${id ? m.title : 'مانجا جديدة'}</h1>${id ? stChip(st) : ''}</div>
-    ${st === 'pending' ? H`<div class="alert info">هذه المانجا قيد المراجعة. لا يمكن تعديلها حتى يصدر القرار، وسيصلك إشعار.</div>` : ''}
+    ${st === 'pending' ? H`<div class="alert info">هذه المانجا قيد المراجعة. لا يمكن تعديلها حتى يصدر القرار، وسيصلك إشعار.${d && d.ai_busy ? ' يجري الآن فحص آلي سريع، وقد تُنشر مباشرة إن اجتازته.' : ''}</div>` : ''}
     ${st === 'changes_requested' ? H`<div class="alert info"><b>طلب المراجعون تعديلاً:</b> ${mreason ? mreason.reason : ''}<div class="small muted">عدّل ما طُلب ثم أعد الإرسال.</div></div>` : ''}
     ${st === 'archived' && m.archive_kind === 'rejected' ? H`<div class="alert bad"><b>رُفضت هذه المانجا:</b> ${m.archive_reason || (mreason && mreason.reason) || ''}<div class="small muted">وُضعت في الأرشيف وهي مخفية عن الزوار. يمكنك تعديلها وإعادة إرسالها للمراجعة.</div></div>` : ''}
     ${st === 'archived' && m.archive_kind !== 'rejected' ? H`<div class="alert bad"><b>هذه المانجا في الأرشيف:</b> ${m.archive_reason || ''}</div>` : ''}
@@ -1466,7 +2151,7 @@ FORM.saveManga = async (f, v) => {
 ACT.submitManga = async () => {
   if (ME.dirty && !await confirmDlg('لديك تغييرات غير محفوظة لن تُرسل. احفظها أولاً.', { ok: 'متابعة بدونها', title: 'تغييرات غير محفوظة' })) return;
   if (!await confirmDlg('سيُرسل العمل وكل فصوله الجاهزة للمراجعة، ولن تستطيع تعديله حتى يصدر القرار.', { ok: 'أرسل للمراجعة', title: 'إرسال للمراجعة' })) return;
-  await rpc('pub_submit_manga', { p_id: ME.id }); toast('أُرسلت المانجا للمراجعة', 'ok'); ME.dirty = false; render();
+  const r = await rpc('pub_submit_manga', { p_id: ME.id }); aiAfterSubmit(r); toast(r && r.status === 'approved' ? 'اجتازت المانجا المراجعة ونُشرت' : 'أُرسلت المانجا للمراجعة', 'ok'); ME.dirty = false; render();
 };
 ACT.deleteManga = async () => {
   if (!await confirmDlg('المسودة الفارغة تُحذف نهائياً، وما سبق إرساله ينتقل للأرشيف ويُخفى عن الزوار. هل تريد المتابعة؟', { danger: true, ok: 'متابعة', title: 'حذف المانجا' })) return;
@@ -1509,7 +2194,7 @@ route('/dash/chapter/:id', async ctx => {
   ctx.show(H`<div class="page"><div class="wrap">
     <a class="muted small" href="#/dash/manga/${m.id}">← ${m.title}</a>
     <div class="dash-top" style="margin-top:6px"><h1>فصل ${numStr(ch.number)}${ch.title && ch.title !== 'الفصل ' + numStr(ch.number) ? ' — ' + ch.title : ''}</h1>${stChip(ch.status)}</div>
-    ${ch.status === 'pending' ? H`<div class="alert info">هذا الفصل قيد المراجعة ولا يمكن تعديله الآن.</div>` : ''}
+    ${ch.status === 'pending' ? H`<div class="alert info">هذا الفصل قيد المراجعة ولا يمكن تعديله الآن.${ch.ai_busy ? ' يجري الآن فحص آلي سريع، وقد يُنشر مباشرة إن اجتازه.' : ''}</div>` : ''}
     ${['changes_requested', 'rejected'].includes(ch.status) ? H`<div class="alert ${ch.status === 'rejected' ? 'bad' : 'info'}"><b>${ch.status === 'rejected' ? 'رُفض هذا الفصل' : 'طُلب تعديل'}:</b> ${ch.reason || (lastRej && lastRej.reason) || ''}<div class="small muted">عدّل الصفحات أو البيانات ثم أعد الإرسال.</div></div>` : ''}
     ${ch.status === 'published' ? H`<div class="alert ok">منشور. <a href="#/read/${ch.id}"><u>قراءة</u></a></div>` : ''}
     ${m.status === 'archived' ? H`<div class="alert bad">المانجا في الأرشيف.</div>` : ''}
@@ -1609,7 +2294,7 @@ ACT.submitChapter = async () => {
   const form = $('form[data-form=saveChapter]'); const v = formVals(form);
   await rpc('pub_save_chapter', { p: { id: CE.id, number: +v.number, title: v.title, language: v.language } });
   await savePagesNow();
-  const r = await rpc('pub_submit_chapter', { p_id: CE.id });
+  const r = await rpc('pub_submit_chapter', { p_id: CE.id }); aiAfterSubmit(r);
   toast(r.status === 'published' ? 'نُشر الفصل مباشرة (ناشر موثوق)' : 'أُرسل الفصل للمراجعة', 'ok'); const mid = CE.manga.id; CE.dirty = false; go('#/dash/manga/' + mid);
 };
 ACT.previewChapter = async el => { if (CE.dirty || CE.tiles.some(t => !CE.saved.has(t.path))) { if (CE.tiles.some(t => t.state === 'busy')) throw mkErr('انتظر اكتمال الرفع.', 'BUSY'); await savePagesNow(); } go('#/read/' + CE.id); };
@@ -1619,25 +2304,211 @@ ACT.deleteChapter = async () => {
   const mid = CE.manga.id; CE.dirty = false; CE.tiles.forEach(t => t.state = 'ready'); toast('تم الحذف', 'ok'); go('#/dash/manga/' + mid);
 };
 
+// ---- 45_ai.js
+// ======================================================================
+//  فحص المانجا بالذكاء الاصطناعي (4.1)
+//  - يُشغَّل من متصفح الناشر بعد الإرسال: دالة Edge اسمها ai-check تحمّل الصور وتسأل Gemini وتسجّل النتيجة.
+//  - الناشر لا يرى أسباب الفحص أبداً (لا يستطيع إعادة صياغة عمله ليتجاوزه)، بل يعرف فقط أنه انتهى.
+//  - المراجعون يرون الأسباب والصفحات المعلّمة، وتصلهم ملاحظات حتى على ما نُشر تلقائياً.
+//  - إن لم تُضبط الدالة أو المفتاح تنتهي الفحوص بـ «لم يُفحص» ويبقى العمل للمراجعة اليدوية كما كان.
+// ======================================================================
+const AI_URL = '/functions/v1/ai-check';
+const AI_STATE_AR = { queued: 'بانتظار الفحص', checking: 'قيد الفحص', passed: 'سليم', flagged: 'مشتبه به', error: 'تعذّر الفحص', skipped: 'لم يُفحص' };
+const AI = { queue: [], busy: false, failed: new Map(), seen: new Set(), bar: null, hideT: 0, lastResume: 0, publisherIds: new Set(), total: 0, done: 0 };
+
+const aiStaff = () => !!(me && (me.role === 'reviewer' || me.role === 'owner'));
+const aiCanRun = () => !!(me && ['publisher', 'reviewer', 'owner'].includes(me.role)) && CONFIGURED;
+
+function aiBar(text, { busy = true, ms = 0 } = {}) {
+  if (!AI.bar) { AI.bar = document.createElement('div'); AI.bar.className = 'ai-run'; AI.bar.setAttribute('role', 'status'); AI.bar.setAttribute('aria-live', 'polite'); document.body.appendChild(AI.bar); }
+  clearTimeout(AI.hideT);
+  AI.bar.innerHTML = String(H`<div class="row" style="gap:10px">${busy ? spinner() : ic('ai')}<div class="grow small">${text}</div></div>`);
+  AI.bar.hidden = false;
+  if (ms) AI.hideT = setTimeout(() => { if (AI.bar) AI.bar.hidden = true; }, ms);
+}
+const aiBarHide = () => { clearTimeout(AI.hideT); if (AI.bar) AI.bar.hidden = true; };
+
+// يشغّل فحصاً واحداً حتى ينتهي. يعيد حالة نهائية أو 'unreachable' إن لم تُجب الدالة.
+async function aiRunOne(id) {
+  let fails = 0;
+  for (let i = 0; i < 40; i++) {
+    let r = null;
+    try {
+      const token = await authToken(); if (!token) return 'unreachable';
+      r = await rawFetch('POST', AI_URL, { body: { action: 'run', check_id: id }, token, timeout: 110000 });
+    } catch { r = null; }
+    if (r && r.status === 401 && fails === 0) { fails++; if (session) session.expires_at = 0; try { await refreshSession(); } catch { } continue; }
+    const b = r && r.body;
+    if (!r || !r.ok || !b || typeof b !== 'object' || b.ok === false) {
+      // الدالة غير منشورة (404) أو تعطّلت: لا نعيد المحاولة كثيراً، يبقى العمل للمراجعة اليدوية
+      if (r && (r.status === 403 || r.status === 404)) return 'unreachable';
+      if (++fails >= 3) return 'unreachable';
+      await sleep(2500 * fails); continue;
+    }
+    fails = 0;
+    if (b.done) return b.state || 'error';
+    await sleep(Math.min(30, Math.max(1, +b.retry_after || 2)) * 1000);
+  }
+  return 'unreachable';
+}
+
+// يضيف فحوصاً لطابور المتصفح. opts.mine: العمل عمل هذا المستخدم (يُخبَر بالنتيجة بلا أسباب). opts.quiet: بلا شريط.
+async function aiRunChecks(ids, opts = {}) {
+  if (!aiCanRun()) return;
+  const now = Date.now();
+  ids = [...new Set(ids || [])].filter(x => UUID_RE.test(x) && !AI.seen.has(x) && !(AI.failed.get(x) > now - 600000));
+  if (!ids.length) return;
+  // لا نشغّل إلا ما ما زال ينتظر (فحص سابق لنفس المحتوى قد يكون منتهياً)
+  try { const st = await rpc('ai_status', { p_ids: ids }); ids = (st || []).filter(s => s.busy).map(s => s.id); } catch { return; }
+  ids.forEach(x => { AI.seen.add(x); AI.queue.push({ id: x, mine: !!opts.mine, quiet: !!opts.quiet }); });
+  AI.total += ids.length;
+  if (!AI.busy) aiWorker();
+}
+async function aiWorker() {
+  AI.busy = true; const finished = [];
+  try {
+    while (AI.queue.length) {
+      const it = AI.queue.shift();
+      if (!it.quiet) aiBar(`جارٍ فحص العمل آلياً قبل المراجعة… (${AI.done + 1} من ${AI.total}). يمكنك متابعة التصفح.`);
+      const s = await aiRunOne(it.id);
+      if (s === 'unreachable') AI.failed.set(it.id, Date.now()); AI.seen.delete(it.id);
+      AI.done++; finished.push({ ...it, state: s });
+      aiRefreshView();
+    }
+  } finally { AI.busy = false; }
+  const mine = finished.filter(x => x.mine);
+  AI.total = 0; AI.done = 0;
+  if (mine.length) {
+    let msg = 'اكتمل الفحص الآلي. عملك بانتظار مراجعة الفريق.';
+    try {
+      const st = await rpc('ai_status', { p_ids: mine.map(x => x.id) });
+      if ((st || []).some(s => s.outcome === 'approved' || s.outcome === 'published')) msg = 'اجتاز عملك الفحص الآلي ونُشر.';
+    } catch { }
+    aiBar(msg, { busy: false, ms: 7000 });
+  } else aiBarHide();
+  if (me) { try { const m = await rpc('my_profile'); if (m && me) { me = m; chrome(); } } catch { } }
+  aiRefreshView();
+}
+// يحدّث الصفحة الحالية إن كانت تعرض حالة الأعمال، دون المساس بما يكتبه المستخدم
+let aiRefreshT = 0;
+function aiRefreshView() {
+  clearTimeout(aiRefreshT);
+  aiRefreshT = setTimeout(() => {
+    const h = location.hash || '';
+    if (!/^#\/(dash|review)/.test(h) || modalEl || (typeof leaveGuard === 'function' && leaveGuard())) return;
+    if (/^#\/dash\/(manga|chapter)\/new/.test(h)) return;
+    if (document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
+    render();
+  }, 600);
+}
+// فحوص معلّقة (أُغلقت الصفحة قبل نهايتها): تُستأنف عند فتح الموقع
+async function aiResume() {
+  if (!aiCanRun() || Date.now() - AI.lastResume < 60000) return; AI.lastResume = Date.now();
+  try {
+    const t = await rpc('ai_todo'); if (!t || !t.length) return;
+    aiRunChecks(t.map(x => x.id), { quiet: aiStaff(), mine: !aiStaff() });
+  } catch { }
+}
+// بعد إرسال مانجا/فصل: r.ai = معرّفات الفحوص
+function aiAfterSubmit(r) { if (r && r.ai && r.ai.length) aiRunChecks(r.ai, { mine: true }); }
+
+// ---------- عرض النتائج للمراجعين ----------
+const aiChip = b => {
+  if (!b || !b.state || b.state === 'none') return '';
+  const s = b.state, n = b.notes || 0;
+  const cls = s === 'passed' ? 'clean' : s === 'flagged' ? 'flagged' : (s === 'queued' || s === 'checking') ? 'busy' : '';
+  const t = s === 'passed' ? 'سليم بنظر الذكاء' : s === 'flagged' ? 'احتجزه الذكاء الاصطناعي' : AI_STATE_AR[s] || s;
+  return H`<span class="ai-chip ${cls}">${ic('ai')} ${t}</span>${s === 'passed' && n ? H` <span class="ai-chip notes">${n} ${n === 1 ? 'ملاحظة' : 'ملاحظات'}</span>` : ''}`;
+};
+// urls: روابط موقّعة لصفحات الفصل. للمانجا يكون المسار غلافاً في الحاوية العامة.
+function aiPanel(a, { type, id, urls = {} }) {
+  if (!a) return '';
+  const st = a.state || 'none', busy = st === 'queued' || st === 'checking';
+  const flagged = (a.pages || []).filter(p => p.flag), noted = (a.pages || []).filter(p => !p.flag && p.note);
+  const src = p => p.path ? (type === 'chapter' ? urls[p.path] : publicUrl('covers', p.path)) : '';
+  const pg = p => H`<div class="aip"><div class="thumbs">${src(p) ? H`<img src="${src(p)}" alt="" loading="lazy" data-act="lightbox" data-src="${src(p)}">` : ''}</div><div class="small"><b>${type === 'chapter' ? 'صفحة ' + p.i : 'الغلاف'}</b>${p.note ? ': ' + p.note : ''}</div></div>`;
+  return H`<div class="ai-panel ${st === 'flagged' ? 'flagged' : ''}"><h3>${ic('ai')} فحص الذكاء الاصطناعي ${aiChip({ state: st, notes: (a.notes || []).length })}</h3>
+    ${st === 'none' ? H`<p class="muted small">لم يُفحص هذا العمل آلياً بعد.</p>` : ''}
+    ${busy ? H`<p class="muted small">الفحص جارٍ أو ينتظر أن يفتح الناشر الموقع ليكتمل. يمكنك مراجعة العمل يدوياً دون انتظاره.</p>` : ''}
+    ${st === 'passed' ? H`<p class="small">لم يجد الفحص ما يمنع النشر. هذا لا يغني عن نظرتك: الذكاء الاصطناعي قد يخطئ.</p>` : ''}
+    ${st === 'flagged' ? H`<p class="small"><b>احتجز الذكاء الاصطناعي هذا العمل لتراجعه بنفسك</b>، ولا يُنشر إلا بقرار منك.</p>` : ''}
+    ${(st === 'error' || st === 'skipped') && a.summary ? H`<p class="muted small">${a.summary}</p>` : ''}
+    ${(a.reasons || []).length ? H`<ul class="ai-reasons">${a.reasons.map(r => H`<li class="bad">${r}</li>`)}</ul>` : ''}
+    ${(a.notes || []).length ? H`<div class="small muted">ملاحظات للعلم:</div><ul class="ai-reasons">${a.notes.map(r => H`<li class="warn">${r}</li>`)}</ul>` : ''}
+    ${flagged.length ? H`<div class="aipgs">${flagged.slice(0, 12).map(pg)}</div>` : ''}${!flagged.length && noted.length ? H`<div class="aipgs">${noted.slice(0, 6).map(pg)}</div>` : ''}
+    <div class="row wrap-r" style="margin-top:8px"><span class="faint tiny grow">${a.model ? 'النموذج: ' + a.model + ' · ' : ''}${a.at ? fmtDT(a.at) : ''}${a.total ? ' · ' + a.total + ' صفحة' : ''}</span>
+      ${st !== 'checking' ? H`<button class="btn sm" data-act="aiRequeue" data-type="${type}" data-id="${id}">${st === 'none' ? 'افحصه الآن' : 'أعد الفحص'}</button>` : ''}</div></div>`;
+}
+ACT.aiRequeue = async el => {
+  const r = await rpc('ai_requeue', { p_type: el.dataset.type, p_id: el.dataset.id });
+  if (!r || !r.check) throw mkErr('تعذّر بدء الفحص.', 'AI_NONE');
+  AI.seen.delete(r.check); AI.failed.delete(r.check);
+  toast('بدأ الفحص. ستظهر النتيجة هنا خلال لحظات.', 'ok');
+  aiRunChecks([r.check], { quiet: false });
+  render();
+};
+
+// ---------- ملاحظات الذكاء للمراجعين ----------
+route('/review/notes', async ctx => {
+  const f = ['open', 'done', 'all'].includes(ctx.q.f) ? ctx.q.f : 'open', page = Math.max(1, +ctx.q.page || 1);
+  ctx.title('ملاحظات الذكاء الاصطناعي');
+  const d = await rpc('ai_note_list', { p_filter: f, p_page: page });
+  const canTake = x => ['approved', 'published', 'pending'].includes(x.target_status);
+  ctx.show(H`<div class="page"><div class="wrap"><h1>ملاحظات الذكاء الاصطناعي</h1>${revTabs('notes')}
+    <div class="alert info small" style="margin-bottom:12px">يفحص الذكاء الاصطناعي كل مانجا وفصل. ما اجتاز الفحص يُنشر تلقائياً (إن لم يكن ناشره في المستوى الأحمر)، وهنا تصلك ملاحظاته حتى على المنشور: صفحات فارغة، علامات مائية، جودة منخفضة، أو ما يستحق نظرة. يمكنك «الاطلاع» أو سحب العمل من النشر مع سبب.</div>
+    <div class="row wrap-r" style="gap:8px;margin-bottom:12px">${[['open', 'تنتظر اطلاعك (' + d.open + ')'], ['done', 'تم التعامل معها'], ['all', 'الكل']].map(([k, t]) => H`<a class="chip ${f === k ? 'on' : ''}" href="#/review/notes${k === 'open' ? '' : '?f=' + k}">${t}</a>`)}</div>
+    ${d.items.length ? d.items.map(x => H`<div class="panel" data-ck="${x.id}"><div class="row wrap-r" style="gap:8px"><span class="chip">${x.type === 'chapter' ? 'فصل' : 'مانجا'}</span><b class="grow"><a href="#/review/${x.type}/${x.target_id}"><u>${x.label}</u></a></b>${stChip(x.target_status || 'archived')}${aiChip({ state: x.state })}</div>
+      <div class="faint tiny" style="margin:4px 0 8px">الناشر: ${x.publisher || '—'} · ${x.at ? fmtDT(x.at) : ''}${x.pages ? ' · ' + x.pages + ' صفحة' : ''}${x.flagged ? ' · معلّمة: ' + x.flagged : ''}</div>
+      ${(x.reasons || []).length ? H`<ul class="ai-reasons">${x.reasons.map(r => H`<li class="bad">${r}</li>`)}</ul>` : ''}
+      ${(x.notes || []).length ? H`<ul class="ai-reasons">${x.notes.map(r => H`<li class="warn">${r}</li>`)}</ul>` : ''}
+      ${x.notes_state === 'open' ? H`<div class="row wrap-r" style="margin-top:8px"><button class="btn sm" data-act="aiSeen">اطلعت عليها</button>${canTake(x) ? H`<button class="btn sm bad" data-act="aiTakedown">سحب من النشر</button>` : ''}<a class="btn sm" href="#/review/${x.type}/${x.target_id}">فتح العمل</a></div>`
+        : H`<div class="small muted">${x.notes_state === 'taken_down' ? 'سُحب العمل' : 'تم الاطلاع'}${x.reviewed_by ? ' بواسطة ' + x.reviewed_by : ''}${x.review_note ? ' — ' + x.review_note : ''}</div>`}</div>`)
+      : empty(f === 'open' ? 'لا ملاحظات جديدة' : 'لا شيء هنا', f === 'open' ? 'كل ملاحظات الذكاء الاصطناعي تم الاطلاع عليها.' : '')}
+    ${pager(page, d.total, 20, 'aiNotesPage')}</div></div>`);
+}, { role: ['reviewer', 'owner'], auth: true });
+ACT.aiNotesPage = el => { const { q } = parseHash(); q.page = el.dataset.page; go('#/review/notes' + qs(q)); };
+ACT.aiSeen = async el => {
+  await rpc('ai_note_action', { p_check: el.closest('[data-ck]').dataset.ck, p_action: 'seen' });
+  toast('سُجّل الاطلاع', 'ok');
+  try { const m = await rpc('my_profile'); if (m && me) { me = m; chrome(); } } catch { }
+  render();
+};
+ACT.aiTakedown = async el => {
+  const r = await askText('سحب العمل من النشر', {
+    label: 'سبب السحب (إلزامي، يصل للناشر)', min: 5, ok: 'سحب العمل', danger: true, hint: 'يُسجَّل القرار في سجل المراجعة ويُحتسب حسب نوع المشكلة.',
+    extra: H`<div class="field"><label for="mc">نوع المشكلة</label><select id="mc" data-extra="category"><option value="quality">جودة (لا تؤثر سلباً على ثقة الناشر)</option><option value="violation" selected>مخالفة</option><option value="incomplete">ناقص</option><option value="other">أخرى</option></select></div>`
+  });
+  if (!r) return;
+  await rpc('ai_note_action', { p_check: el.closest('[data-ck]').dataset.ck, p_action: 'takedown', p_reason: r.text, p_category: r.extra.category || 'violation' });
+  toast('سُحب العمل من النشر', 'ok');
+  try { const m = await rpc('my_profile'); if (m && me) { me = m; chrome(); } } catch { }
+  render();
+};
+
 // ---- 50_review.js
 // ======================================================================
 //  لوحة المراجعين: الطابور، تفاصيل العمل والقرار، السجل، البلاغات، التعليقات، الأرشيف
 // ======================================================================
 const STAFF = { role: ['reviewer', 'owner'], auth: true };
-const revTabs = cur => H`<div class="tabs" role="tablist">${[['queue', '#/review', 'الطابور'], ['history', '#/review/history', 'السجل'], ['reports', '#/review/reports', 'البلاغات'], ['comments', '#/review/comments', 'التعليقات'], ['archive', '#/review/archive', 'الأرشيف']].map(([k, h, t]) => H`<a role="tab" href="${h}" aria-selected="${k === cur}">${t}</a>`)}</div>`;
+const revTabs = cur => H`<div class="tabs" role="tablist">${[['queue', '#/review', 'الطابور'], ['history', '#/review/history', 'السجل'], ['reports', '#/review/reports', 'البلاغات'], ['comments', '#/review/comments', 'التعليقات'], ['notes', '#/review/notes', 'ملاحظات الذكاء' + (me && me.ai_notes ? ' (' + me.ai_notes + ')' : '')], ['archive', '#/review/archive', 'الأرشيف']].map(([k, h, t]) => H`<a role="tab" href="${h}" aria-selected="${k === cur}">${t}</a>`)}</div>`;
 const safeHttp = u => /^https?:\/\//i.test(u || '') ? u : '';
 const DEC_AR = { approved: 'قبول', rejected: 'رفض', changes_requested: 'طلب تعديل' };
 
 // ---------- الطابور ----------
 route('/review', async ctx => {
   const type = ['manga', 'chapter'].includes(ctx.q.type) ? ctx.q.type : 'all'; const page = Math.max(1, +ctx.q.page || 1);
+  const aiF = ['flagged', 'clean', 'manual'].includes(ctx.q.ai) ? ctx.q.ai : 'all';
   ctx.title('المراجعة');
-  const d = await rpc('rev_queue', { p_type: type, p_page: page });
+  const d = await rpc('rev_queue', { p_type: type, p_page: page, p_ai: aiF });
+  const qlink = (t, a) => '#/review' + qs({ type: t === 'all' ? '' : t, ai: a === 'all' ? '' : a });
+  aiResume();
   ctx.show(H`<div class="page"><div class="wrap"><h1>لوحة المراجعة</h1>${revTabs('queue')}
-    <div class="row wrap-r" style="gap:8px;margin-bottom:12px">${[['all', 'الكل', d.manga + d.chapter], ['manga', 'مانجا جديدة', d.manga], ['chapter', 'فصول', d.chapter]].map(([k, t, n]) => H`<a class="chip ${k === type ? 'on' : ''}" href="#/review${k === 'all' ? '' : '?type=' + k}">${t} (${n})</a>`)}</div>
+    <div class="row wrap-r" style="gap:8px;margin-bottom:12px">${[['all', 'الكل', d.manga + d.chapter], ['manga', 'مانجا جديدة', d.manga], ['chapter', 'فصول', d.chapter]].map(([k, t, n]) => H`<a class="chip ${k === type ? 'on' : ''}" href="${qlink(k, aiF)}">${t} (${n})</a>`)}</div>
+    <div class="row wrap-r" style="gap:8px;margin-bottom:12px"><span class="muted small">الفحص الآلي:</span>${[['all', 'كل الحالات'], ['flagged', 'احتجزها الذكاء (' + (d.ai_flagged || 0) + ')'], ['clean', 'سليمة بنظره'], ['manual', 'لم تُفحص']].map(([k, t]) => H`<a class="chip ${k === aiF ? 'on' : ''}" href="${qlink(type, k)}">${t}</a>`)}</div>
     ${d.items.length ? d.items.map(it => H`<a class="q-item" href="#/review/${it.type}/${it.id}">${cover({ cover: it.cover, title: it.title }, { print: false })}<div class="grow"><b>${it.type === 'chapter' ? it.title + ' — فصل ' + numStr(it.number) : it.title}</b>
         <div class="muted small">${it.type === 'manga' ? 'مانجا جديدة' + (it.count ? ' · ' + it.count + ' فصل' : '') : 'فصل جديد'} · ${it.publisher.team || it.publisher.name} ${trustChip(it.publisher.trust)}</div>
-        <div class="faint tiny">${ago(it.at)} · موافقات ${it.votes.approvals}/${it.votes.required}${it.mine ? ' · عملك الخاص' : ''}${it.votes.mine ? ' · صوّتّ: ' + DEC_AR[it.votes.mine] : ''}</div></div>${ic('chevL')}</a>`) : empty('الطابور فارغ', 'لا توجد أعمال بانتظار المراجعة الآن.')}
+        <div class="faint tiny">${ago(it.at)} · موافقات ${it.votes.approvals}/${it.votes.required}${it.mine ? ' · عملك الخاص' : ''}${it.votes.mine ? ' · صوّتّ: ' + DEC_AR[it.votes.mine] : ''}</div>
+        ${it.ai && (it.ai.state !== 'none' || it.ai.flagged_chapters) ? H`<div class="row wrap-r" style="gap:6px;margin-top:5px">${aiChip(it.ai)}${it.ai.flagged_chapters ? H`<span class="ai-chip flagged">${it.ai.flagged_chapters} ${it.ai.flagged_chapters === 1 ? 'فصل محتجز' : 'فصول محتجزة'}</span>` : ''}</div>` : ''}</div>${ic('chevL')}</a>`) : empty(aiF === 'all' ? 'الطابور فارغ' : 'لا شيء بهذا الفلتر', aiF === 'all' ? 'لا توجد أعمال بانتظار المراجعة الآن.' : 'غيّر فلتر الفحص الآلي لترى بقية الأعمال.')}
     ${pager(page, d.total, 20, 'revPage')}</div></div>`);
 }, STAFF);
 ACT.revPage = el => { const { q } = parseHash(); q.page = el.dataset.page; go('#/review' + qs(q)); };
@@ -1663,7 +2534,8 @@ route('/review/:type/:id', async ctx => {
         <p class="muted small">${m.author ? 'المؤلف: ' + m.author : ''} ${m.artist ? '· الرسام: ' + m.artist : ''} · اللغة: ${LANGS[m.language] || m.language} · ${WORK[m.work_status] || ''}</p>
         <div class="desc small" style="margin-top:6px">${m.description}</div>
         <div style="margin-top:10px">${type === 'manga' ? H`<a class="btn sm" href="#/manga/${m.id}">صفحة المانجا</a>` : H`<a class="btn sm primary" href="#/read/${ch.id}">قراءة الفصل كاملاً</a> <a class="btn sm" href="#/review/manga/${m.id}">مراجعة المانجا</a>`}</div></div></div>
-      ${type === 'manga' ? H`<div class="panel"><h2>الفصول (${d.chapters.length})</h2>${d.chapters.length ? d.chapters.map(c => H`<div style="margin-bottom:14px"><div class="row"><b>فصل ${numStr(c.number)} — ${c.title}</b>${stChip(c.status)}<span class="faint tiny">${c.pages} صفحة</span><span class="sp"></span><a class="btn sm" href="#/read/${c.id}">قراءة كاملة</a>${c.status === 'pending' && d.status === 'approved' ? H`<a class="btn sm primary" href="#/review/chapter/${c.id}">مراجعة</a>` : ''}</div><div class="thumbs">${(c.preview || []).map(thumb)}</div></div>`) : H`<p class="muted">لا فصول (لا يجوز قبول مانجا بلا فصول).</p>`}</div>`
+      ${aiPanel(d.ai, { type, id: type === 'chapter' ? ch.id : m.id, urls })}
+      ${type === 'manga' ? H`<div class="panel"><h2>الفصول (${d.chapters.length})</h2>${d.chapters.length ? d.chapters.map(c => H`<div style="margin-bottom:14px"><div class="row wrap-r"><b>فصل ${numStr(c.number)} — ${c.title}</b>${stChip(c.status)}${aiChip(c.ai)}<span class="faint tiny">${c.pages} صفحة</span><span class="sp"></span><a class="btn sm" href="#/read/${c.id}">قراءة كاملة</a>${c.status === 'pending' && d.status === 'approved' ? H`<a class="btn sm primary" href="#/review/chapter/${c.id}">مراجعة</a>` : ''}</div><div class="thumbs">${(c.preview || []).map(thumb)}</div></div>`) : H`<p class="muted">لا فصول (لا يجوز قبول مانجا بلا فصول).</p>`}</div>`
         : H`<div class="panel"><h2>الصفحات (${d.pages.length})</h2><div class="thumbs">${d.pages.slice(0, 60).map(p => thumb(p.path))}</div>${d.pages.length > 60 ? H`<p class="muted small">أول 60 صفحة. اقرأ الفصل كاملاً من الزر أعلاه.</p>` : ''}</div>`}
       ${d.reports && d.reports.length ? H`<div class="panel"><h2>بلاغات على هذا العمل (${d.reports.length})</h2>${d.reports.map(r => H`<div class="opt-row"><div class="tx"><b>${REP_REASON[r.reason] || r.reason}</b> <span class="chip">${REP_STATUS[r.status]}</span><div class="muted small">${r.details || ''}</div></div><span class="faint tiny">${ago(r.at)}</span></div>`)}</div>` : ''}
       <div class="panel"><h2>سجل هذا العمل</h2><div class="hist">${d.history.map(h => H`<div class="h ${h.event}"><b>${EV_AR[h.event] || h.event}</b> · ${h.type === 'chapter' ? 'فصل' : 'مانجا'}: ${h.title}<div class="faint tiny">${fmtDT(h.at)} · ${h.by || ''}${h.category ? ' · ' + CAT_AR[h.category] : ''}</div>${h.reason ? H`<div class="small">السبب: ${h.reason}</div>` : ''}</div>`) || ''}</div></div>
@@ -1725,13 +2597,13 @@ route('/review/reports', async ctx => {
   const st = ctx.q.s || 'open', type = ctx.q.type || 'all', page = Math.max(1, +ctx.q.page || 1);
   ctx.title('البلاغات');
   const d = await rpc('report_list', { p_status: st, p_type: type, p_page: page });
-  const tgt = r => r.type === 'manga' ? '#/manga/' + r.target_id : r.type === 'chapter' ? '#/read/' + r.target_id : r.type === 'publisher' ? '#/publisher/' + r.target_id : (r.manga_id ? '#/manga/' + r.manga_id : '#/review/comments');
+  const tgt = r => r.type === 'manga' ? '#/manga/' + r.target_id : r.type === 'chapter' ? '#/read/' + r.target_id : r.type === 'publisher' ? '#/publisher/' + r.target_id : r.type === 'reel' ? '#/reel/' + r.target_id : r.type === 'message' ? '' : (r.manga_id ? '#/manga/' + r.manga_id : '#/review/comments');
   ctx.show(H`<div class="page"><div class="wrap"><h1>البلاغات</h1>${revTabs('reports')}
     <div class="row wrap-r" style="gap:8px;margin-bottom:12px"><select data-nav="s" style="width:auto"><option value="open">المفتوحة</option><option value="all" ${st === 'all' ? 'selected' : ''}>الكل</option>${Object.entries(REP_STATUS).map(([k, t]) => H`<option value="${k}" ${st === k ? 'selected' : ''}>${t}</option>`)}</select>
     <select data-nav="type" style="width:auto"><option value="all">كل الأنواع</option>${Object.entries(REP_TYPE).map(([k, t]) => H`<option value="${k}" ${type === k ? 'selected' : ''}>${t}</option>`)}</select></div>
     <div class="alert info small" style="margin-bottom:12px">لا يُحذف أي محتوى تلقائياً بسبب البلاغات. «مؤكد» يُحتسب ضمن سجل ثقة الناشر، و«غير مؤكد» لا يؤثر عليه.</div>
-    ${d.items.length ? d.items.map(r => H`<div class="panel" data-rid="${r.id}"><div class="row wrap-r" style="gap:8px"><span class="chip">${REP_TYPE[r.type]}</span><b class="grow"><a href="${tgt(r)}"><u>${r.label || r.target_id}</u></a></b><span class="chip ${r.status === 'confirmed' ? 'on' : ''}">${REP_STATUS[r.status]}</span></div>
-      <div style="margin:8px 0"><b>${REP_REASON[r.reason] || r.reason}</b>${r.details ? H`<div class="muted">${r.details}</div>` : ''}${safeHttp(r.evidence) ? H`<div class="small"><a href="${safeHttp(r.evidence)}" target="_blank" rel="noopener noreferrer nofollow" dir="ltr"><u>رابط الدليل</u></a></div>` : (r.evidence ? H`<div class="small muted" dir="ltr">${r.evidence}</div>` : '')}</div>
+    ${d.items.length ? d.items.map(r => H`<div class="panel" data-rid="${r.id}"><div class="row wrap-r" style="gap:8px"><span class="chip">${REP_TYPE[r.type]}</span><b class="grow">${tgt(r) ? H`<a href="${tgt(r)}"><u>${r.label || r.target_id}</u></a>` : (r.label || 'رسالة')}</b><span class="chip ${r.status === 'confirmed' ? 'on' : ''}">${REP_STATUS[r.status]}</span></div>
+      <div style="margin:8px 0"><b>${repReasonLabel(r.reason, r.type)}</b>${r.details ? H`<div class="muted">${r.details}</div>` : ''}${r.type === 'message' && r.evidence ? H`<blockquote class="rep-quote">${r.evidence}</blockquote>` : safeHttp(r.evidence) ? H`<div class="small"><a href="${safeHttp(r.evidence)}" target="_blank" rel="noopener noreferrer nofollow" dir="ltr"><u>رابط الدليل</u></a></div>` : (r.evidence ? H`<div class="small muted" dir="ltr">${r.evidence}</div>` : '')}</div>
       <div class="faint tiny">${fmtDT(r.at)} · المُبلِّغ: ${r.reporter ? r.reporter.name : 'زائر'}${r.publisher ? ' · الناشر: ' + r.publisher.name : ''}${r.same_target > 1 ? ' · ' + r.same_target + ' بلاغات على نفس الهدف' : ''}</div>
       ${r.handled_at ? H`<div class="small muted" style="margin-top:6px">عالجه: ${r.handled_by || ''} (${fmtDT(r.handled_at)})${r.handled_note ? ' — ' + r.handled_note : ''}</div>` : ''}
       <div class="row wrap-r" style="margin-top:10px">${['reviewing', 'confirmed', 'unconfirmed', 'closed'].filter(k => k !== r.status).map(k => H`<button class="btn sm ${k === 'confirmed' ? 'bad' : ''}" data-act="repSet" data-s="${k}">${REP_STATUS[k]}</button>`)}</div></div>`) : empty('لا بلاغات', 'لا توجد بلاغات بهذه التصفية.')}
@@ -1914,10 +2786,26 @@ async function tabSettings() {
     <div class="field" style="margin-top:12px"><label for="s_review_chapters">مراجعة الفصول</label><select id="s_review_chapters" name="review_chapters"><option value="all" ${s.review_chapters === 'all' ? 'selected' : ''}>مراجعة كل الفصول</option><option value="new_only" ${s.review_chapters === 'new_only' ? 'selected' : ''}>الناشر الموثوق (الأخضر) تُنشر فصوله الجديدة مباشرة بعد قبول مانجته</option></select><div class="hint">المانجا الجديدة تُراجع دائماً مهما كانت الثقة.</div></div>
     ${num('required_approvals', 'عدد الموافقات المطلوبة', 'من 1 إلى 5. المالك يحسم القرار فوراً دائماً.')}${num('min_pages', 'أقل عدد صفحات للفصل', '')}${num('max_pages', 'أكثر عدد صفحات للفصل', '')}
     <h3 style="margin:16px 0 8px">عتبات مستوى ثقة الناشر</h3>${num('trust_purple_min', 'فصول مقبولة للوصول للبنفسجي', '')}${num('trust_green_min', 'فصول مقبولة للوصول للأخضر', '')}${num('trust_purple_rate', 'أقل نسبة قبول للبنفسجي', 'من 0.1 إلى 1', 0.05)}${num('trust_green_rate', 'أقل نسبة قبول للأخضر', 'من 0.1 إلى 1', 0.05)}${num('trust_red_strikes', 'مخالفات مؤكدة للوصول للأحمر', '')}
-    <button class="btn primary" type="submit">حفظ الإعدادات</button></form>
+    <h3 style="margin:16px 0 8px">الرسائل والريلز</h3>
+    ${tog('messages_enabled', 'تفعيل الرسائل الخاصة', 'إيقافه يخفي الرسائل ويمنع الإرسال. لا تُحذف المحادثات.')}${tog('reels_enabled', 'تفعيل الريلز', 'إيقافه يخفي الريلز ويمنع النشر. لا يُحذف شيء.')}
+    <div class="field" style="margin-top:12px"><label for="s_reels_who">من يستطيع نشر ريل؟</label><select id="s_reels_who" name="reels_who"><option value="everyone" ${s.reels_who === 'everyone' ? 'selected' : ''}>كل الأعضاء</option><option value="publishers" ${s.reels_who === 'publishers' ? 'selected' : ''}>الناشرون فقط</option></select></div>
+    ${num('reels_per_day', 'أقصى عدد ريلز للعضو في اليوم', 'من 1 إلى 50.')}
+    <h3 style="margin:16px 0 8px">فحص الذكاء الاصطناعي للمانجا</h3>
+    <div class="field"><label for="s_ai_review">الفحص الآلي</label><select id="s_ai_review" name="ai_review"><option value="on" ${s.ai_review !== 'off' ? 'selected' : ''}>يعمل</option><option value="off" ${s.ai_review === 'off' ? 'selected' : ''}>متوقف (مراجعة يدوية كاملة)</option></select><div class="hint">لا يعمل الفحص قبل ضبط مفتاح Gemini في أسرار الدالة. وقبل ذلك تبقى المراجعة يدوية كما هي.</div></div>
+    ${tog('ai_autopublish', 'السماح بالنشر التلقائي لما يجتاز الفحص', 'عند الإيقاف يُفحص كل شيء وتصلك الملاحظات، لكن النشر يبقى بقرار المراجعين.')}
+    ${num('ai_daily_pages', 'أقصى عدد صفحات تُفحص يومياً', 'من 50 إلى 50000. يحمي الحصة المجانية من النفاد؛ ما زاد عنه يذهب للمراجعة اليدوية.')}
+    <button class="btn primary" type="submit" style="margin-top:12px">حفظ الإعدادات</button></form>
+    <div class="panel"><h2>اختبار اتصال الذكاء الاصطناعي</h2><p class="muted small">يتأكد أن الدالة منشورة وأن مفتاح Gemini سليم، بصورة صغيرة جداً لا تُحتسب من حصة الأعمال.</p>
+      ${s.ai_last_test ? H`<div class="alert ${s.ai_last_test.ok ? 'info' : 'warn'} small">آخر اختبار ${ago(s.ai_last_test.at)}: ${s.ai_last_test.msg}</div>` : ''}
+      <button class="btn" data-act="aiPing">اختبر الاتصال الآن</button></div>
     <div class="panel"><h2>التصنيفات</h2><div class="row wrap-r" style="gap:8px;margin-bottom:12px">${((site && site.genres) || []).map(g => H`<span class="chip">${g} <button data-act="genreDel" data-g="${g}" aria-label="حذف ${g}" style="color:var(--bad)">×</button></span>`)}</div>
     <form class="row" data-form="genreAdd"><input name="name" placeholder="تصنيف جديد" maxlength="30" required><button class="btn">إضافة</button></form></div>`;
 }
+ACT.aiPing = async () => {
+  const token = await authToken(); const r = await rawFetch('POST', AI_URL, { body: { action: 'ping' }, token, timeout: 60000 });
+  if (r.status === 404) { toast('الدالة ai-check غير منشورة بعد على Supabase.', 'bad'); return; }
+  const b = r.body || {}; toast(b.message || 'تعذّر الاختبار.', b.ok ? 'ok' : 'bad'); render();
+};
 FORM.saveSettings = async (f, v) => {
   const cur = await rpc('settings_get'); let n = 0;
   for (const k of Object.keys(cur)) {
@@ -1950,7 +2838,9 @@ async function tabHealth() {
     ${gs ? row(gs.mailer_autoconfirm === true, gs.mailer_autoconfirm ? 'تأكيد البريد معطّل (صحيح)' : 'تأكيد البريد (Confirm email) ما زال مفعّلاً!', gs.mailer_autoconfirm ? 'الحسابات الجديدة تدخل مباشرة.' : 'عطّله من Supabase ← Authentication ← Providers ← Email وإلا لن يتمكن المدعوون من الدخول.') : row(null, 'تعذّر قراءة إعدادات المصادقة', '')}
     ${gs ? row(gs.disable_signup === false || gs.disable_signup === undefined, 'التسجيل على مستوى Supabase مفتوح للمشغّل', 'الإغلاق الفعلي يتم داخل قاعدة البيانات: لا يُنشأ حساب بلا دعوة صالحة، حتى لو استُدعي واجهة Supabase مباشرة.') : ''}
     ${row(true, 'حجم قاعدة البيانات', mb(h.db_bytes))}${row(true, 'ملفات التخزين', h.storage_files + ' ملف · ' + mb(h.storage_bytes))}
-    ${row(true, 'نشاط الإدارة', h.actions_last_hour + ' إجراء في آخر ساعة' + (h.last_signup ? ' · آخر تسجيل ' + ago(h.last_signup) : ''))}</div>
+    ${row(true, 'نشاط الإدارة', h.actions_last_hour + ' إجراء في آخر ساعة' + (h.last_signup ? ' · آخر تسجيل ' + ago(h.last_signup) : ''))}
+    ${row(true, 'الرسائل والريلز', fmtN(h.messages || 0) + ' رسالة · ' + fmtN(h.reels || 0) + ' ريل')}
+    ${h.ai ? row(!h.ai.on ? null : (h.ai.last_test ? !!h.ai.last_test.ok : null), 'فحص الذكاء الاصطناعي: ' + (h.ai.on ? 'يعمل' : 'متوقف'), 'آخر 24 ساعة: سليم ' + h.ai.today.passed + ' · مشتبه ' + h.ai.today.flagged + ' · لم يُفحص ' + (h.ai.today.skipped + h.ai.today.error) + ' · ' + h.ai.today.pages + ' صفحة من ' + h.ai.daily_limit + ' · بانتظار الفحص ' + h.ai.waiting + ' · ملاحظات مفتوحة ' + h.ai.open_notes + (h.ai.last_test ? '' : ' · لم يُجرَ اختبار اتصال بعد')) : ''}</div>
     <div class="panel"><h2>ملاحظات أمان</h2><ul class="small muted" style="padding-inline-start:18px;line-height:2"><li>الصلاحيات تُفرض في قاعدة البيانات نفسها، لا في الواجهة: إخفاء زر لا يمنح ولا يحجب صلاحية.</li><li>الحماية من تخمين كلمات المرور تعتمد على حدود Supabase المدمجة، إضافةً لقفل مؤقت في المتصفح لا يُعتمد عليه وحده.</li><li>استعادة كلمة المرور بالبريد غير مفعّلة. لإعادة تعيين كلمة مرور عضو: Supabase ← Authentication ← Users.</li><li>لا تشارك مفتاح <span class="kbd">service_role</span> مع أحد ولا تضعه في الموقع أبداً.</li></ul></div>`;
 }
 
@@ -1979,10 +2869,12 @@ function chrome() {
   const name = (site && site.name) || 'عالم المانجا';
   const role = me && me.role;
   const link = (href, label, m, extra) => H`<a href="${href}" data-m="${m}">${label}${extra || ''}</a>`;
+  const reelsOn = !(site && site.reels_enabled === false);
   const nav = [
-    link('#/', 'الرئيسية', '/'), link('#/browse', 'تصفح', '/browse,/manga'), me ? link('#/library', 'مكتبتي', '/library') : '',
+    link('#/', 'الرئيسية', '/'), link('#/browse', 'تصفح', '/browse,/manga'), reelsOn ? link('#/reels', 'ريلز', '/reels,/reel') : '', me ? link('#/library', 'مكتبتي', '/library') : '',
+    me ? link('#/messages', 'الرسائل', '/messages', me.unread_dm ? H` <span class="badge-n" style="position:static;display:inline-grid;vertical-align:middle">${me.unread_dm}</span>` : '') : '',
     role === 'publisher' || role === 'owner' ? link('#/dash', 'لوحة الناشر', '/dash') : '',
-    role === 'reviewer' || role === 'owner' ? link('#/review', 'المراجعة', '/review', me.pending_reviews ? H` <span class="badge-n" style="position:static;display:inline-grid;vertical-align:middle">${me.pending_reviews}</span>` : '') : '',
+    role === 'reviewer' || role === 'owner' ? link('#/review', 'المراجعة', '/review', (me.pending_reviews || 0) + (me.ai_notes || 0) ? H` <span class="badge-n" style="position:static;display:inline-grid;vertical-align:middle">${(me.pending_reviews || 0) + (me.ai_notes || 0)}</span>` : '') : '',
     role === 'owner' ? link('#/admin', 'الإدارة', '/admin') : ''
   ];
   top.innerHTML = String(H`<div class="wrap">
@@ -1995,11 +2887,14 @@ function chrome() {
       <a class="icon-btn" href="#/me" aria-label="حسابي" data-m="/me,/settings,/become-publisher">${avatar(me)}</a>`
       : H`<a class="btn sm primary" href="#/login">دخول</a>`}
   </div>`);
-  bot.style.gridTemplateColumns = `repeat(${me ? 5 : 3},1fr)`;
   const b = (href, icon, label, m, n) => H`<a href="${href}" data-m="${m}">${ic(icon)}<span>${label}</span>${n ? H`<span class="badge-n">${n > 99 ? '99+' : n}</span>` : ''}</a>`;
-  bot.innerHTML = String(me
-    ? H`${b('#/', 'home', 'الرئيسية', '/')}${b('#/browse', 'search', 'تصفح', '/browse,/manga')}${b('#/library', 'bookmark', 'مكتبتي', '/library')}${b('#/notifications', 'bell', 'الإشعارات', '/notifications', me.unread)}${b('#/me', 'user', 'حسابي', '/me,/settings,/become-publisher,/dash,/review,/admin', me.pending_reviews || 0)}`
-    : H`${b('#/', 'home', 'الرئيسية', '/')}${b('#/browse', 'search', 'تصفح', '/browse,/manga')}${b('#/login', 'user', 'دخول', '/login,/join,/me')}`);
+  const items = me
+    ? [b('#/', 'home', 'الرئيسية', '/'), b('#/browse', 'search', 'تصفح', '/browse,/manga'), reelsOn ? b('#/reels', 'reel', 'ريلز', '/reels,/reel') : '', b('#/library', 'bookmark', 'مكتبتي', '/library'), b('#/messages', 'chat', 'الرسائل', '/messages', me.unread_dm || 0),
+      b('#/me', 'user', 'حسابي', '/me,/settings,/become-publisher,/dash,/review,/admin,/notifications', (me.pending_reviews || 0) + (me.ai_notes || 0) + (me.unread || 0))]
+    : [b('#/', 'home', 'الرئيسية', '/'), b('#/browse', 'search', 'تصفح', '/browse,/manga'), reelsOn ? b('#/reels', 'reel', 'ريلز', '/reels,/reel') : '', b('#/login', 'user', 'دخول', '/login,/join,/me')];
+  const shown = items.filter(x => String(x));
+  bot.style.gridTemplateColumns = `repeat(${shown.length},1fr)`;
+  bot.innerHTML = shown.map(String).join('');
   const bn = $('#banner');
   if (bn) bn.innerHTML = me && me.suspended ? String(H`<div class="wrap"><div class="alert bad" role="alert" style="margin-top:12px">حسابك موقوف ${suspUntilTxt(me.suspended_until)}. لا يمكنك التعليق أو النشر حالياً. السبب: ${me.suspend_reason || '—'}</div></div>`) : '';
   navMark();
@@ -2017,6 +2912,7 @@ async function refreshMe() {
   if (!session || document.hidden || !CONFIGURED) return;
   lastMeAt = Date.now();
   try { const m = await rpc('my_profile'); if (m && me) { me = m; chrome(); } } catch { }
+  aiResume();
 }
 
 // ---------- الاتصال ----------
@@ -2068,6 +2964,7 @@ async function boot() {
   if (site && site.has_owner === false && !location.hash.slice(1)) location.hash = '#/join';
   setTitle('');
   await render();
+  aiResume();
   if (!booted) {
     booted = true;
     setInterval(refreshMe, 90000);
