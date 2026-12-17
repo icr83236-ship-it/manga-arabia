@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-jK55fgDBGB1NU/CbQOQ0sxfCMbRbllAwK5XBgb8mZbc=' 'sha256-Xo5GlZSWKpKYmWyFzxDPWdewjGFP61t/Ik+svYeGYZo='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://qdtibsevlttwwbqyuqia.supabase.co; connect-src https://qdtibsevlttwwbqyuqia.supabase.co; base-uri 'none'; object-src 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-jK55fgDBGB1NU/CbQOQ0sxfCMbRbllAwK5XBgb8mZbc=' 'sha256-m/Gs6iouGrN+ePfGexA4Ekkt6ir8bH1BwTMJS0tPyB4='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://qdtibsevlttwwbqyuqia.supabase.co; connect-src https://qdtibsevlttwwbqyuqia.supabase.co; base-uri 'none'; object-src 'none'; form-action 'none'">
 <meta name="theme-color" content="#0d1230">
 <meta name="color-scheme" content="dark light">
 <meta name="referrer" content="strict-origin-when-cross-origin">
@@ -2679,7 +2679,7 @@ ACT.archPurge = async el => {
 // ======================================================================
 const OWNER = { role: ['owner'], auth: true };
 const ADMIN_TABS = [['overview', 'نظرة عامة'], ['users', 'المستخدمون'], ['invites', 'الدعوات'], ['requests', 'طلبات النشر'], ['publishers', 'الناشرون والثقة'], ['mangas', 'الأعمال'], ['settings', 'الإعدادات'], ['audit', 'سجل الإدارة'], ['health', 'الصحة']];
-const ACTION_AR = { 'invite.create': 'إنشاء دعوة', 'invite.revoke': 'إلغاء دعوة', 'user.role': 'تغيير رتبة', 'user.suspend': 'إيقاف عضو', 'user.unsuspend': 'إلغاء إيقاف', 'trust.override': 'تعديل ثقة ناشر', 'manga.feature': 'تمييز مانجا', 'manga.unfeature': 'إلغاء تمييز', 'manga.archive': 'أرشفة مانجا', 'manga.purge': 'حذف نهائي', 'chapter.archive': 'أرشفة فصل', 'chapter.restore': 'استعادة فصل للمراجعة', 'pubreq.approve': 'قبول طلب نشر', 'pubreq.reject': 'رفض طلب نشر', 'genre.add': 'إضافة تصنيف', 'genre.remove': 'حذف تصنيف', 'report.confirmed': 'تأكيد بلاغ', 'report.unconfirmed': 'بلاغ غير مؤكد', 'report.closed': 'إغلاق بلاغ', 'report.reviewing': 'بلاغ قيد الفحص', 'comment.hide': 'إخفاء تعليق', 'comment.unhide': 'إظهار تعليق' };
+const ACTION_AR = { 'ai.key_set': 'حفظ مفتاح الذكاء الاصطناعي', 'ai.key_clear': 'حذف مفتاح الذكاء الاصطناعي', 'invite.create': 'إنشاء دعوة', 'invite.revoke': 'إلغاء دعوة', 'user.role': 'تغيير رتبة', 'user.suspend': 'إيقاف عضو', 'user.unsuspend': 'إلغاء إيقاف', 'trust.override': 'تعديل ثقة ناشر', 'manga.feature': 'تمييز مانجا', 'manga.unfeature': 'إلغاء تمييز', 'manga.archive': 'أرشفة مانجا', 'manga.purge': 'حذف نهائي', 'chapter.archive': 'أرشفة فصل', 'chapter.restore': 'استعادة فصل للمراجعة', 'pubreq.approve': 'قبول طلب نشر', 'pubreq.reject': 'رفض طلب نشر', 'genre.add': 'إضافة تصنيف', 'genre.remove': 'حذف تصنيف', 'report.confirmed': 'تأكيد بلاغ', 'report.unconfirmed': 'بلاغ غير مؤكد', 'report.closed': 'إغلاق بلاغ', 'report.reviewing': 'بلاغ قيد الفحص', 'comment.hide': 'إخفاء تعليق', 'comment.unhide': 'إظهار تعليق' };
 const actAr = a => ACTION_AR[a] || (a.startsWith('settings.') ? 'تعديل إعداد: ' + a.slice(9) : a);
 const adminTabs = cur => H`<div class="tabs" role="tablist">${ADMIN_TABS.map(([k, t]) => H`<a role="tab" href="#/admin?tab=${k}" aria-selected="${k === cur}">${t}</a>`)}</div>`;
 
@@ -2794,6 +2794,7 @@ ACT.admChArchive = async el => { const r = await askText('أرشفة الفصل'
 // ----- الإعدادات -----
 async function tabSettings() {
   const s = await rpc('settings_get');
+  const keySt = await rpc('ai_key_status').catch(() => ({ set: false }));
   const num = (k, label, hint, step) => H`<div class="field"><label for="s_${k}">${label}</label><input id="s_${k}" name="${k}" type="number" step="${step || 1}" value="${s[k]}" dir="ltr">${hint ? H`<div class="hint">${hint}</div>` : ''}</div>`;
   const tog = (k, label, hint) => H`<label class="opt-row"><div class="tx"><b>${label}</b><div class="muted small">${hint}</div></div><input type="checkbox" name="${k}" ${s[k] ? 'checked' : ''}></label>`;
   return H`<form class="panel" data-form="saveSettings"><h2>إعدادات الموقع</h2>
@@ -2807,20 +2808,36 @@ async function tabSettings() {
     <div class="field" style="margin-top:12px"><label for="s_reels_who">من يستطيع نشر ريل؟</label><select id="s_reels_who" name="reels_who"><option value="everyone" ${s.reels_who === 'everyone' ? 'selected' : ''}>كل الأعضاء</option><option value="publishers" ${s.reels_who === 'publishers' ? 'selected' : ''}>الناشرون فقط</option></select></div>
     ${num('reels_per_day', 'أقصى عدد ريلز للعضو في اليوم', 'من 1 إلى 50.')}
     <h3 style="margin:16px 0 8px">فحص الذكاء الاصطناعي للمانجا</h3>
-    <div class="field"><label for="s_ai_review">الفحص الآلي</label><select id="s_ai_review" name="ai_review"><option value="on" ${s.ai_review !== 'off' ? 'selected' : ''}>يعمل</option><option value="off" ${s.ai_review === 'off' ? 'selected' : ''}>متوقف (مراجعة يدوية كاملة)</option></select><div class="hint">لا يعمل الفحص قبل ضبط مفتاح Gemini في أسرار الدالة. وقبل ذلك تبقى المراجعة يدوية كما هي.</div></div>
+    <div class="field"><label for="s_ai_review">الفحص الآلي</label><select id="s_ai_review" name="ai_review"><option value="on" ${s.ai_review !== 'off' ? 'selected' : ''}>يعمل</option><option value="off" ${s.ai_review === 'off' ? 'selected' : ''}>متوقف (مراجعة يدوية كاملة)</option></select><div class="hint">لا يعمل الفحص قبل حفظ مفتاح Gemini (في الخانة أسفل هذه الإعدادات). وقبل ذلك تبقى المراجعة يدوية كما هي.</div></div>
     ${tog('ai_autopublish', 'السماح بالنشر التلقائي لما يجتاز الفحص', 'عند الإيقاف يُفحص كل شيء وتصلك الملاحظات، لكن النشر يبقى بقرار المراجعين.')}
     ${num('ai_daily_pages', 'أقصى عدد صفحات تُفحص يومياً', 'من 50 إلى 50000. يحمي الحصة المجانية من النفاد؛ ما زاد عنه يذهب للمراجعة اليدوية.')}
     <button class="btn primary" type="submit" style="margin-top:12px">حفظ الإعدادات</button></form>
+    <div class="panel"><h2>مفتاح الذكاء الاصطناعي (Gemini)</h2>
+      <p class="muted small">الصق المفتاح هنا ثم اضغط «حفظ المفتاح واختباره». تستطيع لصق كل ما نسخته من Google (حتى لو فيه كلام زائد) وسيجد الموقع المفتاح بنفسه. لا يُعرض المفتاح بعد الحفظ لأي أحد، ويظهر فقط آخر 4 رموز منه.</p>
+      ${keySt.set ? H`<div class="alert info small">المفتاح محفوظ، وينتهي بـ <b dir="ltr">${keySt.tail}</b> · ${ago(keySt.at)}</div>` : H`<div class="alert warn small">لم يُحفظ مفتاح بعد، فالفحص الآلي متوقف والمراجعة يدوية.</div>`}
+      <form data-form="aiKeySave"><div class="field"><label for="ai_key">مفتاح Gemini</label><textarea id="ai_key" name="key" rows="3" dir="ltr" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="AQ.…" required></textarea></div>
+        <div class="row wrap-r" style="gap:8px"><button class="btn primary">حفظ المفتاح واختباره</button>${keySt.set ? H`<button class="btn" type="button" data-act="aiKeyClear">حذف المفتاح</button>` : ''}</div></form></div>
     <div class="panel"><h2>اختبار اتصال الذكاء الاصطناعي</h2><p class="muted small">يتأكد أن الدالة منشورة وأن مفتاح Gemini سليم، بصورة صغيرة جداً لا تُحتسب من حصة الأعمال.</p>
       ${s.ai_last_test ? H`<div class="alert ${s.ai_last_test.ok ? 'info' : 'warn'} small">آخر اختبار ${ago(s.ai_last_test.at)}: ${s.ai_last_test.msg}</div>` : ''}
       <button class="btn" data-act="aiPing">اختبر الاتصال الآن</button></div>
     <div class="panel"><h2>التصنيفات</h2><div class="row wrap-r" style="gap:8px;margin-bottom:12px">${((site && site.genres) || []).map(g => H`<span class="chip">${g} <button data-act="genreDel" data-g="${g}" aria-label="حذف ${g}" style="color:var(--bad)">×</button></span>`)}</div>
     <form class="row" data-form="genreAdd"><input name="name" placeholder="تصنيف جديد" maxlength="30" required><button class="btn">إضافة</button></form></div>`;
 }
-ACT.aiPing = async () => {
+async function aiPingNow() {
   const token = await authToken(); const r = await rawFetch('POST', AI_URL, { body: { action: 'ping' }, token, timeout: 60000 });
-  if (r.status === 404) { toast('الدالة ai-check غير منشورة بعد على Supabase.', 'bad'); return; }
-  const b = r.body || {}; toast(b.message || 'تعذّر الاختبار.', b.ok ? 'ok' : 'bad'); render();
+  if (r.status === 404) return { ok: false, message: 'الدالة ai-check غير منشورة بعد على Supabase.' };
+  return r.body && r.body.message ? r.body : { ok: false, message: 'تعذّر الاختبار.' };
+}
+ACT.aiPing = async () => { const b = await aiPingNow(); toast(b.message, b.ok ? 'ok' : 'bad'); render(); };
+FORM.aiKeySave = async (f, v) => {
+  await rpc('ai_key_set', { p_value: v.key });
+  toast('حُفظ المفتاح، جارٍ اختباره…', 'ok');
+  const b = await aiPingNow();
+  toast(b.ok ? 'حُفظ المفتاح والاتصال سليم ✅' : 'حُفظ المفتاح لكنه لم ينجح: ' + b.message, b.ok ? 'ok' : 'bad'); render();
+};
+ACT.aiKeyClear = async () => {
+  if (!await confirmDlg('حذف مفتاح Gemini المحفوظ؟ سيتوقف الفحص الآلي وتبقى المراجعة يدوية إلى أن تحفظ مفتاحاً جديداً.', { danger: true, ok: 'حذف' })) return;
+  await rpc('ai_key_clear'); toast('حُذف المفتاح', 'ok'); render();
 };
 FORM.saveSettings = async (f, v) => {
   const cur = await rpc('settings_get'); let n = 0;

@@ -442,6 +442,71 @@ language sql stable security definer set search_path = public, extensions, pg_te
 $$;
 
 -- ---------- قفل الجداول الجديدة ----------
+-- ---------- مفتاح Gemini يحفظه المالك من صفحة الإدارة (بديل أسهل من أسرار Supabase) ----------
+-- جدول مغلق تماماً: لا صلاحية لأحد من المتصفح عليه، ولا تقرأه إلا دالة Edge بمفتاح الخدمة. لا يُعاد المفتاح للمتصفح أبداً (آخر 4 رموز فقط).
+create table if not exists public.private_secrets(
+  key text primary key,
+  value text not null check (char_length(value) between 20 and 300),
+  updated_at timestamptz not null default now(),
+  updated_by uuid
+);
+
+-- يستخرج المفتاح من أي نص لصقه المالك (حتى لو لصق أمر curl كاملاً أو وضع مسافات/علامات اقتباس)
+create or replace function public._ai_extract_key(p_text text) returns text
+language plpgsql immutable set search_path = public, extensions, pg_temp as $$
+declare m text[]; t text;
+begin
+  m := regexp_match(coalesce(p_text, ''), '(AIza[0-9A-Za-z_-]{30,}|AQ\.[0-9A-Za-z_.-]{20,})');
+  if m is not null then
+    -- المفتاح الذي تعرضه Google مقطوعاً بنقاط (...) ليس مفتاحاً كاملاً
+    if m[1] ~ '\.\.$' or position(m[1] || chr(8230) in p_text) > 0 then return null; end if;
+    return regexp_replace(m[1], '[.]+$', '');
+  end if;
+  t := regexp_replace(coalesce(p_text, ''), '[\s"''`]', '', 'g');
+  if t ~ '^[A-Za-z0-9_.-]{20,200}$' and t !~ '\.\.$' then return t; end if;
+  return null;
+end $$;
+
+create or replace function public.ai_key_set(p_value text) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := public._need_role('owner'); k text;
+begin
+  perform public._rate('ai_key_set', 20, 3600);
+  if char_length(coalesce(p_value, '')) > 5000 then perform public._fail('BAD_KEY', 'النص طويل جداً. الصق المفتاح فقط.'); end if;
+  k := public._ai_extract_key(p_value);
+  if k is null then perform public._fail('BAD_KEY', 'لم أجد مفتاحاً داخل النص. انسخ المفتاح من Google AI Studio بأيقونة النسخ والصقه هنا.'); end if;
+  insert into public.private_secrets(key, value, updated_by) values ('gemini_api_key', k, uid)
+  on conflict (key) do update set value = excluded.value, updated_at = now(), updated_by = excluded.updated_by;
+  perform public._audit('ai.key_set', 'setting', 'gemini_api_key', null, jsonb_build_object('tail', right(k, 4)), null);
+  return jsonb_build_object('ok', true, 'set', true, 'tail', right(k, 4));
+end $$;
+
+create or replace function public.ai_key_clear() returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := public._need_role('owner');
+begin
+  delete from public.private_secrets where key = 'gemini_api_key';
+  perform public._audit('ai.key_clear', 'setting', 'gemini_api_key', null, null, null);
+  return jsonb_build_object('ok', true, 'set', false);
+end $$;
+
+create or replace function public.ai_key_status() returns jsonb
+language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := public._need_role('owner'); r public.private_secrets;
+begin
+  select * into r from public.private_secrets where key = 'gemini_api_key';
+  if not found then return jsonb_build_object('set', false); end if;
+  return jsonb_build_object('set', true, 'tail', right(r.value, 4), 'at', r.updated_at);
+end $$;
+
+-- لدالة Edge فقط
+create or replace function public.ai_key_get() returns text
+language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
+begin
+  perform public._ai_service_only();
+  return (select value from public.private_secrets where key = 'gemini_api_key');
+end $$;
+
 do $$
 declare t text;
 begin

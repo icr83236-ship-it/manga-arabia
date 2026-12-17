@@ -27,7 +27,7 @@ declare
                           'admin_manga_list','admin_manga_action','admin_chapter_action','audit_list','admin_stats','admin_health',
                           'dm_start','dm_list','dm_messages','dm_send','dm_delete_message','dm_clear','user_block','block_list',
                           'reel_publish','reel_like','reel_delete','reel_hide','reel_unhide',
-                          'ai_todo','ai_status','ai_note_list','ai_note_action','ai_requeue'];
+                          'ai_todo','ai_status','ai_note_list','ai_note_action','ai_requeue','ai_key_set','ai_key_clear','ai_key_status'];
   v_storage text[] := array['_st_can_read','_st_can_write','_st_can_delete'];
 begin
   for f in select p.oid::regprocedure as sig, p.proname from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'public' loop

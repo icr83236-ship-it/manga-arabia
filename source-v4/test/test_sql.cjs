@@ -1151,6 +1151,48 @@ eq(svc('signup_gate', { p_ip: '', p_code: '' }).ok === false, true, 'عنوان 
 admin("update public.rate_events set at = now() - interval '2 hours' where action = 'signup'");
 eq(svc('signup_gate', { p_ip: '10.0.0.1', p_code: gi.code }).ok, true, 'يتجدد الحد بعد ساعة');
 
+section('23. مفتاح Gemini المحفوظ من صفحة الإدارة (private_secrets)');
+const K1 = 'AQ.TestSQLTESTKEYabcdefghijklmnopqrstuv1234';
+const K2 = 'AIzaSyTESTKEY0123456789abcdefghijklmnopq';
+// صلاحيات: المتصفح لا يقرأ ولا يكتب مباشرة
+expectErr(() => rpc(null, 'ai_key_get', {}), 'permission denied', 'anon لا يقرأ المفتاح');
+expectErr(() => rpc(OWNER, 'ai_key_get', {}), 'permission denied', 'ولا حتى المالك من المتصفح (لدالة Edge فقط)');
+expectErr(() => admin('select public.ai_key_get()'), 'FORBIDDEN', 'postgres بلا دور الخدمة مرفوض');
+expectErr(() => rpc(null, 'ai_key_set', { p_value: K1 }), 'permission denied', 'الزائر لا يحفظ مفتاحاً');
+for (const [who, nm] of [[PUB, 'الناشر'], [REV, 'المراجع']]) {
+  expectErr(() => rpc(who, 'ai_key_set', { p_value: K1 }), 'FORBIDDEN', nm + ' لا يحفظ مفتاحاً');
+  expectErr(() => rpc(who, 'ai_key_status', {}), 'FORBIDDEN', nm + ' لا يرى حالة المفتاح');
+  expectErr(() => rpc(who, 'ai_key_clear', {}), 'FORBIDDEN', nm + ' لا يحذف المفتاح');
+}
+expectErr(() => sqlAs(OWNER, 'select * from public.private_secrets'), 'permission denied', 'الجدول مغلق حتى على المالك');
+expectErr(() => sqlAs(null, 'select * from public.private_secrets'), 'permission denied', 'ومغلق على الزائر');
+expectErr(() => sqlAs(OWNER, "insert into public.private_secrets(key, value) values ('x', 'yyyyyyyyyyyyyyyyyyyyyyyy')"), 'permission denied', 'ولا كتابة مباشرة');
+eq(rpc(OWNER, 'ai_key_status', {}), { set: false }, 'لا مفتاح في البداية');
+eq(svc('ai_key_get', {}), null, 'الخدمة ترى لا مفتاح');
+// الحفظ والاستخراج
+let r = rpc(OWNER, 'ai_key_set', { p_value: '  ' + K1 + '\n' }); eq(r, { ok: true, set: true, tail: K1.slice(-4) }, 'حفظ مفتاح بمسافات');
+eq(svc('ai_key_get', {}), K1, 'الخدمة تقرأ المفتاح نظيفاً');
+const st = rpc(OWNER, 'ai_key_status', {}); eq(st.set, true, 'الحالة: محفوظ'); eq(st.tail, K1.slice(-4), 'آخر 4 رموز'); ok(!JSON.stringify(st).includes(K1), 'الحالة لا تكشف المفتاح');
+r = rpc(OWNER, 'ai_key_set', { p_value: `curl "https://generativelanguage.googleapis.com/v1beta/interactions" -H 'x-goog-api-key: ${K2}' -X POST -d '{"model":"x"}'` });
+eq(svc('ai_key_get', {}), K2, 'يستخرج المفتاح من أمر curl كامل'); eq(+admin("select count(*) from public.private_secrets"), 1, 'سطر واحد فقط (يُستبدل)');
+rpc(OWNER, 'ai_key_set', { p_value: `"${K1}"` }); eq(svc('ai_key_get', {}), K1, 'يزيل علامات الاقتباس');
+for (const [bad, nm] of [['hello world', 'كلام عادي'], ['', 'فارغ'], ['abc', 'قصير'], ['AQ.SyntheticTruncatedKeyAbcdefghij...', 'مقطوع بنقاط'], ['AQ.SyntheticTruncatedKeyAbcdefghij…', 'مقطوع بعلامة …'], ['x'.repeat(6000), 'طويل جداً']]) {
+  expectErr(() => rpc(OWNER, 'ai_key_set', { p_value: bad }), 'BAD_KEY', 'يرفض: ' + nm);
+}
+eq(svc('ai_key_get', {}), K1, 'الرفض لا يمس المفتاح المحفوظ');
+// لا تسريب
+ok(!JSON.stringify(rpc(OWNER, 'settings_get', {})).includes('AQ.TestSQL'), 'settings_get لا تحمل المفتاح');
+ok(!JSON.stringify(rpc(null, 'site_info', {})).includes('AQ.TestSQL'), 'site_info لا تحمله');
+ok(!JSON.stringify(rpc(OWNER, 'audit_list', { p_page: 1, p_action: 'ai.key' })).includes(K1.slice(0, 20)), 'سجل الإدارة لا يحمله');
+eq(+admin(`select count(*) from public.audit_log where action = 'ai.key_set' and (after::text like '%' || '${K1}' || '%' or coalesce(reason,'') like '%AQ.%')`), 0, 'جدول السجل لا يحوي المفتاح');
+ok(+admin("select count(*) from public.audit_log where action = 'ai.key_set'") >= 3, 'عمليات الحفظ مسجّلة (بدون القيمة)');
+// الحذف
+eq(rpc(OWNER, 'ai_key_clear', {}), { ok: true, set: false }, 'حذف'); eq(svc('ai_key_get', {}), null, 'بعد الحذف لا مفتاح'); eq(rpc(OWNER, 'ai_key_status', {}), { set: false }, 'الحالة بعد الحذف');
+// حد المعدل
+admin("delete from public.rate_events where action = 'ai_key_set'");
+for (let i = 0; i < 20; i++) rpc(OWNER, 'ai_key_set', { p_value: K1 });
+expectErr(() => rpc(OWNER, 'ai_key_set', { p_value: K1 }), 'RATE_LIMITED', 'حد 20 حفظاً بالساعة');
+
 }
 
 H.summary();

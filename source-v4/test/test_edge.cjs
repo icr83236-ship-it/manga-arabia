@@ -6,7 +6,7 @@ const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), m + ' — go
 const section = (t) => console.log('— ' + t);
 
 const URLB = 'https://x.supabase.co';
-const ENV = { SUPABASE_URL: URLB, SUPABASE_SERVICE_ROLE_KEY: 'SERVICE-KEY-XYZ', SUPABASE_ANON_KEY: 'ANON', GEMINI_API_KEY: 'GEM-SECRET-123' };
+const ENV = { SUPABASE_URL: URLB, SUPABASE_SERVICE_ROLE_KEY: 'SERVICE-KEY-XYZ', SUPABASE_ANON_KEY: 'ANON', GEMINI_API_KEY: 'AIzaSyENVKEY0123456789abcdefghijklmno' };
 const UUID = (n) => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
 
 function pageBytes(tag) {
@@ -45,6 +45,7 @@ function world(opts = {}) {
       const c = w.checks[a.p_check];
       if (name === 'ai_caller') return J(200, { id: a.p_uid, role: w.roles[a.p_uid] || null, suspended: false });
       if (name === 'ai_record_test') { w.tests.push(a); return J(200, null); }
+      if (name === 'ai_key_get') { if (opts.keyRpcFails) return J(500, { message: 'boom' }); return J(200, w.dbKey === undefined ? null : w.dbKey); }
       if (!c) return J(400, { message: 'الفحص غير موجود.', hint: 'NOT_FOUND' });
       if (name === 'ai_claim') {
         const role = w.roles[a.p_caller]; const staff = role === 'owner' || role === 'reviewer';
@@ -72,8 +73,8 @@ function world(opts = {}) {
     if (url.startsWith('https://generativelanguage.googleapis.com/v1beta/models/')) {
       const model = decodeURIComponent(url.split('/models/')[1].split(':')[0]);
       const body = JSON.parse(init.body);
-      if (hdr['x-goog-api-key'] !== 'GEM-SECRET-123') return J(403, { error: { message: 'API key not valid' } });
-      if (url.includes('key=') || init.body.includes('GEM-SECRET')) throw new Error('KEY LEAK IN URL/BODY');
+      if (hdr['x-goog-api-key'] !== (w.accept || 'AIzaSyENVKEY0123456789abcdefghijklmno')) return J(403, { error: { message: 'API key not valid' } });
+      if (url.includes('key=') || init.body.includes('AIzaSyENVKEY')) throw new Error('KEY LEAK IN URL/BODY');
       w.gemCalls.push({ model, body });
       w.t += w.stepMs || 0;
       const r = await w.gemini(body, model, w.gemCalls.length);
@@ -120,7 +121,7 @@ let core;
     const c = w.checks[ID]; eq(c.state, 'passed', 'ختم passed'); eq(c.result.total, 9, 'total'); eq(c.result.flagged, 0, 'flagged 0'); eq(c.result.pages.length, 9, '9 نتائج'); eq(c.result.notes, [], 'بلا ملاحظات');
     eq(c.result.pages.map((p) => p.i), [1, 2, 3, 4, 5, 6, 7, 8, 9], 'ترتيب الصفحات');
     ok(c.model === 'gemini-3.5-flash-lite', 'النموذج المسجّل'); ok(/9 صفحة/.test(c.summary), 'ملخص');
-    ok(!JSON.stringify(w.log).includes('GEM-SECRET'), 'المفتاح لا يظهر في RPC'); ok(!JSON.stringify(r.json).includes('GEM-SECRET'), 'المفتاح لا يظهر في الرد');
+    ok(!JSON.stringify(w.log).includes('AIzaSyENVKEY'), 'المفتاح لا يظهر في RPC'); ok(!JSON.stringify(r.json).includes('AIzaSyENVKEY'), 'المفتاح لا يظهر في الرد');
     const rs = await w.call({ action: 'run', check_id: ID }); eq(rs.json.done, true, 'استدعاء ثانٍ على فحص منتهٍ'); eq(rs.json.state, 'passed', 'يعيد الحالة'); eq(w.gemCalls.length, 3, 'لا طلبات جديدة');
     const st = await w.call({ action: 'run', check_id: ID }, 'tok-staff'); ok(typeof st.json.summary === 'string', 'المراجع يرى الملخص'); }
 
@@ -252,11 +253,11 @@ let core;
 
   section('20. اختبار الاتصال (ping)');
   { const w = world(); const r = await w.call({ action: 'ping' }, 'tok-owner'); eq(r.status, 200, '200'); eq(r.json.ok, true, 'ok'); eq(w.tests.length, 1, 'سُجّل'); eq(w.tests[0].p_ok, true, 'p_ok'); ok(/gemini/.test(w.tests[0].p_model), 'نموذج');
-    const img = w.gemCalls[0].body.contents[0].parts.find((p) => p.inline_data); ok(img && img.inline_data.mime_type === 'image/png', 'يرسل صورة'); ok(!JSON.stringify(r.json).includes('GEM-SECRET'), 'بلا مفتاح');
+    const img = w.gemCalls[0].body.contents[0].parts.find((p) => p.inline_data); ok(img && img.inline_data.mime_type === 'image/png', 'يرسل صورة'); ok(!JSON.stringify(r.json).includes('AIzaSyENVKEY'), 'بلا مفتاح');
     eq((await w.call({ action: 'ping' }, 'tok-staff')).status, 403, 'المراجع ممنوع'); eq((await w.call({ action: 'ping' }, 'tok-pub')).status, 403, 'الناشر ممنوع'); eq(w.tests.length, 1, 'لا تسجيل للممنوع'); }
   { const w = world({ gemini: () => ({ status: 403, json: { error: { message: 'API key not valid' } } }) }); const r = await w.call({ action: 'ping' }, 'tok-owner');
     eq(r.json.ok, false, 'مفتاح سيئ'); ok(/رفوض/.test(r.json.message), 'رسالة'); eq(w.tests[0].p_ok, false, 'سُجّل الفشل'); }
-  { const w = world(); const r = await w.call({ action: 'ping' }, 'tok-owner', { ...ENV, GEMINI_API_KEY: '' }); eq(r.json.ok, false, 'لا مفتاح'); ok(/GEMINI_API_KEY/.test(r.json.message), 'يذكر اسم السر'); eq(w.gemCalls.length, 0, 'لا استدعاء'); }
+  { const w = world(); const r = await w.call({ action: 'ping' }, 'tok-owner', { ...ENV, GEMINI_API_KEY: '' }); eq(r.json.ok, false, 'لا مفتاح'); ok(/مفتاح Gemini/.test(r.json.message), 'يشرح أين يُلصق المفتاح'); eq(w.gemCalls.length, 0, 'لا استدعاء'); }
   { const w = world({ gemini: () => ({ status: 429, json: { error: { message: 'quota' } } }) }); const r = await w.call({ action: 'ping' }, 'tok-owner'); eq(r.json.ok, false, '429'); ok(/الحصة/.test(r.json.message), 'رسالة الحصة'); }
 
   section('21. GEMINI_MODEL يُجرَّب أولاً');
@@ -270,11 +271,37 @@ let core;
     ok(w.gemCalls.every((c) => c.body.safetySettings === undefined || c.body.safetySettings.every((s) => s.threshold === 'BLOCK_NONE')), 'إعدادات الأمان للتصنيف فقط');
     ok(JSON.stringify(w.log).indexOf('SERVICE-KEY') === -1, 'مفتاح الخدمة لا يُرسل في الجسم'); }
 
+
+  section('24. المفتاح المحفوظ من صفحة الإدارة (ai_key_get) له الأولوية، والسرّ بديل');
+  const KEY_DB = 'AIzaSyDBKEY0123456789abcdefghijklmnopq';
+  const KEY_NEW = 'AQ.TestTESTKEYzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz';
+  { const w = world(); w.dbKey = KEY_DB; w.accept = KEY_DB; w.addCheck(ID, { pages: 3 });
+    const r = await w.call({ action: 'run', check_id: ID }); eq(r.json.state, 'passed', 'يستعمل مفتاح الموقع بدل السرّ');
+    ok(w.log.some((x) => x[0] === 'ai_key_get'), 'يطلب المفتاح من قاعدة البيانات'); ok(!JSON.stringify(w.log).includes('AIzaSyDBKEY'), 'المفتاح لا يُرسل في أي RPC');
+    ok(!JSON.stringify(r.json).includes('AIzaSyDBKEY'), 'ولا يظهر في الرد'); }
+  { const w = world(); w.dbKey = `curl "https://generativelanguage.googleapis.com/v1beta/models" \\\n  -H 'x-goog-api-key: ${KEY_NEW}' -X POST -d '{}'`; w.accept = KEY_NEW;
+    const r = await w.call({ action: 'ping' }, 'tok-owner'); eq(r.json.ok, true, 'يستخرج المفتاح من أمر curl ملصوق كاملاً'); }
+  { const w = world(); w.dbKey = '  "' + KEY_DB + '"\n'; w.accept = KEY_DB;
+    const r = await w.call({ action: 'ping' }, 'tok-owner'); eq(r.json.ok, true, 'ينظّف المسافات وعلامات الاقتباس'); }
+  { const w = world(); const env = { ...ENV, GEMINI_API_KEY: '  \'' + ENV.GEMINI_API_KEY + '\'\n' };
+    const r = await w.call({ action: 'ping' }, 'tok-owner', env); eq(r.json.ok, true, 'سرّ Supabase بمسافات أو اقتباس يُنظَّف أيضاً'); }
+  { const w = world({ keyRpcFails: true });
+    const r = await w.call({ action: 'ping' }, 'tok-owner'); eq(r.json.ok, true, 'فشل قراءة مفتاح الموقع → يعمل بسرّ Supabase'); }
+  { const w = world(); w.dbKey = KEY_DB; /* المفتاح المحفوظ مرفوض من Google */
+    const r = await w.call({ action: 'ping' }, 'tok-owner'); eq(r.json.ok, false, 'مفتاح محفوظ خاطئ'); ok(/مرفوض/.test(r.json.message), 'رسالة مفهومة'); ok(!JSON.stringify(r.json).includes('AIzaSyDBKEY'), 'الرسالة لا تكشف المفتاح'); }
+  { const w = world(); w.dbKey = 'abc'; const r = await w.call({ action: 'ping' }, 'tok-owner', { ...ENV, GEMINI_API_KEY: '' });
+    eq(r.json.ok, false, 'نص قصير ليس مفتاحاً'); eq(w.gemCalls.length, 0, 'لا استدعاء لـ Google'); }
+  { const w = world(); w.dbKey = KEY_DB; w.accept = KEY_DB; w.addCheck(ID, { pages: 2 });
+    await w.call({ action: 'run', check_id: ID }); eq(w.log.filter((x) => x[0] === 'ai_key_get').length, 1, 'يقرأ المفتاح مرة واحدة للطلب'); }
+  { const c = core.cleanKey;
+    eq(c(KEY_DB), KEY_DB, 'AIza سليم'); eq(c(KEY_NEW), KEY_NEW, 'AQ. سليم'); eq(c(' ' + KEY_NEW + '. '), KEY_NEW, 'نقطة أخيرة تُحذف');
+    eq(c('GEMINI_API_KEY=' + KEY_DB), KEY_DB, 'اسم=قيمة'); eq(c(''), '', 'فارغ'); eq(c(null), '', 'null'); eq(c('hello world'), '', 'كلام عادي'); eq(c('AQ.SyntheticTruncatedKeyAbcdefghij...'), '', 'مفتاح مقطوع بنقاط ليس مفتاحاً'); }
+
   // مزامنة index.ts
   section('23. index.ts مطابق لـ core.mjs');
   { const fs = require('fs'); const idx = fs.readFileSync(path.join(__dirname, '..', 'edge', 'ai-check', 'index.ts'), 'utf8');
     const core0 = fs.readFileSync(path.join(__dirname, '..', 'edge', 'ai-check', 'core.mjs'), 'utf8').replace(/^export /gm, '');
-    ok(idx.includes(core0), 'index.ts يحتوي core.mjs كاملاً'); ok(/Deno\.serve\(/.test(idx), 'يستدعي Deno.serve'); ok(!/^export /m.test(idx), 'بلا export'); ok(!/GEM-SECRET|AIza/.test(idx), 'بلا مفاتيح'); }
+    ok(idx.includes(core0), 'index.ts يحتوي core.mjs كاملاً'); ok(/Deno\.serve\(/.test(idx), 'يستدعي Deno.serve'); ok(!/^export /m.test(idx), 'بلا export'); ok(!/AIzaSyENVKEY|AIzaSyDB|AIza[0-9A-Za-z_-]{30,}/.test(idx), 'بلا مفاتيح'); }
 
   console.log(`\nedge: ${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);

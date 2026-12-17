@@ -85,6 +85,29 @@ async function fetchT(f, url, init, ms) {
   try { return await f(url, { ...init, signal: ac.signal }); } finally { clearTimeout(t); }
 }
 
+// ينظّف المفتاح مهما كان الملصوق: يستخرجه من نص أطول (مثل أمر curl) ويحذف المسافات وعلامات الاقتباس
+function cleanKey(raw) {
+  const s = String(raw == null ? '' : raw);
+  const m = /(AIza[0-9A-Za-z_-]{30,}|AQ\.[0-9A-Za-z_.-]{20,})/.exec(s);
+  if (m) {
+    // المفتاح الذي تعرضه Google مقطوعاً بنقاط (...) ليس مفتاحاً كاملاً
+    if (/\.\.$/.test(m[1]) || s.charAt(m.index + m[1].length) === '\u2026') return '';
+    return m[1].replace(/\.+$/, '');
+  }
+  const t = s.replace(/[\s"'`]/g, '');
+  return /^[A-Za-z0-9_.-]{20,200}$/.test(t) && !/\.\.$/.test(t) ? t : '';
+}
+
+// المفتاح المحفوظ من صفحة الإدارة له الأولوية، ثم سرّ Supabase (GEMINI_API_KEY). يُحفظ في ctx طوال الطلب.
+async function getKey(ctx) {
+  if (ctx.key !== undefined) return ctx.key;
+  let k = '';
+  try { k = cleanKey(await ctx.api.rpc('ai_key_get')); } catch { k = ''; }
+  if (!k) k = cleanKey(ctx.env.GEMINI_API_KEY);
+  ctx.key = k;
+  return k;
+}
+
 // ---------------------------------------------------------------- Supabase (service role)
 function makeApi(env, f) {
   const base = String(env.SUPABASE_URL || '').replace(/\/+$/, '');
@@ -149,7 +172,8 @@ function variants(parts) {
 
 // يعيد أحد: {ok,text,model} {blocked} {fatal,msg} {rate,retryAfter} {transient,msg} {bad,msg}
 async function callGemini(ctx, parts) {
-  const { env, f, state } = ctx;
+  const { f, state } = ctx;
+  const apiKey = await getKey(ctx);
   let rate = null; let trans = null; let bad = null;
   const order = state.models.filter((m) => !state.dead.has(m));
   for (const model of order) {
@@ -160,7 +184,7 @@ async function callGemini(ctx, parts) {
       for (let attempt = 0; attempt < 2; attempt++) {
         let aborted = false;
         try {
-          r = await fetchT(f, url, { method: 'POST', headers: { 'x-goog-api-key': env.GEMINI_API_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, LIMITS.requestMs);
+          r = await fetchT(f, url, { method: 'POST', headers: { 'x-goog-api-key': apiKey, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, LIMITS.requestMs);
           const t = await r.text();
           try { j = t ? JSON.parse(t) : null; } catch { j = null; }
         } catch (e) {
@@ -366,7 +390,7 @@ async function splitRetry(ctx, group, live, out) {
 
 // ---------------------------------------------------------------- تشغيل فحص
 async function runCheck(ctx, uid, checkId) {
-  const { api, env, now } = ctx;
+  const { api, now } = ctx;
   const t0 = now();
   const claim = await api.rpc('ai_claim', { p_check: checkId, p_caller: uid });
   if (!claim) return { done: true, state: 'error' };
@@ -382,7 +406,7 @@ async function runCheck(ctx, uid, checkId) {
     return { done: true, state, summary: staff ? summary : undefined };
   };
 
-  if (!env.GEMINI_API_KEY) return fin('skipped', { total }, 'مفتاح الذكاء الاصطناعي غير مضبوط؛ يُراجع يدوياً.');
+  if (!(await getKey(ctx))) return fin('skipped', { total }, 'مفتاح الذكاء الاصطناعي غير مضبوط؛ يُراجع يدوياً.');
 
   ctx.bucket = claim.bucket;
   const have = new Map();
@@ -430,15 +454,15 @@ async function runCheck(ctx, uid, checkId) {
 
 // ---------------------------------------------------------------- اختبار الاتصال (للمالك)
 async function ping(ctx, uid) {
-  const { api, env } = ctx;
+  const { api } = ctx;
   const who = await api.rpc('ai_caller', { p_uid: uid });
   if (!who || who.role !== 'owner' || who.suspended) return { status: 403, body: { ok: false, error: 'FORBIDDEN', message: 'هذا الإجراء للمالك فقط.' } };
   let ok = false; let msg = ''; let model = null;
-  if (!env.GEMINI_API_KEY) msg = 'مفتاح Gemini غير مضبوط في أسرار الدالة (GEMINI_API_KEY).';
+  if (!(await getKey(ctx))) msg = 'مفتاح Gemini غير مضبوط. الصقه في خانة «مفتاح Gemini» بصفحة الإدارة ← الإعدادات.';
   else {
     const r = await callGemini(ctx, [{ text: 'Reply with exactly the word OK if you can see this image.' }, { inline_data: { mime_type: 'image/png', data: TINY_PNG } }]);
     if (r.ok) { ok = true; model = r.model; msg = 'الاتصال سليم (' + r.model + ').'; }
-    else if (r.fatal) msg = 'المفتاح مرفوض: ' + r.msg;
+    else if (r.fatal) msg = 'المفتاح مرفوض من Google. تأكد أنك نسخته كاملاً من AI Studio ثم الصقه من جديد. (' + r.msg + ')';
     else if (r.rate) msg = 'المفتاح سليم لكن الحصة المجانية مستنفدة الآن؛ حاول بعد قليل.';
     else if (r.blocked) { ok = true; msg = 'الاتصال سليم (ردّ محجوب أمنياً).'; }
     else msg = 'تعذّر الاتصال: ' + (r.msg || 'خطأ غير معروف');

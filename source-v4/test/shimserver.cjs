@@ -279,6 +279,9 @@ const FAKE_CFG = '/tmp/fakegem.json';
 function fakeGemini(url, init, cfg) {
   const J = (status, obj) => new Response(JSON.stringify(obj), { status, headers: { 'content-type': 'application/json' } });
   const body = JSON.parse(init.body);
+  const usedKey = String((init.headers || {})['x-goog-api-key'] || '');
+  fs.appendFileSync('/tmp/fakegem.keys', usedKey.slice(-9) + '\n');
+  if (/BADKEY/.test(usedKey)) return J(403, { error: { message: 'API key not valid. Please pass a valid API key.' } });
   const parts = body.contents[0].parts.filter(p => p.inline_data);
   if (cfg.mode === 'down') return J(503, { error: { message: 'overloaded' } });
   if (cfg.mode === 'rate') return J(429, { error: { message: 'quota exceeded' } });
@@ -307,7 +310,7 @@ async function handleFunctions(req, res, u, body) {
   if (u.pathname !== '/functions/v1/ai-check') return send(res, 404, { message: 'Function not found' });
   if (!EDGE) EDGE = await import(require('url').pathToFileURL(path.join(__dirname, '..', 'edge', 'ai-check', 'core.mjs')).href);
   let cfg = { mode: 'nokey' }; try { cfg = JSON.parse(fs.readFileSync(FAKE_CFG, 'utf8')); } catch { }  // بلا ملف سيناريو = لا مفتاح Gemini (السلوك الافتراضي قبل الإعداد)
-  const env = { SUPABASE_URL: 'http://127.0.0.1:' + API_PORT, SUPABASE_SERVICE_ROLE_KEY: sign({ role: 'service_role', iss: 'supabase', iat: 1700000000, exp: 4102444800 }), SUPABASE_ANON_KEY: ANON, ...(cfg.mode === 'nokey' ? {} : { GEMINI_API_KEY: 'fake-key' }) };
+  const env = { SUPABASE_URL: 'http://127.0.0.1:' + API_PORT, SUPABASE_SERVICE_ROLE_KEY: sign({ role: 'service_role', iss: 'supabase', iat: 1700000000, exp: 4102444800 }), SUPABASE_ANON_KEY: ANON, ...(cfg.mode === 'nokey' ? {} : { GEMINI_API_KEY: 'AIzaSyFAKEKEY0123456789abcdefghijklmnop' }) };
   const f = async (url, init) => String(url).startsWith('https://generativelanguage.googleapis.com') ? fakeGemini(url, init, cfg) : fetch(url, init);
   const r = await EDGE.handle(new Request('http://edge.local' + u.pathname, { method: req.method, headers: req.headers, body: body.length ? body : undefined }), env, f, Date.now, ms => new Promise(r => setTimeout(r, Math.min(ms, 50))));
   const txt = await r.text();
