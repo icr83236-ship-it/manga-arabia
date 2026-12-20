@@ -21,7 +21,7 @@ route('/', async ctx => {
     body = H`
       ${cont.length ? H`<div class="sechead"><h2>تابع القراءة</h2><a href="#/library">مكتبتي</a></div><div class="cont">${cont.map(c => H`<a href="#/read/${c.chapter_id}">${cover(c.manga, { print: false })}<div class="grow"><b>${c.manga.title}</b><div class="muted small">الفصل ${numStr(c.number)} · صفحة ${(c.page || 0) + 1}</div><div class="faint tiny">${ago(c.at)}</div></div></a>`)}</div>` : ''}
       <div class="sechead"><h2>آخر التحديثات</h2><a href="#/browse?sort=updated">عرض الكل</a></div>
-      <div class="upd">${(d.latest || []).slice(0, 12).map(x => H`<a href="#/read/${x.chapter.id}">${cover(x.manga, { print: false })}<div class="grow"><b>${x.manga.title}</b><div class="muted small">الفصل ${numStr(x.chapter.number)}${x.chapter.title && x.chapter.title !== 'الفصل ' + numStr(x.chapter.number) ? ' — ' + x.chapter.title : ''}</div><div class="faint tiny">${ago(x.chapter.published_at)} · ${x.manga.publisher}</div></div></a>`)}</div>
+      <div class="upd">${(d.latest || []).slice(0, 12).map(x => H`<a href="#/read/${x.chapter.id}">${cover(x.manga, { print: false })}<div class="grow"><b>${x.manga.title}</b><div class="muted small">الفصل ${numStr(x.chapter.number)}${x.chapter.title && x.chapter.title !== 'الفصل ' + numStr(x.chapter.number) ? ' — ' + x.chapter.title : ''}</div><div class="faint tiny">${ago(x.chapter.published_at)} · ${x.manga.team || x.manga.publisher}</div></div></a>`)}</div>
       <div id="home-reels"></div>
       ${(d.trending || []).length ? H`<div class="sechead"><h2>الأكثر قراءة</h2><a href="#/browse?sort=trending">المزيد</a></div><div class="rail">${d.trending.map(mcard)}</div>` : ''}
       ${(d.top || []).length ? H`<div class="sechead"><h2>الأعلى تقييماً</h2><a href="#/browse?sort=rating">المزيد</a></div><div class="rail">${d.top.map(mcard)}</div>` : ''}
@@ -43,7 +43,7 @@ route('/', async ctx => {
 function featSlide(m, first, n, i) {
   return H`<div class="feat ${first ? 'in' : ''}"><a href="#/manga/${m.id}" aria-label="${m.title}">${cover(m, { lazy: false })}</a>
     <div><div class="meta">${(m.genres || []).slice(0, 3).map(g => H`<span class="chip">${g}</span>`)}${m.work_status ? H`<span class="chip">${WORK[m.work_status] || ''}</span>` : ''}</div>
-    <h1>${m.title}</h1><p class="muted">${m.publisher}${+m.rating > 0 ? ' · ★ ' + numStr(+m.rating) : ''} · ${m.chapters} فصل</p>
+    <h1>${m.title}</h1><p class="muted">${m.team || m.publisher}${+m.rating > 0 ? ' · ★ ' + numStr(+m.rating) : ''} · ${m.chapters} فصل</p>
     <div class="acts"><a class="btn primary" href="#/manga/${m.id}">افتح المانجا</a></div>
     ${n > 1 ? H`<div class="feat-dots" role="tablist">${Array.from({ length: n }, (_, k) => H`<button data-feat="${k}" ${k === i ? raw('aria-current="true"') : ''} aria-label="الشريحة ${k + 1}"></button>`)}</div>` : ''}</div></div>`;
 }
@@ -108,7 +108,8 @@ function paintManga(ctx, d) {
       <h1>${m.title}</h1>${(m.alt_titles || []).length ? H`<div class="alt">${m.alt_titles.join(' · ')}</div>` : ''}
       <div class="row wrap-r" style="gap:8px;margin-bottom:10px">${stars(m.rating)}<b>${+m.rating > 0 ? numStr(+m.rating) : '—'}</b><span class="muted small">(${m.votes} تقييم)</span><span class="muted small">· ${fmtN(m.views)} مشاهدة</span></div>
       <div class="row wrap-r" style="gap:6px;margin-bottom:12px">${(m.genres || []).map(g => H`<a class="chip" href="#/browse?g=${encodeURIComponent(g)}">${g}</a>`)}</div>
-      <div class="row" style="margin-bottom:10px"><a class="row" href="#/publisher/${d.publisher.username}">${avatar(d.publisher)}<b>${d.publisher.team || d.publisher.name}</b></a>${d.publisher.verified ? verifiedBadge() : ''}</div>
+      <div class="row" style="margin-bottom:10px"><a class="row" href="#/publisher/${d.publisher.username}">${avatar(d.publisher)}<b>${m.team || d.publisher.team || d.publisher.name}</b></a>${d.publisher.verified ? verifiedBadge() : ''}</div>
+      ${ex.source ? H`<div class="muted small" style="margin:-4px 0 10px">المصدر والترخيص: ${ex.source}</div>` : ''}
       <div class="row wrap-r" style="gap:8px;margin:14px 0">
         ${cta ? H`<a class="btn primary" href="${cta.href}">${cta.label}</a>` : H`<span class="chip">لا فصول منشورة بعد</span>`}
         ${me ? H`<button class="btn ${lib.favorite ? 'on' : ''}" data-act="libFav" aria-pressed="${!!lib.favorite}">${ic('heart')} ${lib.favorite ? 'في المفضلة' : 'أضف للمفضلة'}</button>
@@ -164,7 +165,7 @@ async function commentsLoad(box) {
   const st = box._cm;
   if (site && site.comments_enabled === false) { box.innerHTML = H`<div class="alert">التعليقات متوقفة حالياً.</div>`; return; }
   box.innerHTML = spinner();
-  let d; try { d = await rpc('list_comments', { p_manga: st.manga, p_chapter: st.chapter, p_page: st.page, p_sort: st.sort }); } catch (e) { box.innerHTML = H`<div class="alert bad">${e.message}</div>`; return; }
+  let d; try { d = st.reel ? await rpc('reel_comments', { p_reel: st.reel, p_page: st.page, p_sort: st.sort }) : await rpc('list_comments', { p_manga: st.manga, p_chapter: st.chapter, p_page: st.page, p_sort: st.sort }); } catch (e) { box.innerHTML = H`<div class="alert bad">${e.message}</div>`; return; }
   st.items = d.items; st.total = d.total; st.per = d.per || 20; commentsPaint(box);
 }
 function commentsPaint(box) {
@@ -176,8 +177,8 @@ function commentsPaint(box) {
     return H`<div class="cm" id="c-${c.id}" data-cid="${c.id}"><div class="head">${avatar(c.user)}<div><a href="#/user/${c.user && c.user.username}"><b>${c.user && c.user.name}</b></a>${c.user && c.user.role ? H` <span class="chip">${ROLE_AR[c.user.role]}</span>` : ''}${c.user && c.user.is_publisher ? H` <span class="chip">ناشر</span>` : ''}<div class="faint tiny">${ago(c.created_at)}${c.edited ? ' · عُدّل' : ''}${c.hidden && staff ? ' · مخفي' + (c.hidden_reason ? ': ' + c.hidden_reason : '') : ''}</div></div></div>
       ${gone ? H`<div class="body gone">${gone}</div>` : H`<div class="body">${c.body}</div>`}
       ${!c.deleted ? H`<div class="acts"><button class="${c.liked ? 'on' : ''}" data-act="cmLike" aria-pressed="${!!c.liked}">${ic('heart')} ${c.likes || ''}</button>
-        ${c.depth < 3 && me ? H`<button data-act="cmReply">رد</button>` : ''}${c.mine ? H`<button data-act="cmEdit">تعديل</button><button data-act="cmDel">حذف</button>` : H`<button data-act="reportTarget" data-type="comment" data-id="${c.id}" data-label="${(c.body || '').slice(0, 80)}">إبلاغ</button>`}
-        ${staff && !c.mine ? (c.hidden ? H`<button data-act="cmUnhide">إظهار</button>` : H`<button data-act="cmHide">إخفاء</button>`) : ''}</div>` : ''}
+        ${c.depth < 3 && me ? H`<button data-act="cmReply">رد</button>` : ''}${c.mine ? H`<button data-act="cmEdit">تعديل</button><button data-act="cmDel">حذف</button>` : (c.user && c.user.role === 'owner') ? '' : H`<button data-act="reportTarget" data-type="comment" data-id="${c.id}" data-label="${(c.body || '').slice(0, 80)}">إبلاغ</button>`}
+        ${staff && !c.mine && !(c.user && c.user.role === 'owner' && me.role !== 'owner') ? (c.hidden ? H`<button data-act="cmUnhide">إظهار</button>` : H`<button data-act="cmHide">إخفاء</button>`) : ''}</div>` : ''}
       ${(kids[c.id] || []).length ? H`<div class="rep">${kids[c.id].map(rec)}</div>` : ''}</div>`;
   };
   box.innerHTML = H`${me ? H`<form data-form="cmPost" class="field"><textarea name="body" maxlength="2000" placeholder="اكتب تعليقاً محترماً…" aria-label="تعليق جديد" required></textarea><div class="row"><button class="btn primary sm">نشر التعليق</button><span class="sp"></span><select name="sort" data-change2="cmSort" aria-label="ترتيب" style="width:auto"><option value="new" ${st.sort === 'new' ? 'selected' : ''}>الأحدث</option><option value="top" ${st.sort === 'top' ? 'selected' : ''}>الأكثر إعجاباً</option></select></div></form>`
@@ -185,7 +186,7 @@ function commentsPaint(box) {
     ${roots.length ? roots.map(rec) : empty('لا توجد تعليقات بعد', 'كن أول من يعلّق.')}${pager(st.page, st.total, st.per, 'cmPage')}`;
 }
 const cmBox = el => el.closest('[data-cbox]');
-FORM.cmPost = async (f, v) => { const box = cmBox(f), st = box._cm; await rpc('add_comment', { p_manga: st.manga, p_body: v.body, p_chapter: st.chapter }); toast('نُشر تعليقك', 'ok'); st.page = 1; await commentsLoad(box); };
+FORM.cmPost = async (f, v) => { const box = cmBox(f), st = box._cm; if (st.reel) await rpc('reel_comment_add', { p_reel: st.reel, p_body: v.body }); else await rpc('add_comment', { p_manga: st.manga, p_body: v.body, p_chapter: st.chapter }); if (st.onAdd) st.onAdd(); toast('نُشر تعليقك', 'ok'); st.page = 1; await commentsLoad(box); };
 document.addEventListener('change', e => { const el = e.target.closest('[data-change2="cmSort"]'); if (!el) return; const box = cmBox(el); box._cm.sort = el.value; box._cm.page = 1; commentsLoad(box); });
 ACT.cmPage = el => { const box = cmBox(el); box._cm.page = +el.dataset.page; return commentsLoad(box); };
 ACT.cmLike = async el => { if (!me) return go('#/login'); const c = el.closest('.cm'); const r = await rpc('like_comment', { p_id: c.dataset.cid }); el.classList.toggle('on', r.liked); el.setAttribute('aria-pressed', r.liked); el.innerHTML = ic('heart') + ' ' + (r.likes || ''); };
@@ -196,7 +197,7 @@ ACT.cmReply = el => {
   $('.acts', c).after(f); $('textarea', f).focus();
 };
 ACT.cmCancel = el => el.closest('form').remove();
-FORM.cmReply = async (f, v) => { const box = cmBox(f); const st = box._cm; await rpc('add_comment', { p_manga: st.manga, p_body: v.body, p_chapter: st.chapter, p_parent: f.dataset.parent }); toast('نُشر ردّك', 'ok'); await commentsLoad(box); };
+FORM.cmReply = async (f, v) => { const box = cmBox(f); const st = box._cm; if (st.reel) await rpc('reel_comment_add', { p_reel: st.reel, p_body: v.body, p_parent: f.dataset.parent }); else await rpc('add_comment', { p_manga: st.manga, p_body: v.body, p_chapter: st.chapter, p_parent: f.dataset.parent }); if (st.onAdd) st.onAdd(); toast('نُشر ردّك', 'ok'); await commentsLoad(box); };
 ACT.cmEdit = async el => { const c = el.closest('.cm'); const r = await askText('تعديل التعليق', { label: 'نص التعليق', min: 1, max: 2000, ok: 'حفظ', value: ($('.body', c) || {}).textContent || '' }); if (!r) return; await rpc('edit_comment', { p_id: c.dataset.cid, p_body: r.text }); await commentsLoad(cmBox(el)); };
 ACT.cmDel = async el => { if (!await confirmDlg('هل تريد حذف تعليقك؟', { danger: true, ok: 'حذف', title: 'حذف التعليق' })) return; const box = cmBox(el); await rpc('delete_comment', { p_id: el.closest('.cm').dataset.cid }); await commentsLoad(box); };
 ACT.cmHide = async el => { const box = cmBox(el); const r = await askText('إخفاء التعليق', { label: 'سبب الإخفاء (يُسجَّل في سجل الإدارة)', min: 5, ok: 'إخفاء', danger: true }); if (!r) return; await rpc('comment_hide', { p_id: el.closest('.cm').dataset.cid, p_reason: r.text }); toast('أُخفي التعليق', 'ok'); await commentsLoad(box); };
@@ -211,7 +212,7 @@ route('/publisher/:ref', async ctx => {
   ctx.show(H`<div class="page"><div class="wrap">
     <div class="row" style="gap:16px;align-items:flex-start;flex-wrap:wrap">${avatar(d, true)}<div class="grow" style="min-width:200px"><h1>${d.team || d.name} ${d.verified ? verifiedBadge() : ''}</h1>${d.team ? H`<div class="muted">${d.name}</div>` : ''}<p class="desc muted" style="margin-top:6px">${d.bio || ''}</p>
       <div class="row wrap-r" style="gap:8px;margin-top:10px">${me && !d.is_me ? H`<button class="btn ${d.i_follow ? '' : 'primary'}" data-act="follow" data-id="${d.id}">${d.i_follow ? 'إلغاء المتابعة' : 'تابع الناشر'}</button>` : ''}${d.is_me ? H`<a class="btn" href="#/dash">لوحة الناشر</a>` : ''}
-      <button class="btn ghost" data-act="reportTarget" data-type="publisher" data-id="${d.id}" data-label="${d.team || d.name}" aria-label="إبلاغ">${ic('flag')}</button></div></div></div>
+      ${d.role === 'owner' ? '' : H`<button class="btn ghost" data-act="reportTarget" data-type="publisher" data-id="${d.id}" data-label="${d.team || d.name}" aria-label="إبلاغ">${ic('flag')}</button>`}</div></div></div>
     <div class="stats" style="margin-top:18px"><div class="stat"><b>${s.mangas || 0}</b><span>مانجا</span></div><div class="stat"><b>${s.chapters || 0}</b><span>فصل</span></div><div class="stat"><b>${fmtN(s.views)}</b><span>مشاهدة</span></div><div class="stat"><b>${+s.rating > 0 ? numStr(+s.rating) : '—'}</b><span>متوسط التقييم</span></div><div class="stat"><b id="fol">${s.followers || 0}</b><span>متابع</span></div></div>
     <div class="sechead"><h2>أعماله</h2></div>${d.mangas.length ? H`<div class="grid">${d.mangas.map(mcard)}</div>` : empty('لا أعمال منشورة بعد', 'ستظهر هنا بعد القبول.')}
     ${d.latest.length ? H`<div class="sechead"><h2>أحدث الفصول</h2></div><div class="upd">${d.latest.map(x => H`<a href="#/read/${x.chapter.id}">${cover(x.manga, { print: false })}<div class="grow"><b>${x.manga.title}</b><div class="muted small">الفصل ${numStr(x.chapter.number)}</div><div class="faint tiny">${ago(x.chapter.published_at)}</div></div></a>`)}</div>` : ''}
@@ -226,7 +227,7 @@ route('/user/:ref', async ctx => {
   ctx.title(d.name); const s = d.stats;
   ctx.show(H`<div class="page"><div class="wrap">
     <div class="row" style="gap:16px;flex-wrap:wrap">${avatar(d, true)}<div class="grow"><h1>${d.name}</h1><div class="muted">@${d.username} ${d.role ? H`<span class="chip">${ROLE_AR[d.role]}</span>` : ''} ${d.is_publisher ? H`<a class="chip" href="#/publisher/${d.username}">صفحة الناشر</a>` : ''}</div><p class="desc muted" style="margin-top:6px">${d.bio || ''}</p>
-      <div class="faint small">انضم ${fmtDate(d.joined)}${d.followers ? ' · ' + d.followers + ' متابع' : ''}</div>${d.is_me ? H`<a class="btn sm" style="margin-top:8px" href="#/settings">تعديل الملف</a>` : (me && (!site || site.messages_enabled !== false) ? H`<button class="btn sm primary" style="margin-top:8px" data-act="dmStart" data-id="${d.id}">${ic('chat')} مراسلة</button>` : '')}</div></div>
+      <div class="faint small">انضم ${fmtDate(d.joined)}${d.followers ? ' · ' + d.followers + ' متابع' : ''}</div>${d.is_me ? H`<a class="btn sm" style="margin-top:8px" href="#/settings">تعديل الملف</a>` : (me && (!site || site.messages_enabled !== false) ? H`<button class="btn sm primary" style="margin-top:8px" data-act="dmStart" data-id="${d.id}">${ic('chat')} ${d.role === 'owner' ? 'راسل الدعم' : 'مراسلة'}</button>` : '')}</div></div>
     <div id="u-reels"></div>
     ${s ? H`<div class="stats"><div class="stat"><b>${s.read}</b><span>فصل مقروء</span></div><div class="stat"><b>${s.library}</b><span>في المكتبة</span></div><div class="stat"><b>${s.ratings}</b><span>تقييم</span></div><div class="stat"><b>${s.comments}</b><span>تعليق</span></div></div>` : H`<p class="muted small" style="margin-top:12px">أخفى هذا العضو إحصائياته.</p>`}
     ${d.favorites ? H`<div class="sechead"><h2>المفضلة</h2></div>${d.favorites.length ? H`<div class="grid">${d.favorites.map(mcard)}</div>` : empty('لا مفضلات بعد', '')}` : ''}

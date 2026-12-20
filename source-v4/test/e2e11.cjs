@@ -75,10 +75,10 @@ const log = s => console.log('\n# ' + s);
   ok(await rd1.evaluate(() => !window.__x && !document.querySelector('.dm-b img, .dm-b b')), 'وسوم HTML داخل الرسالة تُعرض نصاً ولا تُنفَّذ');
   ok((await rd1.locator('.dm-m.mine .dm-b').last().innerText()).includes('<img'), 'والنص يظهر كما كتب');
   // الطرف الآخر
-  await L.open(rd2, '#/messages'); await rd2.waitForSelector('.dm-row');
+  await L.open(rd2, '#/messages'); await rd2.waitForSelector('.dm-row:not(.dm-sup)');
   ok(await rd2.locator('.dm-row.unread').count() === 1, 'صندوق نور يعرض محادثة غير مقروءة'); await L.shot(rd2, 'p11_inbox');
   ok(await rd2.locator('#bottom a[href="#/messages"] .badge-n').count() === 1, 'وشارة العدد على أيقونة الرسائل');
-  await rd2.click('.dm-row'); await rd2.waitForSelector('.dm-m.theirs');
+  await rd2.click('.dm-row:not(.dm-sup)'); await rd2.waitForSelector('.dm-m.theirs');
   ok(await rd2.locator('.dm-m.theirs').count() === 2, 'رأت رسالتي سامر'); ok(await pollDb("select count(*) from dm_state where user_id='" + uid2 + "' and last_read_seq > 0", '1') === '1', 'وعُلّمت مقروءة');
   await rd2.fill('textarea[name=body]', 'أهلاً سامر!'); await rd2.click('form[data-form=dmSend] button[type=submit]'); await rd2.waitForSelector('.dm-m.mine');
   await rd1.waitForFunction(() => Array.from(document.querySelectorAll('.dm-m.theirs')).some(m => m.textContent.includes('أهلاً سامر')), null, { timeout: 12000 }); ok(true, 'الرد يصل لسامر وهو في المحادثة المفتوحة بلا تحديث يدوي');
@@ -111,14 +111,14 @@ const log = s => console.log('\n# ' + s);
   // الزائر
   await vis.goto(L.APP + '#/messages'); await L.ready(vis); await vis.waitForFunction(() => location.hash.startsWith('#/login'), null, { timeout: 6000 }); ok(true, 'الزائر يُحوَّل للدخول عند فتح الرسائل');
   // حذف المحادثة من عندي
-  await L.open(rd1, '#/messages'); await rd1.waitForSelector('.dm-row'); await rd1.click('.dm-row'); await rd1.waitForSelector('.dm-box'); await rd1.click('[data-act=dmMenu]'); await rd1.click('.modal [data-act=dmClear]'); await L.modalConfirm(rd1);
-  await rd1.waitForFunction(() => location.hash === '#/messages'); await rd1.waitForTimeout(500); ok(await rd1.locator('.dm-row').count() === 0, 'حذف المحادثة من عند طرف واحد يخفيها عنده');
+  await L.open(rd1, '#/messages'); await rd1.waitForSelector('.dm-row:not(.dm-sup)'); await rd1.click('.dm-row:not(.dm-sup)'); await rd1.waitForSelector('.dm-box'); await rd1.click('[data-act=dmMenu]'); await rd1.click('.modal [data-act=dmClear]'); await L.modalConfirm(rd1);
+  await rd1.waitForFunction(() => location.hash === '#/messages'); await rd1.waitForTimeout(500); ok(await rd1.locator('.dm-row:not(.dm-sup)').count() === 0, 'حذف المحادثة من عند طرف واحد يخفيها عنده');
   ok(+await q1("select count(*) from dm_messages") >= 3, 'وتبقى الرسائل في القاعدة للطرف الآخر');
 
   // ================= الريلز =================
   log('الريلز: النشر');
   await vis.goto(L.APP + '#/reels/new'); await L.ready(vis); await vis.waitForFunction(() => location.hash.startsWith('#/login'), null, { timeout: 6000 }); ok(true, 'الزائر لا يدخل شاشة نشر الريل');
-  await L.open(rd1, '#/reels'); await rd1.waitForSelector('#view .page'); ok(await hasText(rd1, 'لا توجد ريلز بعد'), 'قائمة ريلز فارغة تعرض دعوة'); await L.shot(rd1, 'p11_reels_empty');
+  await L.open(rd1, '#/reels'); await rd1.waitForSelector('#view .page'); ok(await hasText(rd1, 'لا توجد مانجا سريعة بعد'), 'قائمة المانجا السريعة الفارغة تعرض دعوة'); await L.shot(rd1, 'p11_reels_empty');
   await L.open(rd1, '#/reels/new'); await rd1.waitForSelector('#rpf', { state: 'attached' });
   ok(await rd1.locator('#rsub').isDisabled(), 'زر النشر معطّل قبل اختيار الصور');
   await rd1.fill('#rt1', 'مغامرة صغيرة'); await rd1.fill('#rc1', 'قصة من خمس صفحات');
@@ -167,7 +167,7 @@ const log = s => console.log('\n# ' + s);
   await L.open(rev, '#/reel/' + rid); await rev.waitForSelector('.rv-in'); await rev.click('[data-act=reelMenu]'); await rev.click('.modal [data-act=reelHide]');
   await rev.fill('.modal textarea', 'محتوى غير مناسب للموقع'); await rev.locator('.modal .acts button').last().click(); await rev.waitForSelector('.rv-hid');
   ok(await q1("select status from reels where id='" + rid + "'") === 'hidden', 'المراجع أخفى الريل'); ok((await rev.innerText('.rv-hid')).includes('محتوى غير مناسب'), 'وهو يرى السبب');
-  await L.open(rd2, '#/reel/' + rid); await rd2.waitForSelector('#view .page'); ok(await hasText(rd2, 'الريل غير متاح'), 'العضو العادي لا يراه بعد الإخفاء');
+  await L.open(rd2, '#/reel/' + rid); await rd2.waitForSelector('#view .page'); ok(await hasText(rd2, 'غير متاح'), 'العضو العادي لا يراه بعد الإخفاء');
   await L.open(rd1, '#/reel/' + rid); await rd1.waitForSelector('.rv-hid'); ok(true, 'والمؤلف يرى لافتة الإخفاء مع السبب');
   await L.open(vis, '#/'); await vis.waitForSelector('#view .page'); await vis.waitForTimeout(800); ok(await vis.locator('#home-reels .rcard').count() === 0, 'وغاب من الرئيسية');
   await rev.click('[data-act=reelMenu]'); await rev.click('.modal [data-act=reelUnhide]'); await rev.waitForFunction(() => !document.querySelector('.rv-hid')); ok(await q1("select status from reels where id='" + rid + "'") === 'published', 'وأُعيد إظهاره');

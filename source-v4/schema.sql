@@ -132,8 +132,10 @@ create table if not exists public.chapter_pages(
   path text not null unique,
   width int, height int, bytes int,
   hash text not null,
+  url text,   -- 4.2: صفحة مستضافة على سيرفر خارجي (https). عندها path اسم داخلي فقط ولا ملف في التخزين
   unique (chapter_id, position) deferrable initially deferred
 );
+alter table public.chapter_pages add column if not exists url text;
 create index if not exists chapter_pages_ch on public.chapter_pages(chapter_id, position);
 
 -- ---------- سجل المراجعة (كل القرارات، لا يُحذف) ----------
@@ -168,7 +170,8 @@ create table if not exists public.ratings(
 -- ---------- التعليقات ----------
 create table if not exists public.comments(
   id uuid primary key default gen_random_uuid(),
-  manga_id uuid not null references public.mangas(id) on delete cascade,
+  manga_id uuid references public.mangas(id) on delete cascade,
+  reel_id uuid,   -- 4.2: تعليقات الريلز (يُربط بمفتاح أجنبي في ملف الريلز). تعليق المانجا: manga_id، وتعليق الريل: reel_id
   chapter_id uuid references public.chapters(id) on delete cascade,
   user_id uuid not null references public.profiles(id) on delete cascade,
   parent_id uuid references public.comments(id) on delete cascade,
@@ -184,6 +187,9 @@ create table if not exists public.comments(
   likes_count int not null default 0,
   created_at timestamptz not null default now()
 );
+-- ترقية من 4.1: عمود الريل، والمانجا لم تعد إلزامية (إضافات فقط، لا تمس تعليقاً موجوداً)
+alter table public.comments add column if not exists reel_id uuid;
+alter table public.comments alter column manga_id drop not null;
 create index if not exists comments_target on public.comments(manga_id, chapter_id, created_at desc) where root_id is null;
 create index if not exists comments_root on public.comments(root_id, created_at);
 create index if not exists comments_user on public.comments(user_id, created_at desc);
@@ -770,12 +776,13 @@ language sql stable security definer set search_path = public, extensions, pg_te
     'messages_enabled', public._setting_bool('messages_enabled', true),
     'reels_enabled', public._setting_bool('reels_enabled', true),
     'reels_who', coalesce(public._setting('reels_who') #>> '{}', 'everyone'),
-    'version', '4.1')
+    'owner_team_name', coalesce(nullif(public._setting('owner_team_name') #>> '{}', ''), 'فريق المالك'),
+    'version', '4.2')
 $$;
 
 create or replace function public.health() returns jsonb
 language sql stable security definer set search_path = public, extensions, pg_temp as $$
-  select jsonb_build_object('ok', true, 'time', now(), 'version', '4.1')
+  select jsonb_build_object('ok', true, 'time', now(), 'version', '4.2')
 $$;
 
 -- ---------- حسابي ----------
@@ -803,7 +810,7 @@ begin
     'suspended_until', p.suspended_until, 'suspend_reason', p.suspend_reason,
     'unread', (select count(*) from public.notifications where user_id = uid and read_at is null),
     'pending_reviews', v_pending, 'open_reports', v_open_reports, 'ai_notes', v_ai_notes,
-    'unread_dm', public._dm_unread(uid), 'can_post_reels', public._reel_can_post(uid),
+    'unread_dm', public._dm_unread(uid), 'can_post_reels', public._reel_can_post(uid), 'reel_limits', public._reel_limits(uid),
     'publisher_request', v_req, 'created_at', p.created_at,
     'email', (select email from auth.users where id = uid));
 end $$;
@@ -1006,7 +1013,7 @@ begin
   v_mine := uid is not null and m.publisher_id = uid;
   v_vis := c.status = 'published' and m.status = 'approved';
   if not v_vis and not v_staff and not (v_mine and c.status <> 'archived') then return null; end if;
-  select coalesce(jsonb_agg(jsonb_build_object('path', path, 'w', width, 'h', height) order by position), '[]') into pages
+  select coalesce(jsonb_agg(jsonb_build_object('path', path, 'w', width, 'h', height, 'url', url) order by position), '[]') into pages
     from public.chapter_pages where chapter_id = c.id;
   select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'number', s.number, 'title', s.title) order by s.number), '[]') into sib
     from public.chapters s where s.manga_id = m.id and s.language = c.language and (s.status = 'published' or s.id = c.id);
@@ -1041,7 +1048,7 @@ create or replace function public._comment_json(c public.comments, p_uid uuid, p
 language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select jsonb_build_object(
     'id', c.id, 'parent_id', c.parent_id, 'root_id', c.root_id, 'depth', c.depth,
-    'manga_id', c.manga_id, 'chapter_id', c.chapter_id,
+    'manga_id', c.manga_id, 'reel_id', c.reel_id, 'chapter_id', c.chapter_id,
     'body', case when c.deleted_at is not null then null when c.hidden and not p_staff then null else c.body end,
     'hidden', c.hidden, 'hidden_reason', case when p_staff then c.hidden_reason end,
     'deleted', c.deleted_at is not null, 'edited', c.edited_at is not null,
@@ -1104,6 +1111,7 @@ begin
     'team', p.team_name, 'verified', public._trust_eff(p.id) = 'green', 'joined', p.created_at,
     'stats', st, 'mangas', mangas, 'latest', latest,
     'i_follow', uid is not null and exists (select 1 from public.user_follows where follower_id = uid and followee_id = p.id),
+    'role', case when p.role in ('owner', 'reviewer') then p.role end,
     'is_me', uid is not null and uid = p.id);
 end $$;
 
@@ -1251,7 +1259,7 @@ end $$;
 drop function if exists public.delete_my_account();
 create or replace function public.delete_my_account(p_prepare boolean default false) returns jsonb
 language plpgsql security definer set search_path = public, extensions, pg_temp as $$
-declare uid uuid := public._need_login(); p public.profiles; v_reels jsonb; v_avatars jsonb;
+declare uid uuid := public._need_login(); p public.profiles; v_reels jsonb; v_avatars jsonb; v_videos jsonb;
 begin
   select * into p from public.profiles where id = uid;
   if not found then perform public._fail('NOT_FOUND', 'الحساب غير موجود.'); end if;
@@ -1262,8 +1270,9 @@ begin
   if coalesce(p_prepare, false) then
     select coalesce(jsonb_agg(rp.path), '[]') into v_reels from public.reel_pages rp join public.reels r on r.id = rp.reel_id where r.author_id = uid;
     select coalesce(jsonb_agg(o.name), '[]') into v_avatars from storage.objects o where o.bucket_id = 'avatars' and left(o.name, 37) = uid::text || '/';
+    select coalesce(jsonb_agg(r.video_path), '[]') into v_videos from public.reels r where r.author_id = uid and r.video_path is not null;
     delete from public.reels where author_id = uid;
-    return jsonb_build_object('prepared', true, 'avatars', v_avatars, 'reels', v_reels);
+    return jsonb_build_object('prepared', true, 'avatars', v_avatars, 'reels', v_reels, 'videos', v_videos);
   end if;
   perform public._audit('account.self_delete', 'user', uid::text, jsonb_build_object('username', p.username, 'role', p.role), null, 'حذف ذاتي');
   delete from auth.users where id = uid;
@@ -1437,6 +1446,14 @@ begin
      where dm.id = p_target and dm.deleted_at is null and (t.user_a = uid or t.user_b = uid) and dm.sender_id <> uid;
   end if;
   if v_label is null then perform public._fail('NOT_FOUND', 'العنصر المُبلَّغ عنه غير موجود.'); end if;
+  -- 4.2: حساب المالك لا يُبلَّغ عنه ولا عن رسائله وتعليقاته وريلاته (هو قناة الدعم). بلاغات أعمال المانجا والفصول (صفحات ناقصة...) تبقى مقبولة.
+  if exists (select 1 from public.profiles pr where pr.role = 'owner' and pr.id = case p_type
+       when 'publisher' then p_target
+       when 'message' then (select sender_id from public.dm_messages where id = p_target)
+       when 'comment' then (select user_id from public.comments where id = p_target)
+       when 'reel' then (select author_id from public.reels where id = p_target) end) then
+    perform public._fail('OWNER_PROTECTED', 'لا يمكن الإبلاغ عن حساب المالك. إن كانت لديك شكوى أو ملاحظة فراسله مباشرة من صفحة «الرسائل».');
+  end if;
   if uid is not null and exists (select 1 from public.reports where reporter_id = uid and target_type = p_type and target_id = p_target and reason = p_reason and status in ('new', 'reviewing')) then
     perform public._fail('DUPLICATE', 'سبق أن أرسلت بلاغاً مشابهاً وهو قيد المراجعة.');
   end if;
@@ -1727,7 +1744,7 @@ begin
       'status', c.status, 'reason', c.reject_reason, 'pages', c.pages_count, 'updated_at', c.updated_at,
       'ai_busy', public._ai_state('chapter', c.id) in ('queued', 'checking')),
     'manga', public._mcard(m) || jsonb_build_object('status', m.status),
-    'pages', coalesce((select jsonb_agg(jsonb_build_object('path', path, 'w', width, 'h', height, 'bytes', bytes, 'hash', hash) order by position) from public.chapter_pages where chapter_id = c.id), '[]'),
+    'pages', coalesce((select jsonb_agg(jsonb_build_object('path', path, 'w', width, 'h', height, 'bytes', bytes, 'hash', hash, 'url', url) order by position) from public.chapter_pages where chapter_id = c.id), '[]'),
     'history', coalesce((select jsonb_agg(jsonb_build_object('event', l.event, 'reason', l.reason, 'category', l.category, 'at', l.created_at) order by l.id desc)
                            from public.review_log l where l.target_type = 'chapter' and l.target_id = c.id), '[]'));
 end $$;
@@ -2155,7 +2172,7 @@ begin
            when 'reported' then exists (select 1 from public.reports r where r.target_type = 'comment' and r.target_id = c.id and r.status in ('new', 'reviewing'))
            else true end;
   select coalesce(jsonb_agg(public._comment_json(c, uid, true) || jsonb_build_object(
-      'manga_title', (select title from public.mangas where id = c.manga_id),
+      'manga_title', coalesce((select title from public.mangas where id = c.manga_id), (select 'ريل: ' || title from public.reels where id = c.reel_id)),
       'reports', (select count(*) from public.reports r where r.target_type = 'comment' and r.target_id = c.id and r.status in ('new', 'reviewing'))) order by c.created_at desc), '[]') into items from (
     select * from public.comments c
      where case p_filter when 'hidden' then c.hidden
@@ -2172,6 +2189,9 @@ begin
   if char_length(v_reason) < 3 then perform public._fail('REASON_REQUIRED', 'اكتب سبب الإخفاء.'); end if;
   select * into c from public.comments where id = p_id;
   if not found then perform public._fail('NOT_FOUND', 'التعليق غير موجود.'); end if;
+  if public._role() <> 'owner' and exists (select 1 from public.profiles where id = c.user_id and role = 'owner') then
+    perform public._fail('FORBIDDEN', 'لا يمكن إخفاء تعليق المالك.');
+  end if;
   update public.comments set hidden = true, hidden_by = uid, hidden_reason = v_reason, hidden_at = now() where id = p_id;
   perform public._audit('comment.hide', 'comment', p_id::text, jsonb_build_object('body', left(c.body, 200)), null, v_reason);
   return jsonb_build_object('ok', true);
@@ -2316,7 +2336,8 @@ declare uid uuid := public._need_role('owner'); old jsonb; v jsonb := p_value;
 begin
   if p_key not in ('site_name', 'open_signup', 'review_chapters', 'required_approvals', 'min_pages', 'max_pages', 'comments_enabled',
                    'trust_purple_min', 'trust_green_min', 'trust_purple_rate', 'trust_green_rate', 'trust_red_strikes',
-                   'messages_enabled', 'reels_enabled', 'reels_who', 'reels_per_day', 'ai_review', 'ai_autopublish', 'ai_daily_pages') then
+                   'messages_enabled', 'reels_enabled', 'reels_who', 'reels_per_day', 'ai_review', 'ai_autopublish', 'ai_daily_pages',
+                   'reel_pages_user', 'reel_pages_pub', 'reel_pages_top', 'reel_video_user', 'reel_video_mid', 'reel_video_top', 'reel_video_mb', 'reel_videos_per_day', 'owner_team_name') then
     perform public._fail('BAD_KEY', 'إعداد غير معروف.');
   end if;
   if p_key in ('open_signup', 'comments_enabled', 'messages_enabled', 'reels_enabled', 'ai_autopublish') and jsonb_typeof(v) <> 'boolean' then perform public._fail('BAD_VALUE', 'القيمة يجب أن تكون تشغيل أو إيقاف.'); end if;
@@ -2325,6 +2346,11 @@ begin
   if p_key = 'ai_review' and (jsonb_typeof(v) <> 'string' or (v #>> '{}') not in ('on', 'off')) then perform public._fail('BAD_VALUE', 'قيمة غير صالحة.'); end if;
   if p_key = 'reels_per_day' and (jsonb_typeof(v) <> 'number' or (v #>> '{}')::numeric not between 1 and 50 or (v #>> '{}')::numeric <> trunc((v #>> '{}')::numeric)) then perform public._fail('BAD_VALUE', 'من 1 إلى 50.'); end if;
   if p_key = 'ai_daily_pages' and (jsonb_typeof(v) <> 'number' or (v #>> '{}')::numeric not between 50 and 50000 or (v #>> '{}')::numeric <> trunc((v #>> '{}')::numeric)) then perform public._fail('BAD_VALUE', 'من 50 إلى 50000.'); end if;
+  if p_key in ('reel_pages_user', 'reel_pages_pub', 'reel_pages_top') and (jsonb_typeof(v) <> 'number' or (v #>> '{}')::numeric not between 4 and 50 or (v #>> '{}')::numeric <> trunc((v #>> '{}')::numeric)) then perform public._fail('BAD_VALUE', 'من 4 إلى 50 صفحة.'); end if;
+  if p_key in ('reel_video_user', 'reel_video_mid', 'reel_video_top') and (jsonb_typeof(v) <> 'number' or (v #>> '{}')::numeric not between 10 and 1800 or (v #>> '{}')::numeric <> trunc((v #>> '{}')::numeric)) then perform public._fail('BAD_VALUE', 'من 10 ثوانٍ إلى 1800 ثانية (30 دقيقة).'); end if;
+  if p_key = 'reel_video_mb' and (jsonb_typeof(v) <> 'number' or (v #>> '{}')::numeric not between 5 and 50 or (v #>> '{}')::numeric <> trunc((v #>> '{}')::numeric)) then perform public._fail('BAD_VALUE', 'من 5 إلى 50 ميغابايت (50 هو سقف الخطة المجانية).'); end if;
+  if p_key = 'reel_videos_per_day' and (jsonb_typeof(v) <> 'number' or (v #>> '{}')::numeric not between 1 and 20 or (v #>> '{}')::numeric <> trunc((v #>> '{}')::numeric)) then perform public._fail('BAD_VALUE', 'من 1 إلى 20.'); end if;
+  if p_key = 'owner_team_name' and (jsonb_typeof(v) <> 'string' or char_length(btrim(v #>> '{}')) not between 2 and 40) then perform public._fail('BAD_VALUE', 'الاسم من 2 إلى 40 حرفاً.'); end if;
   if p_key = 'site_name' and (jsonb_typeof(v) <> 'string' or char_length(v #>> '{}') not between 2 and 40) then perform public._fail('BAD_VALUE', 'اسم الموقع من 2 إلى 40 حرفاً.'); end if;
   if p_key in ('required_approvals') and (jsonb_typeof(v) <> 'number' or (v #>> '{}')::numeric not between 1 and 5) then perform public._fail('BAD_VALUE', 'من 1 إلى 5.'); end if;
   if p_key in ('min_pages') and (jsonb_typeof(v) <> 'number' or (v #>> '{}')::numeric not between 1 and 50) then perform public._fail('BAD_VALUE', 'من 1 إلى 50.'); end if;
@@ -2519,7 +2545,9 @@ insert into storage.buckets(id, name, public, file_size_limit, allowed_mime_type
   ('covers',  'covers',  true,  1500000, array['image/webp', 'image/jpeg', 'image/png']),
   ('avatars', 'avatars', true,   500000, array['image/webp', 'image/jpeg', 'image/png']),
   ('pages',   'pages',   false, 3000000, array['image/webp', 'image/jpeg', 'image/png']),
-  ('reels',   'reels',   true,  1000000, array['image/webp', 'image/jpeg', 'image/png'])
+  ('reels',   'reels',   true,  1000000, array['image/webp', 'image/jpeg', 'image/png']),
+  -- 4.2: فيديوهات الريلز. الحد 50 ميغابايت للملف هو سقف الخطة المجانية في Supabase؛ الواجهة تضغط الفيديو قبل رفعه لتناسبه.
+  ('reelvideos', 'reelvideos', true, 50000000, array['video/mp4', 'video/webm'])
 on conflict (id) do update set public = excluded.public, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
 
 -- من يقرأ؟ الأغلفة والصور الشخصية للجميع. الصفحات: للقراء فقط إذا كان الفصل والمانجا منشورين،
@@ -2528,7 +2556,7 @@ create or replace function public._st_can_read(p_bucket text, p_name text) retur
 language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
 declare seg text; v_chapter uuid; ok boolean := false;
 begin
-  if p_bucket in ('covers', 'avatars', 'reels') then return true; end if;
+  if p_bucket in ('covers', 'avatars', 'reels', 'reelvideos') then return true; end if;
   if p_bucket <> 'pages' then return false; end if;
   seg := (storage.foldername(p_name))[1];
   begin v_chapter := seg::uuid; exception when others then return false; end;
@@ -2555,6 +2583,12 @@ begin
     return seg = uid::text and public._reel_can_post(uid)
        and (select count(*) from storage.objects o where o.bucket_id = 'reels' and left(o.name, 37) = uid::text || '/'
               and not exists (select 1 from public.reel_pages rp where rp.path = o.name)) < 40;
+  end if;
+  -- فيديوهات الريلز: داخل مجلد العضو فقط، وبحد أقصى 4 ملفات «يتيمة» (مرفوعة وغير مرتبطة بريل منشور)
+  if p_bucket = 'reelvideos' then
+    return seg = uid::text and public._reel_can_post(uid)
+       and (select count(*) from storage.objects o where o.bucket_id = 'reelvideos' and left(o.name, 37) = uid::text || '/'
+              and not exists (select 1 from public.reels r where r.video_path = o.name)) < 4;
   end if;
   if v_role not in ('publisher', 'owner') then return false; end if;
   begin
@@ -2583,6 +2617,7 @@ begin
   if public._role() = 'owner' then return true; end if;
   -- ملفات الريلز: لصاحبها فقط وما دامت غير مستخدمة في ريل منشور (حذف الريل نفسه يمرّ عبر reel_delete)
   if p_bucket = 'reels' then return p_owner is not distinct from uid::text and not exists (select 1 from public.reel_pages where path = p_name); end if;
+  if p_bucket = 'reelvideos' then return p_owner is not distinct from uid::text and not exists (select 1 from public.reels where video_path = p_name); end if;
   if public._st_can_write(p_bucket, p_name) then return true; end if;
   if p_owner is distinct from uid::text then return false; end if;
   if p_bucket = 'pages' then return not exists (select 1 from public.chapter_pages where path = p_name); end if;
@@ -2653,6 +2688,9 @@ create table if not exists public.dm_messages(
   created_at timestamptz not null default now(),
   deleted_at timestamptz
 );
+-- 4.2: الرد على رسالة وتعديل الرسالة (إضافات فقط)
+alter table public.dm_messages add column if not exists reply_to uuid references public.dm_messages(id) on delete set null;
+alter table public.dm_messages add column if not exists edited_at timestamptz;
 create unique index if not exists dm_messages_seq on public.dm_messages(seq);
 create index if not exists dm_messages_thread on public.dm_messages(thread_id, seq desc);
 
@@ -2666,9 +2704,28 @@ create table if not exists public.dm_state(
 );
 
 -- ---------- دوال مساعدة ----------
+-- 4.2: حساب المالك قناة الدعم للجميع، فلا يُحظر ولا يحظر أحداً بحيث تنقطع المراسلة معه
 create or replace function public._blocked(a uuid, b uuid) returns boolean
 language sql stable security definer set search_path = public, extensions, pg_temp as $$
-  select exists (select 1 from public.user_blocks where (blocker_id = a and blocked_id = b) or (blocker_id = b and blocked_id = a))
+  select not exists (select 1 from public.profiles where id in (a, b) and role = 'owner')
+     and exists (select 1 from public.user_blocks where (blocker_id = a and blocked_id = b) or (blocker_id = b and blocked_id = a))
+$$;
+
+-- حساب المالك الأساسي (قناة الدعم والشكاوى)
+create or replace function public._support_id() returns uuid
+language sql stable security definer set search_path = public, extensions, pg_temp as $$
+  select id from public.profiles where role = 'owner' order by created_at limit 1
+$$;
+
+-- رسالة بصيغة JSON (مع الرد والتعديل وحالة «تمت القراءة»)
+create or replace function public._dm_msg_json(m public.dm_messages, p_uid uuid, p_other_read bigint) returns jsonb
+language sql stable security definer set search_path = public, extensions, pg_temp as $$
+  select jsonb_build_object('id', m.id, 'seq', m.seq, 'mine', m.sender_id = p_uid, 'body', case when m.deleted_at is null then m.body end,
+    'deleted', m.deleted_at is not null, 'at', m.created_at, 'edited', m.edited_at is not null and m.deleted_at is null,
+    'seen', m.sender_id = p_uid and m.seq <= coalesce(p_other_read, 0),
+    'reply', case when m.reply_to is null then null else (select jsonb_build_object('id', r.id, 'mine', r.sender_id = p_uid,
+        'body', case when r.deleted_at is null then left(r.body, 140) end, 'deleted', r.deleted_at is not null)
+        from public.dm_messages r where r.id = m.reply_to) end)
 $$;
 
 create or replace function public._dm_thread(p_thread uuid, p_uid uuid) returns public.dm_threads
@@ -2709,7 +2766,7 @@ begin
   v_a := least(uid, p_user); v_b := greatest(uid, p_user);
   select * into t from public.dm_threads where user_a = v_a and user_b = v_b;
   if not found then
-    if coalesce((o.privacy ->> 'dm')::boolean, true) = false then perform public._fail('DM_CLOSED', 'هذا المستخدم لا يستقبل رسائل جديدة.'); end if;
+    if coalesce((o.privacy ->> 'dm')::boolean, true) = false and o.role <> 'owner' and public._role() <> 'owner' then perform public._fail('DM_CLOSED', 'هذا المستخدم لا يستقبل رسائل جديدة.'); end if;
     perform public._rate('dm_new', 20, 3600);
     insert into public.dm_threads(user_a, user_b) values (v_a, v_b) returning * into t;
   end if;
@@ -2718,27 +2775,34 @@ begin
 end $$;
 
 -- ---------- صندوق الوارد ----------
-create or replace function public.dm_list(p_page int default 1) returns jsonb
+-- p_filter: 'all' | 'unread'. يعيد أيضاً «الدعم» (المالك) ليظهر للجميع في أعلى القائمة حتى قبل أي محادثة.
+drop function if exists public.dm_list(int);
+create or replace function public.dm_list(p_page int default 1, p_filter text default 'all') returns jsonb
 language plpgsql security definer set search_path = public, extensions, pg_temp as $$
-declare uid uuid := public._need_login(); v_off int := (greatest(coalesce(p_page, 1), 1) - 1) * 30; items jsonb; total int;
+declare uid uuid := public._need_login(); v_off int := (greatest(coalesce(p_page, 1), 1) - 1) * 30; items jsonb; total int; v_unread boolean := coalesce(p_filter, 'all') = 'unread'; v_sup jsonb := null; v_sid uuid := public._support_id();
 begin
   select count(*) into total from public.dm_threads t join public.dm_state s on s.thread_id = t.id and s.user_id = uid
-   where (t.user_a = uid or t.user_b = uid) and exists (select 1 from public.dm_messages m where m.thread_id = t.id and m.seq > s.hidden_before_seq);
+   where (t.user_a = uid or t.user_b = uid) and exists (select 1 from public.dm_messages m where m.thread_id = t.id and m.seq > s.hidden_before_seq)
+     and (not v_unread or exists (select 1 from public.dm_messages m where m.thread_id = t.id and m.sender_id <> uid and m.deleted_at is null and m.seq > greatest(s.last_read_seq, s.hidden_before_seq)));
   select coalesce(jsonb_agg(jsonb_build_object(
       'id', z.id, 'other', public._user_brief(o), 'at', z.last_message_at,
       'last', jsonb_build_object('mine', z.l_sender = uid, 'body', case when z.l_deleted then null else left(z.l_body, 120) end, 'deleted', z.l_deleted),
       'unread', z.unread, 'blocked', exists (select 1 from public.user_blocks b where b.blocker_id = uid and b.blocked_id = o.id)
     ) order by z.last_message_at desc nulls last), '[]'::jsonb) into items from (
     select t.id, t.last_message_at, case when t.user_a = uid then t.user_b else t.user_a end as other_id,
-           lm.sender_id as l_sender, lm.body as l_body, (lm.deleted_at is not null) as l_deleted,
-           (select count(*)::int from public.dm_messages m where m.thread_id = t.id and m.sender_id <> uid and m.deleted_at is null and m.seq > greatest(s.last_read_seq, s.hidden_before_seq)) as unread
+           lm.sender_id as l_sender, lm.body as l_body, (lm.deleted_at is not null) as l_deleted, un.unread
       from public.dm_threads t
       join public.dm_state s on s.thread_id = t.id and s.user_id = uid
       join lateral (select * from public.dm_messages m where m.thread_id = t.id and m.seq > s.hidden_before_seq order by m.seq desc limit 1) lm on true
-     where t.user_a = uid or t.user_b = uid
+      cross join lateral (select count(*)::int as unread from public.dm_messages m where m.thread_id = t.id and m.sender_id <> uid and m.deleted_at is null and m.seq > greatest(s.last_read_seq, s.hidden_before_seq)) un
+     where (t.user_a = uid or t.user_b = uid) and (not v_unread or un.unread > 0)
      order by t.last_message_at desc nulls last limit 30 offset v_off) z
     join public.profiles o on o.id = z.other_id;
-  return jsonb_build_object('items', items, 'total', total, 'unread', public._dm_unread(uid));
+  if v_sid is not null and v_sid <> uid then
+    select jsonb_build_object('user', public._user_brief(p), 'thread', (select t.id from public.dm_threads t where t.user_a = least(uid, p.id) and t.user_b = greatest(uid, p.id)))
+      into v_sup from public.profiles p where p.id = v_sid;
+  end if;
+  return jsonb_build_object('items', items, 'total', total, 'unread', public._dm_unread(uid), 'support', v_sup, 'is_owner', coalesce(public._role() = 'owner', false));
 end $$;
 
 -- ---------- رسائل محادثة ----------
@@ -2746,34 +2810,34 @@ end $$;
 create or replace function public.dm_messages(p_thread uuid, p_after bigint default null, p_before bigint default null, p_limit int default 40, p_mark boolean default true) returns jsonb
 language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare uid uuid := public._need_login(); t public.dm_threads; s public.dm_state; o public.profiles; v_lim int := least(greatest(coalesce(p_limit, 40), 1), 100);
-        items jsonb; v_more boolean := false; v_last bigint; v_blocked_me boolean; v_blocked_other boolean;
+        items jsonb; v_more boolean := false; v_last bigint; v_blocked_me boolean; v_blocked_other boolean; v_oread bigint;
 begin
   t := public._dm_thread(p_thread, uid);
   select * into s from public.dm_state where thread_id = t.id and user_id = uid;
   if not found then insert into public.dm_state(thread_id, user_id) values (t.id, uid) returning * into s; end if;
   select * into o from public.profiles where id = case when t.user_a = uid then t.user_b else t.user_a end;
+  select last_read_seq into v_oread from public.dm_state where thread_id = t.id and user_id = o.id;
   if p_after is not null then
-    select coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'seq', m.seq, 'mine', m.sender_id = uid, 'body', case when m.deleted_at is null then m.body end,
-        'deleted', m.deleted_at is not null, 'at', m.created_at) order by m.seq), '[]'::jsonb) into items
+    select coalesce(jsonb_agg(public._dm_msg_json(m, uid, v_oread) order by m.seq), '[]'::jsonb) into items
       from public.dm_messages m where m.thread_id = t.id and m.seq > greatest(p_after, s.hidden_before_seq);
   else
-    select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'seq', x.seq, 'mine', x.sender_id = uid, 'body', case when x.deleted_at is null then x.body end,
-        'deleted', x.deleted_at is not null, 'at', x.created_at) order by x.seq), '[]'::jsonb) into items
+    select coalesce(jsonb_agg(public._dm_msg_json(x, uid, v_oread) order by x.seq), '[]'::jsonb) into items
       from (select * from public.dm_messages m where m.thread_id = t.id and m.seq > s.hidden_before_seq and (p_before is null or m.seq < p_before) order by m.seq desc limit v_lim) x;
     v_more := exists (select 1 from public.dm_messages m where m.thread_id = t.id and m.seq > s.hidden_before_seq
                         and m.seq < coalesce((select min((e ->> 'seq')::bigint) from jsonb_array_elements(items) e), 0));
   end if;
   select max(seq) into v_last from public.dm_messages where thread_id = t.id;
   if p_mark and coalesce(v_last, 0) > s.last_read_seq then update public.dm_state set last_read_seq = v_last where thread_id = t.id and user_id = uid; end if;
-  v_blocked_other := exists (select 1 from public.user_blocks b where b.blocker_id = uid and b.blocked_id = o.id);
-  v_blocked_me := exists (select 1 from public.user_blocks b where b.blocker_id = o.id and b.blocked_id = uid);
-  return jsonb_build_object('thread', jsonb_build_object('id', t.id, 'other', public._user_brief(o),
+  v_blocked_other := exists (select 1 from public.user_blocks b where b.blocker_id = uid and b.blocked_id = o.id) and o.role <> 'owner';
+  v_blocked_me := public._blocked(uid, o.id) and not v_blocked_other;
+  return jsonb_build_object('thread', jsonb_build_object('id', t.id, 'other', public._user_brief(o), 'other_read', coalesce(v_oread, 0),
       'blocked_by_me', v_blocked_other, 'can_send', not (v_blocked_other or v_blocked_me) and public._setting_bool('messages_enabled', true)),
     'messages', items, 'has_more', v_more, 'last_seq', coalesce(v_last, 0), 'unread', public._dm_unread(uid));
 end $$;
 
 -- ---------- إرسال ----------
-create or replace function public.dm_send(p_thread uuid, p_body text) returns jsonb
+drop function if exists public.dm_send(uuid, text);
+create or replace function public.dm_send(p_thread uuid, p_body text, p_reply uuid default null) returns jsonb
 language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare uid uuid := public._need_user(); t public.dm_threads; v_other uuid; o public.profiles; v_body text := btrim(coalesce(p_body, '')); m public.dm_messages;
 begin
@@ -2784,7 +2848,10 @@ begin
   if public._blocked(uid, v_other) then perform public._fail('BLOCKED', 'لا يمكنك مراسلة هذا المستخدم.'); end if;
   if char_length(v_body) = 0 then perform public._fail('EMPTY', 'اكتب رسالتك أولاً.'); end if;
   if char_length(v_body) > 2000 then perform public._fail('TOO_LONG', 'الرسالة أطول من 2000 حرف.'); end if;
-  if coalesce((o.privacy ->> 'dm')::boolean, true) = false
+  if p_reply is not null and not exists (select 1 from public.dm_messages x where x.id = p_reply and x.thread_id = t.id) then
+    perform public._fail('BAD_REPLY', 'الرسالة التي تردّ عليها غير موجودة.');
+  end if;
+  if coalesce((o.privacy ->> 'dm')::boolean, true) = false and o.role <> 'owner' and public._role() <> 'owner'
      and not exists (select 1 from public.dm_messages x where x.thread_id = t.id and x.sender_id = v_other) then
     perform public._fail('DM_CLOSED', 'هذا المستخدم لا يستقبل رسائل جديدة.');
   end if;
@@ -2792,12 +2859,55 @@ begin
     perform public._fail('DUPLICATE', 'أرسلت هذه الرسالة للتو.');
   end if;
   perform public._rate('dm_send', 40, 60);
-  insert into public.dm_messages(thread_id, sender_id, body) values (t.id, uid, v_body) returning * into m;
+  insert into public.dm_messages(thread_id, sender_id, body, reply_to) values (t.id, uid, v_body, p_reply) returning * into m;
   update public.dm_threads set last_message_at = m.created_at where id = t.id;
   insert into public.dm_state(thread_id, user_id, last_read_seq) values (t.id, uid, m.seq)
     on conflict (thread_id, user_id) do update set last_read_seq = greatest(public.dm_state.last_read_seq, excluded.last_read_seq);
   insert into public.dm_state(thread_id, user_id) values (t.id, v_other) on conflict do nothing;
-  return jsonb_build_object('id', m.id, 'seq', m.seq, 'mine', true, 'body', m.body, 'deleted', false, 'at', m.created_at);
+  return public._dm_msg_json(m, uid, 0);
+end $$;
+
+-- ---------- تعديل رسالتي (خلال 15 دقيقة من إرسالها) ----------
+create or replace function public.dm_edit_message(p_id uuid, p_body text) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := public._need_user(); m public.dm_messages; t public.dm_threads; v_body text := btrim(coalesce(p_body, '')); v_other uuid;
+begin
+  perform public._dm_enabled();
+  select * into m from public.dm_messages where id = p_id;
+  if not found or m.sender_id <> uid or m.deleted_at is not null then perform public._fail('FORBIDDEN', 'يمكنك تعديل رسائلك فقط.'); end if;
+  if m.created_at < now() - interval '15 minutes' then perform public._fail('EDIT_EXPIRED', 'يمكن تعديل الرسالة خلال 15 دقيقة من إرسالها فقط.'); end if;
+  if char_length(v_body) = 0 or char_length(v_body) > 2000 then perform public._fail('BAD_BODY', 'الرسالة من 1 إلى 2000 حرف.'); end if;
+  select * into t from public.dm_threads where id = m.thread_id;
+  v_other := case when t.user_a = uid then t.user_b else t.user_a end;
+  if public._blocked(uid, v_other) then perform public._fail('BLOCKED', 'لا يمكنك مراسلة هذا المستخدم.'); end if;
+  perform public._rate('dm_edit', 30, 600);
+  update public.dm_messages set body = v_body, edited_at = now() where id = p_id returning * into m;
+  return public._dm_msg_json(m, uid, (select last_read_seq from public.dm_state where thread_id = m.thread_id and user_id = v_other));
+end $$;
+
+-- ---------- بحث عن عضو لبدء محادثة ----------
+-- العضو العادي يبحث باسم من حرفين فأكثر. المالك يرى كل الأعضاء حتى بلا بحث (الأحدث أولاً).
+create or replace function public.dm_search(p_q text default '', p_page int default 1) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := public._need_user(); v_q text := public._norm(btrim(coalesce(p_q, ''))); v_owner boolean := public._role() = 'owner';
+        v_per int := 20; v_off int := (greatest(coalesce(p_page, 1), 1) - 1) * 20; items jsonb; total int; v_like text;
+begin
+  if not v_owner and char_length(v_q) < 2 then return jsonb_build_object('items', '[]'::jsonb, 'total', 0, 'need_more', true, 'owner', false); end if;
+  perform public._rate('dm_search', 60, 600);
+  v_like := '%' || public._like_esc(v_q) || '%';
+  select count(*) into total from public.profiles p
+   where p.id <> uid and (p.suspended_until is null or p.suspended_until <= now()) and not public._blocked(uid, p.id)
+     and (v_q = '' or public._norm(p.display_name) like v_like or public._norm(p.username) like v_like);
+  select coalesce(jsonb_agg(public._user_brief(pr) || jsonb_build_object(
+      'dm_open', (coalesce((pr.privacy ->> 'dm')::boolean, true) or pr.role = 'owner' or public._role() = 'owner' or th.id is not null), 'thread', th.id) order by z.rk), '[]'::jsonb) into items from (
+    select p.id, row_number() over (order by case when p.role = 'owner' then 0 else 1 end, p.created_at desc) as rk
+      from public.profiles p
+     where p.id <> uid and (p.suspended_until is null or p.suspended_until <= now()) and not public._blocked(uid, p.id)
+       and (v_q = '' or public._norm(p.display_name) like v_like or public._norm(p.username) like v_like)
+     order by rk limit v_per offset v_off) z
+    join public.profiles pr on pr.id = z.id
+    left join public.dm_threads th on th.user_a = least(uid, z.id) and th.user_b = greatest(uid, z.id);
+  return jsonb_build_object('items', items, 'total', total, 'owner', v_owner);
 end $$;
 
 -- ---------- حذف رسالتي ----------
@@ -2830,6 +2940,9 @@ declare uid uuid := public._need_login();
 begin
   if p_user is null or p_user = uid then perform public._fail('SELF', 'لا يمكنك حظر نفسك.'); end if;
   if not exists (select 1 from public.profiles where id = p_user) then perform public._fail('NOT_FOUND', 'المستخدم غير موجود.'); end if;
+  if coalesce(p_block, true) and exists (select 1 from public.profiles where id = p_user and role = 'owner') then
+    perform public._fail('OWNER_NO_BLOCK', 'لا يمكن حظر حساب المالك: هو قناة الدعم والشكاوى للجميع.');
+  end if;
   if coalesce(p_block, true) then
     perform public._rate('block', 60, 3600);
     insert into public.user_blocks(blocker_id, blocked_id) values (uid, p_user) on conflict do nothing;
@@ -2858,8 +2971,9 @@ begin
 end $$;
 revoke all on all sequences in schema public from anon, authenticated;
 -- =====================================================================
---  الجزء 12 (الإصدار 4.1): الريلز — قصص مصوّرة قصيرة (4 إلى 5 صفحات) ينشرها الأعضاء بأنفسهم
---  بلا ذكاء اصطناعي. تُنشر فوراً، وللطاقم إخفاؤها، وللجميع الإبلاغ عنها.
+--  الجزء 12 (4.1 ثم 4.2): الريلز — «مانجا سريعة» (صفحات تُقلَّب) و«فيديوهات قصيرة» ينشرها الأعضاء بأنفسهم
+--  بلا ذكاء اصطناعي. تُنشر فوراً، وللطاقم إخفاؤها، وللجميع الإبلاغ عنها والتعليق عليها.
+--  حدود النشر (عدد الصفحات ومدة الفيديو) تتبع مستوى الثقة وتُضبط من إعدادات المالك.
 --  إضافات فقط: لا يمس أي بيانات موجودة، ويمكن تشغيله مراراً.
 -- =====================================================================
 
@@ -2868,7 +2982,7 @@ create table if not exists public.reels(
   author_id uuid not null references public.profiles(id) on delete cascade,
   title text not null check (char_length(title) between 2 and 80),
   caption text not null default '' check (char_length(caption) <= 300),
-  pages_count smallint not null check (pages_count between 4 and 5),
+  pages_count smallint not null default 0,
   status text not null default 'published' check (status in ('published', 'hidden')),
   hidden_by uuid,
   hidden_reason text,
@@ -2877,17 +2991,57 @@ create table if not exists public.reels(
   likes_count int not null default 0,
   created_at timestamptz not null default now()
 );
+-- 4.2: نوع الريل (صفحات أو فيديو) وبيانات الفيديو. إضافات فقط: كل ريل قديم يبقى «صفحات».
+alter table public.reels add column if not exists kind text not null default 'pages';
+alter table public.reels add column if not exists video_path text;
+alter table public.reels add column if not exists video_sec int;
+alter table public.reels add column if not exists video_bytes bigint;
+alter table public.reels add column if not exists video_mime text;
+do $$ begin
+  alter table public.reels drop constraint if exists reels_pages_count_check;
+  alter table public.reels drop constraint if exists reels_kind_check;
+  alter table public.reels drop constraint if exists reels_shape_check;
+  alter table public.reels add constraint reels_kind_check check (kind in ('pages', 'video'));
+  alter table public.reels add constraint reels_shape_check check (
+    (kind = 'pages' and pages_count between 4 and 50 and video_path is null)
+    or (kind = 'video' and pages_count = 0 and video_path is not null and video_sec between 1 and 1800));
+end $$;
+create unique index if not exists reels_video_path on public.reels(video_path) where video_path is not null;
 create index if not exists reels_new on public.reels(created_at desc) where status = 'published';
 create index if not exists reels_popular on public.reels(likes_count desc, created_at desc) where status = 'published';
 create index if not exists reels_author on public.reels(author_id, created_at desc);
 
 create table if not exists public.reel_pages(
   reel_id uuid not null references public.reels(id) on delete cascade,
-  position smallint not null check (position between 1 and 5),
+  position smallint not null,
   path text not null unique,
   width int, height int, bytes int,
   primary key (reel_id, position)
 );
+
+do $$ begin
+  alter table public.reel_pages drop constraint if exists reel_pages_position_check;
+  alter table public.reel_pages add constraint reel_pages_position_check check (position between 1 and 50);
+end $$;
+
+-- تعليقات الريلز: مفتاح أجنبي (العمود نفسه في جدول التعليقات منذ الجزء 1) وقيد «هدف واحد»: مانجا أو ريل
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'comments_reel_fk') then
+    alter table public.comments add constraint comments_reel_fk foreign key (reel_id) references public.reels(id) on delete cascade;
+  end if;
+  alter table public.comments drop constraint if exists comments_target_chk;
+  alter table public.comments add constraint comments_target_chk check ((manga_id is not null) <> (reel_id is not null));
+end $$;
+create index if not exists comments_reel on public.comments(reel_id, created_at desc) where root_id is null;
+create index if not exists comments_reel_all on public.comments(reel_id) where reel_id is not null;
+
+-- إعدادات الحدود (قابلة للتعديل من الإعدادات؛ لا تمس قيماً سبق ضبطها)
+insert into public.site_settings(key, value) values
+  ('reel_pages_user', '5'), ('reel_pages_pub', '15'), ('reel_pages_top', '25'),
+  ('reel_video_user', '180'), ('reel_video_mid', '300'), ('reel_video_top', '900'),
+  ('reel_video_mb', '45'), ('reel_videos_per_day', '3'),
+  ('owner_team_name', '"فريق المالك"')
+on conflict (key) do nothing;
 
 create table if not exists public.reel_likes(
   reel_id uuid not null references public.reels(id) on delete cascade,
@@ -2919,10 +3073,34 @@ begin
   return true;
 end $$;
 
+-- حدود النشر لهذا العضو حسب مستوى الثقة (الدائرة الملوّنة في لوحة الناشر):
+--   عدد صفحات المانجا السريعة: عضو عادي = reel_pages_user، ناشر = reel_pages_pub، ناشر موثوق (أخضر)/مراجع/مالك = reel_pages_top
+--   مدة الفيديو: عضو عادي أو ناشر جديد = reel_video_user، ناشر نشط (بنفسجي) = reel_video_mid، أخضر/مراجع/مالك = reel_video_top
+--   الناشر «غير الموثوق» (أحمر) يعامل كعضو عادي.
+create or replace function public._reel_limits(p_uid uuid) returns jsonb
+language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
+declare v_role text; v_trust text; v_ptier text; v_vtier text; v_pages int; v_sec int;
+begin
+  select role, coalesce(trust_override, trust_auto) into v_role, v_trust from public.profiles where id = p_uid;
+  if v_role is null then return null; end if;
+  v_ptier := case when v_role in ('owner', 'reviewer') or (v_role = 'publisher' and v_trust = 'green') then 'top'
+                  when v_role = 'publisher' and v_trust <> 'red' then 'pub' else 'user' end;
+  v_vtier := case when v_ptier = 'top' then 'top' when v_role = 'publisher' and v_trust = 'purple' then 'mid' else 'user' end;
+  v_pages := case v_ptier when 'top' then public._setting_int('reel_pages_top', 25) when 'pub' then public._setting_int('reel_pages_pub', 15) else public._setting_int('reel_pages_user', 5) end;
+  v_sec := case v_vtier when 'top' then public._setting_int('reel_video_top', 900) when 'mid' then public._setting_int('reel_video_mid', 300) else public._setting_int('reel_video_user', 180) end;
+  return jsonb_build_object('pages', greatest(v_pages, 4), 'video_sec', greatest(v_sec, 10), 'pages_tier', v_ptier, 'video_tier', v_vtier,
+    'video_mb', least(greatest(public._setting_int('reel_video_mb', 45), 5), 50),
+    'per_day', public._setting_int('reels_per_day', 5), 'videos_per_day', public._setting_int('reel_videos_per_day', 3),
+    'used_today', (select count(*) from public.reels where author_id = p_uid and created_at > now() - interval '24 hours'),
+    'videos_today', (select count(*) from public.reels where author_id = p_uid and kind = 'video' and created_at > now() - interval '24 hours'));
+end $$;
+
 create or replace function public._reel_card(r public.reels, p_uid uuid) returns jsonb
 language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select jsonb_build_object('id', r.id, 'title', r.title, 'caption', r.caption, 'pages', r.pages_count, 'status', r.status,
+    'kind', r.kind, 'seconds', r.video_sec,
     'views', r.views, 'likes', r.likes_count, 'at', r.created_at,
+    'comments', (select count(*)::int from public.comments c where c.reel_id = r.id and c.deleted_at is null and not c.hidden),
     'thumb', (select path from public.reel_pages where reel_id = r.id and position = 1),
     'author', (select public._user_brief(a) from public.profiles a where a.id = r.author_id),
     'liked', p_uid is not null and exists (select 1 from public.reel_likes l where l.reel_id = r.id and l.user_id = p_uid),
@@ -2930,24 +3108,33 @@ language sql stable security definer set search_path = public, extensions, pg_te
 $$;
 
 -- ---------- النشر ----------
--- يرفع المتصفح الصور أولاً إلى مخزن reels/<uid>/<id>-<n>.webp ثم يستدعي هذه الدالة.
--- p = { id, title, caption, pages: [{path,w,h,bytes} × 4..5] }
+-- يرفع المتصفح الملفات أولاً (صور: مخزن reels، فيديو: مخزن reelvideos) داخل مجلد العضو ثم يستدعي هذه الدالة.
+-- p = { id, kind: 'pages'|'video', title, caption, pages: [{path,w,h,bytes}]  (صفحات: 4..الحد، فيديو: صورة الغلاف فقط)
+--       video: { path, seconds, mime }  (للفيديو فقط) }
 create or replace function public.reel_publish(p jsonb) returns jsonb
 language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   uid uuid := public._need_user(); v_id uuid; v_title text := btrim(coalesce(p ->> 'title', '')); v_cap text := btrim(coalesce(p ->> 'caption', ''));
-  pg jsonb; v_n int; i int := 0; v_path text; v_per int := public._setting_int('reels_per_day', 5); r public.reels;
+  v_kind text := coalesce(nullif(p ->> 'kind', ''), 'pages'); pg jsonb; v_n int; i int := 0; v_path text; v_per int := public._setting_int('reels_per_day', 5);
+  r public.reels; lim jsonb := public._reel_limits(uid); v_vpath text; v_sec int; v_bytes bigint; v_mime text; v_maxb bigint;
 begin
   if not public._reel_can_post(uid) then perform public._fail('REELS_OFF', case when public._setting_bool('reels_enabled', true) then 'نشر الريلز متاح للناشرين فقط حالياً.' else 'الريلز متوقفة حالياً من إدارة الموقع.' end); end if;
   begin v_id := (p ->> 'id')::uuid; exception when others then perform public._fail('BAD_ID', 'معرّف الريل غير صالح.'); end;
+  if v_kind not in ('pages', 'video') then perform public._fail('BAD_KIND', 'نوع الريل غير صالح.'); end if;
   if char_length(v_title) < 2 or char_length(v_title) > 80 then perform public._fail('BAD_TITLE', 'عنوان الريل من 2 إلى 80 حرفاً.'); end if;
   if char_length(v_cap) > 300 then perform public._fail('BAD_CAPTION', 'الوصف 300 حرف كحد أقصى.'); end if;
-  if jsonb_typeof(p -> 'pages') is distinct from 'array' then perform public._fail('BAD_PAGES', 'أضف صفحات الريل.'); end if;
+  if jsonb_typeof(p -> 'pages') is distinct from 'array' then perform public._fail('BAD_PAGES', case when v_kind = 'video' then 'تعذّر إنشاء صورة الغلاف للفيديو.' else 'أضف صفحات الريل.' end); end if;
   v_n := jsonb_array_length(p -> 'pages');
-  if v_n < 4 or v_n > 5 then perform public._fail('BAD_PAGES', 'الريل من 4 إلى 5 صفحات بالضبط.'); end if;
+  if v_kind = 'pages' and (v_n < 4 or v_n > (lim ->> 'pages')::int) then
+    perform public._fail('BAD_PAGES', 'المانجا السريعة من 4 إلى ' || (lim ->> 'pages') || ' صفحة لحسابك.');
+  end if;
+  if v_kind = 'video' and v_n <> 1 then perform public._fail('BAD_PAGES', 'تعذّر إنشاء صورة الغلاف للفيديو.'); end if;
   if exists (select 1 from public.reels where id = v_id) then perform public._fail('DUPLICATE', 'نُشر هذا الريل مسبقاً.'); end if;
   if (select count(*) from public.reels where author_id = uid and created_at > now() - interval '24 hours') >= greatest(v_per, 1) then
     perform public._fail('DAILY_LIMIT', 'وصلت للحد اليومي من الريلز (' || v_per || '). حاول غداً.');
+  end if;
+  if v_kind = 'video' and (select count(*) from public.reels where author_id = uid and kind = 'video' and created_at > now() - interval '24 hours') >= greatest(public._setting_int('reel_videos_per_day', 3), 1) then
+    perform public._fail('DAILY_LIMIT', 'وصلت للحد اليومي من الفيديوهات (' || public._setting_int('reel_videos_per_day', 3) || '). حاول غداً.');
   end if;
   if (select count(*) from public.reels where author_id = uid) >= 60 then
     perform public._fail('REEL_CAP', 'وصلت للحد الأقصى (60 ريلاً). احذف بعض ريلاتك القديمة لتنشر الجديد.');
@@ -2961,7 +3148,25 @@ begin
     if exists (select 1 from public.reel_pages where path = v_path) then perform public._fail('DUPLICATE', 'صورة مستعملة في ريل آخر.'); end if;
   end loop;
   if (select count(distinct x ->> 'path') from jsonb_array_elements(p -> 'pages') x) <> v_n then perform public._fail('BAD_PATH', 'صور مكررة.'); end if;
-  insert into public.reels(id, author_id, title, caption, pages_count) values (v_id, uid, v_title, v_cap, v_n) returning * into r;
+  if v_kind = 'video' then
+    v_vpath := p -> 'video' ->> 'path';
+    if v_vpath is null or v_vpath !~ ('^' || uid::text || '/' || v_id::text || '-video\.(mp4|webm)$') then perform public._fail('BAD_PATH', 'مسار الفيديو غير صالح.'); end if;
+    select coalesce(nullif(o.metadata ->> 'size', '')::bigint, 0) into v_bytes from storage.objects o where o.bucket_id = 'reelvideos' and o.name = v_vpath;
+    if not found then perform public._fail('MISSING_FILE', 'لم يكتمل رفع الفيديو. أعد المحاولة.'); end if;
+    if exists (select 1 from public.reels where video_path = v_vpath) then perform public._fail('DUPLICATE', 'فيديو مستعمل في ريل آخر.'); end if;
+    begin v_sec := round((p -> 'video' ->> 'seconds')::numeric)::int; exception when others then v_sec := null; end;
+    if v_sec is null or v_sec < 1 then perform public._fail('BAD_DURATION', 'تعذّر قراءة مدة الفيديو.'); end if;
+    if v_sec > (lim ->> 'video_sec')::int + 2 then
+      perform public._fail('VIDEO_TOO_LONG', 'أطول مدة مسموحة لحسابك هي ' || public._fmt_dur((lim ->> 'video_sec')::int) || '، وفيديوك ' || public._fmt_dur(v_sec) || '.');
+    end if;
+    v_maxb := (lim ->> 'video_mb')::bigint * 1000000;
+    if v_bytes > v_maxb + 1000000 then perform public._fail('VIDEO_TOO_BIG', 'حجم الفيديو أكبر من الحد المسموح (' || (lim ->> 'video_mb') || ' ميغابايت).'); end if;
+    v_mime := case when v_vpath like '%.webm' then 'video/webm' else 'video/mp4' end;
+    insert into public.reels(id, author_id, title, caption, kind, pages_count, video_path, video_sec, video_bytes, video_mime)
+    values (v_id, uid, v_title, v_cap, 'video', 0, v_vpath, v_sec, v_bytes, v_mime) returning * into r;
+  else
+    insert into public.reels(id, author_id, title, caption, kind, pages_count) values (v_id, uid, v_title, v_cap, 'pages', v_n) returning * into r;
+  end if;
   i := 0;
   for pg in select * from jsonb_array_elements(p -> 'pages') loop
     i := i + 1;
@@ -2971,19 +3176,38 @@ begin
   return public._reel_card(r, uid);
 end $$;
 
+-- عرض مدة بالعربية (للرسائل): 180 → «3 دقائق»
+create or replace function public._fmt_dur(p_sec int) returns text
+language sql immutable as $$
+  select case when p_sec < 60 then p_sec::text || ' ثانية'
+              when p_sec % 60 = 0 then (p_sec / 60)::text || ' دقيقة'
+              else (p_sec / 60)::text || ' دقيقة و' || (p_sec % 60)::text || ' ثانية' end
+$$;
+
+-- حدودي الحالية (للواجهة: تعرضها قبل النشر)
+create or replace function public.reel_limits() returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := public._need_login();
+begin
+  return public._reel_limits(uid) || jsonb_build_object('can_post', public._reel_can_post(uid));
+end $$;
+
 -- ---------- القوائم والعرض (للجميع، بما فيهم الزوار) ----------
-create or replace function public.reel_list(p_sort text default 'new', p_author uuid default null, p_page int default 1, p_mine boolean default false) returns jsonb
+-- p_kind: null = الكل، 'pages' = مانجا سريعة، 'video' = فيديوهات
+drop function if exists public.reel_list(text, uuid, int, boolean);
+create or replace function public.reel_list(p_sort text default 'new', p_author uuid default null, p_page int default 1, p_mine boolean default false, p_kind text default null) returns jsonb
 language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare uid uuid := auth.uid(); v_per int := 24; v_off int := (greatest(coalesce(p_page, 1), 1) - 1) * 24; items jsonb; total int; v_mine boolean := coalesce(p_mine, false);
+        v_kind text := case when p_kind in ('pages', 'video') then p_kind end;
 begin
   if v_mine and uid is null then perform public._fail('AUTH_REQUIRED', 'سجّل الدخول أولاً.'); end if;
   if not v_mine and not public._setting_bool('reels_enabled', true) then return jsonb_build_object('items', '[]'::jsonb, 'total', 0, 'enabled', false); end if;
   select count(*) into total from public.reels r
-   where (v_mine and r.author_id = uid) or (not v_mine and r.status = 'published' and (p_author is null or r.author_id = p_author));
+   where ((v_mine and r.author_id = uid) or (not v_mine and r.status = 'published' and (p_author is null or r.author_id = p_author))) and (v_kind is null or r.kind = v_kind);
   select coalesce(jsonb_agg(public._reel_card(z.r, uid) order by z.n), '[]'::jsonb) into items from (
     select r, row_number() over (order by case when not v_mine and p_sort = 'popular' then r.likes_count end desc nulls last, r.created_at desc) as n
       from public.reels r
-     where (v_mine and r.author_id = uid) or (not v_mine and r.status = 'published' and (p_author is null or r.author_id = p_author))
+     where ((v_mine and r.author_id = uid) or (not v_mine and r.status = 'published' and (p_author is null or r.author_id = p_author))) and (v_kind is null or r.kind = v_kind)
      order by n limit v_per offset v_off) z;
   return jsonb_build_object('items', items, 'total', total, 'enabled', true, 'can_post', public._reel_can_post(uid));
 end $$;
@@ -2998,6 +3222,7 @@ begin
   if not public._setting_bool('reels_enabled', true) and not (v_staff or (uid is not null and r.author_id = uid)) then return null; end if;
   return public._reel_card(r, uid) || jsonb_build_object(
     'pages_list', coalesce((select jsonb_agg(jsonb_build_object('path', path, 'w', width, 'h', height) order by position) from public.reel_pages where reel_id = r.id), '[]'::jsonb),
+    'video', case when r.kind = 'video' then jsonb_build_object('path', r.video_path, 'seconds', r.video_sec, 'mime', r.video_mime, 'bytes', r.video_bytes) end,
     'hidden_reason', case when r.status = 'hidden' then r.hidden_reason end,
     'can_moderate', v_staff);
 end $$;
@@ -3036,7 +3261,7 @@ begin
   select coalesce(jsonb_agg(path order by position), '[]'::jsonb) into v_paths from public.reel_pages where reel_id = p_id;
   if r.author_id <> uid then perform public._audit('reel.delete', 'reel', p_id::text, jsonb_build_object('title', r.title, 'author', r.author_id), null, 'حذف من المالك'); end if;
   delete from public.reels where id = p_id;
-  return jsonb_build_object('ok', true, 'paths', v_paths);
+  return jsonb_build_object('ok', true, 'paths', v_paths, 'video', r.video_path);
 end $$;
 
 -- ---------- الإشراف (المراجع والمالك) ----------
@@ -3047,6 +3272,9 @@ begin
   if char_length(v_reason) < 5 then perform public._fail('REASON_REQUIRED', 'اكتب سبب الإخفاء (5 أحرف على الأقل).'); end if;
   select * into r from public.reels where id = p_id for update;
   if not found then perform public._fail('NOT_FOUND', 'الريل غير موجود.'); end if;
+  if public._role() <> 'owner' and exists (select 1 from public.profiles where id = r.author_id and role = 'owner') then
+    perform public._fail('FORBIDDEN', 'لا يمكن إخفاء ريل المالك.');
+  end if;
   update public.reels set status = 'hidden', hidden_by = uid, hidden_reason = v_reason, hidden_at = now() where id = p_id;
   perform public._audit('reel.hide', 'reel', p_id::text, jsonb_build_object('title', r.title), null, v_reason);
   perform public._notify(r.author_id, 'system', 'أُخفي أحد ريلاتك', 'العنوان: «' || r.title || '». السبب: ' || v_reason, '#/reels?mine=1');
@@ -3063,6 +3291,63 @@ begin
   perform public._audit('reel.unhide', 'reel', p_id::text, jsonb_build_object('title', r.title), null, null);
   perform public._notify(r.author_id, 'system', 'أُعيد نشر ريلك', 'العنوان: «' || r.title || '».', '#/reel/' || p_id::text);
   return jsonb_build_object('ok', true);
+end $$;
+
+-- ---------- تعليقات الريلز (4.2) ----------
+-- القراءة للجميع (حتى الزوار)، والكتابة للأعضاء. تعديل التعليق وحذفه وإعجابه وإخفاؤه بنفس دوال تعليقات المانجا (edit_comment ...).
+create or replace function public.reel_comments(p_reel uuid, p_page int default 1, p_sort text default 'new') returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare
+  r public.reels; uid uuid := auth.uid(); v_staff boolean := public._is_staff(); v_per int := 20;
+  v_off int := (greatest(coalesce(p_page, 1), 1) - 1) * 20; tops uuid[]; items jsonb; total int;
+begin
+  select * into r from public.reels where id = p_reel;
+  if not found then return jsonb_build_object('items', '[]'::jsonb, 'total', 0); end if;
+  if (r.status <> 'published' or not public._setting_bool('reels_enabled', true)) and not v_staff and not (uid is not null and r.author_id = uid) then
+    return jsonb_build_object('items', '[]'::jsonb, 'total', 0);
+  end if;
+  select count(*) into total from public.comments c where c.reel_id = p_reel and c.root_id is null;
+  select array_agg(id order by ord) into tops from (
+    select c.id, row_number() over (order by case when p_sort = 'top' then c.likes_count end desc nulls last, c.created_at desc) ord
+      from public.comments c where c.reel_id = p_reel and c.root_id is null
+     order by ord limit v_per offset v_off) t;
+  select coalesce(jsonb_agg(public._comment_json(c, uid, v_staff) order by
+      case when c.root_id is null then array_position(tops, c.id) else array_position(tops, c.root_id) end,
+      c.root_id nulls first, c.created_at), '[]') into items
+    from public.comments c where c.id = any(coalesce(tops, '{}')) or c.root_id = any(coalesce(tops, '{}'));
+  return jsonb_build_object('items', items, 'total', total, 'page', greatest(coalesce(p_page, 1), 1), 'per', v_per);
+end $$;
+
+create or replace function public.reel_comment_add(p_reel uuid, p_body text, p_parent uuid default null) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare
+  uid uuid := public._need_user(); v_body text := btrim(coalesce(p_body, '')); par public.comments; v_depth int := 0; v_root uuid; v_parent uuid;
+  c public.comments; v_staff boolean := public._is_staff(); r public.reels; v_name text;
+begin
+  if not public._setting_bool('comments_enabled', true) then perform public._fail('COMMENTS_OFF', 'التعليقات متوقفة حالياً.'); end if;
+  if char_length(v_body) < 1 or char_length(v_body) > 2000 then perform public._fail('BAD_COMMENT', 'التعليق من 1 إلى 2000 حرف.'); end if;
+  select * into r from public.reels where id = p_reel;
+  if not found or (r.status <> 'published' and not v_staff) or (not public._setting_bool('reels_enabled', true) and not v_staff) then perform public._fail('NOT_FOUND', 'الريل غير متاح.'); end if;
+  perform public._rate('comment', 8, 120);
+  if exists (select 1 from public.comments where user_id = uid and reel_id = p_reel and body = v_body and created_at > now() - interval '10 minutes') then
+    perform public._fail('DUPLICATE', 'أرسلت نفس التعليق قبل قليل.');
+  end if;
+  v_parent := p_parent;
+  if p_parent is not null then
+    select * into par from public.comments where id = p_parent;
+    if not found or par.reel_id is distinct from p_reel then perform public._fail('BAD_PARENT', 'التعليق المردود عليه غير موجود.'); end if;
+    if par.hidden or par.deleted_at is not null then perform public._fail('BAD_PARENT', 'لا يمكن الرد على هذا التعليق.'); end if;
+    v_root := coalesce(par.root_id, par.id);
+    if par.depth >= 3 then v_parent := par.parent_id; v_depth := 3; else v_depth := par.depth + 1; end if;
+  end if;
+  insert into public.comments(reel_id, user_id, parent_id, root_id, depth, body) values (p_reel, uid, v_parent, v_root, v_depth, v_body) returning * into c;
+  select display_name into v_name from public.profiles where id = uid;
+  if par.id is not null and par.user_id <> uid then
+    perform public._notify(par.user_id, 'comment_reply', 'رد جديد على تعليقك', v_name || ' ردّ على تعليقك في ريل «' || r.title || '».', '#/reel/' || p_reel::text);
+  elsif par.id is null and r.author_id <> uid then
+    perform public._notify(r.author_id, 'comment_reply', 'تعليق جديد على ريلك', v_name || ' علّق على «' || r.title || '».', '#/reel/' || p_reel::text);
+  end if;
+  return public._comment_json(c, uid, v_staff);
 end $$;
 
 -- ---------- قفل الجداول الجديدة ----------
@@ -3594,6 +3879,123 @@ begin
 end $$;
 revoke all on all sequences in schema public from anon, authenticated;
 -- =====================================================================
+--  الجزء 14 (الإصدار 4.2): إضافة مانجا «بالروابط» (سيرفرات خارجية) — للمالك فقط
+--  الصفحات والغلاف تبقى على السيرفر الذي يحدده المالك ولا تستهلك مساحة التخزين. الموقع يعرضها مباشرة.
+--  إضافات فقط: لا يمس أي بيانات موجودة، ويمكن تشغيله مراراً.
+-- =====================================================================
+
+-- رابط صورة مقبول: https فقط، اسم نطاق حقيقي (لا عنوان IP ولا localhost)، بلا مسافات أو علامات خطرة
+create or replace function public._ext_url_ok(p text) returns boolean
+language sql immutable as $$
+  select p is not null and char_length(p) between 12 and 600
+     and p ~* '^https://[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{2,5})?(/[^[:space:]"''<>\\]*)?$'
+     and position('.' in split_part(split_part(substr(p, 9), '/', 1), ':', 1)) > 0
+     and split_part(split_part(substr(p, 9), '/', 1), ':', 1) ~* '[a-z]'
+     and split_part(split_part(substr(p, 9), '/', 1), ':', 1) !~* '(^|\.)(localhost|local|internal|lan|home|invalid)$'
+$$;
+
+-- استيراد مانجا (أو فصول جديدة لمانجا سبق استيرادها) بالروابط. كل شيء أو لا شيء: أي خطأ يلغي العملية كلها.
+-- p = { manga_id?, title, description, author, artist, genres[], work_status, language, cover_url, source,
+--       credit: 'owner' | 'team' | 'custom', team,
+--       chapters: [ { number, title, pages: [ https://... ] } ] }
+create or replace function public.owner_import_manga(p jsonb) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare
+  uid uuid := public._need_role('owner'); m public.mangas; v_new boolean := false; v_title text; v_desc text; v_genres text[]; v_alt text[] := '{}'; bad text;
+  v_ws text; v_lang text; v_cover text; v_team text; v_credit text; v_extra jsonb := '{}'; v_src text;
+  ch jsonb; v_num numeric; v_ctitle text; v_n int; i int; u text; v_hashes text[]; cid uuid; v_dup boolean;
+  v_added int := 0; v_pages int := 0; v_skipped jsonb := '[]'::jsonb; v_max int := public._setting_int('max_pages', 250); v_seen numeric[] := '{}';
+begin
+  perform public._rate('owner_import', 30, 3600);
+  if jsonb_typeof(p -> 'chapters') is distinct from 'array' or jsonb_array_length(p -> 'chapters') = 0 then perform public._fail('NO_CHAPTERS', 'أضف فصلاً واحداً على الأقل.'); end if;
+  if jsonb_array_length(p -> 'chapters') > 300 then perform public._fail('TOO_MANY', 'الحد الأقصى 300 فصل في المرة الواحدة.'); end if;
+
+  if nullif(p ->> 'manga_id', '') is not null then
+    begin
+      select * into m from public.mangas where id = (p ->> 'manga_id')::uuid for update;
+    exception when others then perform public._fail('BAD_ID', 'معرّف المانجا غير صالح.');
+    end;
+    if not found or m.publisher_id <> uid then perform public._fail('NOT_FOUND', 'المانجا غير موجودة بين أعمالك.'); end if;
+    if m.status = 'archived' then perform public._fail('ARCHIVED', 'هذه المانجا في الأرشيف.'); end if;
+  else
+    v_new := true;
+    v_title := btrim(coalesce(p ->> 'title', ''));
+    if char_length(v_title) < 2 or char_length(v_title) > 120 then perform public._fail('BAD_TITLE', 'اسم المانجا من 2 إلى 120 حرفاً.'); end if;
+    v_desc := btrim(coalesce(p ->> 'description', ''));
+    if char_length(v_desc) < 10 or char_length(v_desc) > 3000 then perform public._fail('BAD_DESC', 'اكتب وصفاً للمانجا (10 أحرف على الأقل).'); end if;
+    v_genres := public._clean_text_array(coalesce(p -> 'genres', '[]'::jsonb), 6, 40);
+    select g into bad from unnest(v_genres) g where g not in (select name from public.genres) limit 1;
+    if bad is not null then perform public._fail('BAD_GENRE', 'تصنيف غير معروف: ' || bad); end if;
+    if cardinality(v_genres) = 0 then perform public._fail('NO_GENRE', 'اختر تصنيفاً واحداً على الأقل.'); end if;
+    v_ws := coalesce(nullif(p ->> 'work_status', ''), 'ongoing');
+    if v_ws not in ('ongoing', 'completed', 'hiatus') then perform public._fail('BAD_STATUS', 'حالة المانجا غير صالحة.'); end if;
+    v_lang := lower(btrim(coalesce(nullif(p ->> 'language', ''), 'ar')));
+    if v_lang !~ '^[a-z]{2,3}(-[a-z0-9]{2,8})?$' then perform public._fail('BAD_LANG', 'رمز اللغة غير صالح.'); end if;
+    v_cover := nullif(btrim(coalesce(p ->> 'cover_url', '')), '');
+    if v_cover is not null and not public._ext_url_ok(v_cover) then perform public._fail('BAD_URL', 'رابط الغلاف غير صالح. يجب أن يبدأ بـ https:// ويكون لموقع حقيقي.'); end if;
+    v_credit := coalesce(nullif(p ->> 'credit', ''), 'owner');
+    if v_credit not in ('owner', 'team', 'custom') then perform public._fail('BAD_CREDIT', 'جهة النشر غير صالحة.'); end if;
+    v_team := case v_credit when 'owner' then '' when 'team' then left(btrim(coalesce(public._setting('owner_team_name') #>> '{}', 'فريق المالك')), 60)
+                else left(btrim(coalesce(p ->> 'team', '')), 60) end;
+    if v_credit = 'custom' and char_length(v_team) < 2 then perform public._fail('BAD_TEAM', 'اكتب اسم الفريق (حرفان على الأقل).'); end if;
+    v_src := left(btrim(coalesce(p ->> 'source', '')), 200);
+    if v_src <> '' then v_extra := jsonb_build_object('source', v_src); end if;
+    insert into public.mangas(publisher_id, title, alt_titles, description, author, artist, genres, work_status, language, team_name, extra,
+                              cover_path, status, approved_at, submitted_at)
+    values (uid, v_title, v_alt, v_desc, left(btrim(coalesce(p ->> 'author', '')), 80), left(btrim(coalesce(p ->> 'artist', '')), 80),
+            v_genres, v_ws, v_lang, v_team, v_extra, v_cover, 'approved', now(), now())
+    returning * into m;
+  end if;
+
+  for ch in select * from jsonb_array_elements(p -> 'chapters') loop
+    begin v_num := (ch ->> 'number')::numeric; exception when others then v_num := null; end;
+    if v_num is null or v_num < 0 or v_num > 99999 then perform public._fail('BAD_NUMBER', 'رقم فصل غير صالح: ' || coalesce(ch ->> 'number', '؟')); end if;
+    v_ctitle := left(btrim(coalesce(ch ->> 'title', '')), 120);
+    if jsonb_typeof(ch -> 'pages') is distinct from 'array' then perform public._fail('BAD_PAGES', 'الفصل ' || public._num(v_num) || ': لا توجد صفحات.'); end if;
+    v_n := jsonb_array_length(ch -> 'pages');
+    if v_n < 1 or v_n > v_max then perform public._fail('BAD_PAGES', 'الفصل ' || public._num(v_num) || ': عدد الصفحات من 1 إلى ' || v_max || '.'); end if;
+    if v_num = any(v_seen) then perform public._fail('DUP_NUMBER', 'رقم الفصل ' || public._num(v_num) || ' مكرر في القائمة.'); end if;
+    v_seen := v_seen || v_num;
+    v_hashes := '{}'; i := 0;
+    for u in select jsonb_array_elements_text(ch -> 'pages') loop
+      i := i + 1;
+      if not public._ext_url_ok(u) then perform public._fail('BAD_URL', 'الفصل ' || public._num(v_num) || '، الصفحة ' || i || ': رابط غير صالح (يجب أن يبدأ بـ https://).'); end if;
+      v_hashes := v_hashes || encode(extensions.digest(u, 'sha256'), 'hex');
+    end loop;
+    v_dup := false;
+    begin
+      insert into public.chapters(manga_id, number, title, language, status, pages_count, pages_digest, published_at, created_by)
+      values (m.id, v_num, v_ctitle, m.language, 'published', v_n, md5(array_to_string(v_hashes, ',')), now(), uid) returning id into cid;
+    exception when unique_violation then
+      if v_new then perform public._fail('DUP_NUMBER', 'رقم الفصل ' || public._num(v_num) || ' مكرر.'); end if;
+      v_dup := true;
+    end;
+    if v_dup then v_skipped := v_skipped || to_jsonb(v_num);
+    else
+      i := 0;
+      for u in select jsonb_array_elements_text(ch -> 'pages') loop
+        i := i + 1;
+        insert into public.chapter_pages(chapter_id, position, path, hash, url) values (cid, i, 'ext/' || cid::text || '/' || i::text, v_hashes[i], u);
+      end loop;
+      v_added := v_added + 1; v_pages := v_pages + v_n;
+    end if;
+  end loop;
+  if v_added = 0 then perform public._fail('NOTHING_ADDED', 'كل الفصول المذكورة موجودة مسبقاً في هذه المانجا.'); end if;
+  perform public._audit('manga.import', 'manga', m.id::text, null, jsonb_build_object('title', m.title, 'chapters', v_added, 'pages', v_pages, 'new', v_new), null);
+  return jsonb_build_object('ok', true, 'manga_id', m.id, 'created', v_new, 'chapters_added', v_added, 'pages_added', v_pages, 'skipped', v_skipped);
+end $$;
+
+-- قفل الجداول (لا وصول مباشر أبداً)
+do $$
+declare t text;
+begin
+  for t in select tablename from pg_tables where schemaname = 'public' loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('revoke all on public.%I from anon, authenticated', t);
+  end loop;
+end $$;
+revoke all on all sequences in schema public from anon, authenticated;
+-- =====================================================================
 --  الجزء 99: الصلاحيات النهائية (يعمل دائماً آخراً، بعد كل ملفات الميزات). الافتراضي: لا أحد يستدعي شيئاً.
 --  فقط الدوال المذكورة أدناه تُفتح، والجداول لا يصل إليها المتصفح مباشرة أبداً.
 -- =====================================================================
@@ -3610,7 +4012,7 @@ declare
   f record;
   v_public text[] := array['home_data','search_manga','get_manga','get_chapter','track_view','list_comments','get_publisher','get_profile',
                            'submit_report','signup_status','site_info','health','continue_reading',
-                           'reel_list','reel_get','reel_view'];
+                           'reel_list','reel_get','reel_view','reel_comments'];
   v_users text[] := array['my_profile','update_profile','rate_manga','unrate_manga','add_comment','edit_comment','delete_comment','delete_my_account','like_comment',
                           'lib_set','lib_list','progress_save','follow_toggle','notif_list','notif_read','request_publisher',
                           'pub_dashboard','pub_save_manga','pub_submit_manga','pub_delete_manga','pub_manga_detail',
@@ -3621,7 +4023,8 @@ declare
                           'pubreq_list','pubreq_decide','settings_get','settings_set','genre_set','admin_publishers','trust_override',
                           'admin_manga_list','admin_manga_action','admin_chapter_action','audit_list','admin_stats','admin_health',
                           'dm_start','dm_list','dm_messages','dm_send','dm_delete_message','dm_clear','user_block','block_list',
-                          'reel_publish','reel_like','reel_delete','reel_hide','reel_unhide',
+                          'reel_publish','reel_like','reel_delete','reel_hide','reel_unhide','reel_limits','reel_comment_add',
+                          'dm_edit_message','dm_search','owner_import_manga',
                           'ai_todo','ai_status','ai_note_list','ai_note_action','ai_requeue','ai_key_set','ai_key_clear','ai_key_status'];
   v_storage text[] := array['_st_can_read','_st_can_write','_st_can_delete'];
 begin

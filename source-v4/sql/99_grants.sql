@@ -15,7 +15,7 @@ declare
   f record;
   v_public text[] := array['home_data','search_manga','get_manga','get_chapter','track_view','list_comments','get_publisher','get_profile',
                            'submit_report','signup_status','site_info','health','continue_reading',
-                           'reel_list','reel_get','reel_view'];
+                           'reel_list','reel_get','reel_view','reel_comments'];
   v_users text[] := array['my_profile','update_profile','rate_manga','unrate_manga','add_comment','edit_comment','delete_comment','delete_my_account','like_comment',
                           'lib_set','lib_list','progress_save','follow_toggle','notif_list','notif_read','request_publisher',
                           'pub_dashboard','pub_save_manga','pub_submit_manga','pub_delete_manga','pub_manga_detail',
@@ -26,7 +26,8 @@ declare
                           'pubreq_list','pubreq_decide','settings_get','settings_set','genre_set','admin_publishers','trust_override',
                           'admin_manga_list','admin_manga_action','admin_chapter_action','audit_list','admin_stats','admin_health',
                           'dm_start','dm_list','dm_messages','dm_send','dm_delete_message','dm_clear','user_block','block_list',
-                          'reel_publish','reel_like','reel_delete','reel_hide','reel_unhide',
+                          'reel_publish','reel_like','reel_delete','reel_hide','reel_unhide','reel_limits','reel_comment_add',
+                          'dm_edit_message','dm_search','owner_import_manga',
                           'ai_todo','ai_status','ai_note_list','ai_note_action','ai_requeue','ai_key_set','ai_key_clear','ai_key_status'];
   v_storage text[] := array['_st_can_read','_st_can_write','_st_can_delete'];
 begin

@@ -692,7 +692,7 @@ eq(poll.messages.map(x => x.body), ['نعم، الفصل 12 جاهز.'], 'الا
 expectErr(() => rpc(MA, 'dm_delete_message', { p_id: m2.id }), 'FORBIDDEN', 'لا تحذف رسالة غيرك');
 rpc(MA, 'dm_delete_message', { p_id: m1.id });
 let afterDel = rpc(MB, 'dm_messages', { p_thread: th.id });
-eq(afterDel.messages.find(x => x.id === m1.id), { id: m1.id, seq: m1.seq, mine: false, body: null, deleted: true, at: afterDel.messages.find(x => x.id === m1.id).at }, 'الرسالة المحذوفة تظهر للطرف الآخر محذوفة بلا نص');
+eq(afterDel.messages.find(x => x.id === m1.id), { id: m1.id, seq: m1.seq, mine: false, body: null, deleted: true, edited: false, seen: false, reply: null, at: afterDel.messages.find(x => x.id === m1.id).at }, 'الرسالة المحذوفة تظهر للطرف الآخر محذوفة بلا نص');
 // تقسيم الصفحات
 for (let i = 0; i < 5; i++) rpc(MB, 'dm_send', { p_thread: th.id, p_body: 'رسالة رقم ' + i });
 const pg = rpc(MA, 'dm_messages', { p_thread: th.id, p_limit: 3 });
@@ -1122,7 +1122,7 @@ svc('ai_record_test', { p_ok: true, p_model: 'gemini-test', p_msg: 'تم' });
 const hl = rpc(OWNER, 'admin_health', {});
 eq([hl.version, hl.ai.on, hl.ai.last_test.ok, hl.ai.last_test.model], ['4.1', true, true, 'gemini-test'], 'لوحة المالك: حالة الفحص وآخر اختبار');
 ok(hl.ai.today.passed > 0 && hl.ai.today.flagged > 0 && hl.ai.open_notes === rpc(REV, 'ai_note_list', {}).open, 'وإحصاءات اليوم');
-eq(rpc(null, 'site_info').version, '4.1', 'نسخة الموقع 4.1');
+eq(rpc(null, 'site_info').version, '4.2', 'نسخة الموقع 4.2');
 eq(rpc(OWNER, 'settings_get', {}).ai_last_test.ok, true, 'والمالك يقرأ آخر اختبار من الإعدادات');
 // --- حذف المانجا يحذف فحوصها (لا يتامى) ---
 const wl = mkWork(PA, 'مسودة تُحذف', 1, 2, 'l');
@@ -1193,6 +1193,311 @@ admin("delete from public.rate_events where action = 'ai_key_set'");
 for (let i = 0; i < 20; i++) rpc(OWNER, 'ai_key_set', { p_value: K1 });
 expectErr(() => rpc(OWNER, 'ai_key_set', { p_value: K1 }), 'RATE_LIMITED', 'حد 20 حفظاً بالساعة');
 
+}
+
+{ // كل أقسام 4.2 داخل نطاق واحد لتفادي تعارض أسماء المتغيرات
+// ===================================================================
+section('24. ريلز 4.2: مستويات الحدود والفيديو');
+const mkUser = (nm, role = 'user') => signup(`${nm}@x.com`, { invite_code: rpc(OWNER, 'invite_create', { p_role: role }).code, name: nm, username: nm });
+const mkReel = (uid, n = 4, tag = 'r') => { const id = uuid(); const pages = []; for (let i = 1; i <= n; i++) { const path = `${uid}/${id}-${tag}${i}.webp`; obj('reels', path, uid); pages.push({ path, w: 1080, h: 1500, bytes: 120000 }); } return { id, pages }; };
+const RA = mkUser('lim_a');
+const setTrust = lvl => rpc(OWNER, 'trust_override', { p_user: PUB, p_level: lvl, p_reason: 'اختبار حدود الريلز' });
+const lim = u => rpc(u, 'reel_limits', {});
+let L = lim(RA);
+eq([L.pages, L.video_sec, L.pages_tier, L.video_tier, L.video_mb, L.can_post], [5, 180, 'user', 'user', 45, true], 'عضو عادي: 5 صفحات و3 دقائق وحجم 45');
+eq([lim(PUB).pages, lim(PUB).video_sec, lim(PUB).pages_tier], [15, 180, 'pub'], 'ناشر أبيض: 15 صفحة و3 دقائق');
+setTrust('purple');
+eq([lim(PUB).pages, lim(PUB).video_sec, lim(PUB).video_tier], [15, 300, 'mid'], 'ناشر بنفسجي (متوسط): 15 صفحة و5 دقائق');
+setTrust('green');
+eq([lim(PUB).pages, lim(PUB).video_sec, lim(PUB).video_tier], [25, 900, 'top'], 'ناشر أخضر (الأقوى): 25 صفحة و15 دقيقة');
+setTrust('red');
+eq([lim(PUB).pages, lim(PUB).video_sec], [5, 180], 'ناشر أحمر يعامل كعضو عادي');
+setTrust(null);
+eq([lim(REV).pages, lim(REV).video_sec, lim(OWNER).pages, lim(OWNER).video_sec], [25, 900, 25, 900], 'المراجع والمالك: الأقوى');
+eq(my_prof_limits(RA), true, 'my_profile يحمل reel_limits');
+function my_prof_limits(u) { const p = rpc(u, 'my_profile', {}); return !!p.reel_limits && p.reel_limits.pages === 5; }
+// حدود الصفحات عند النشر
+const mk = (uid, n, tag) => mkReel(uid, n, tag);
+{
+  const six2 = mk(RA, 6, 's'); expectErr(() => rpc(RA, 'reel_publish', { p: { id: six2.id, title: 'سادسة', pages: six2.pages } }), 'BAD_PAGES', 'عضو: 6 صفحات مرفوضة (الحد 5)');
+  const fifteen = mk(PUB, 15, 'f'); eq(rpc(PUB, 'reel_publish', { p: { id: fifteen.id, title: 'خمس عشرة', pages: fifteen.pages } }).pages, 15, 'ناشر: 15 صفحة مقبولة');
+  const sixteen = mk(PUB, 16, 'g'); expectErr(() => rpc(PUB, 'reel_publish', { p: { id: sixteen.id, title: 'ست عشرة', pages: sixteen.pages } }), 'BAD_PAGES', 'ناشر أبيض: 16 مرفوضة');
+  setTrust('green');
+  const t25 = mk(PUB, 25, 'h'); eq(rpc(PUB, 'reel_publish', { p: { id: t25.id, title: 'خمس وعشرون', pages: t25.pages } }).pages, 25, 'أخضر: 25 مقبولة');
+  const t26 = mk(PUB, 26, 'i'); expectErr(() => rpc(PUB, 'reel_publish', { p: { id: t26.id, title: 'ست وعشرون', pages: t26.pages } }), 'BAD_PAGES', 'أخضر: 26 مرفوضة');
+  setTrust(null);
+}
+// الإعدادات: حدود صالحة فقط
+for (const [k, v] of [['reel_pages_user', 3], ['reel_pages_pub', 51], ['reel_video_user', 5], ['reel_video_top', 1801], ['reel_video_mb', 60], ['reel_video_mb', 4], ['reel_videos_per_day', 0], ['owner_team_name', 'x']])
+  expectErr(() => rpc(OWNER, 'settings_set', { p_key: k, p_value: v }), 'BAD_VALUE', `إعداد ${k}=${v} مرفوض`);
+rpc(OWNER, 'settings_set', { p_key: 'owner_team_name', p_value: 'فريق المالك الذهبي' });
+eq(rpc(null, 'site_info').owner_team_name, 'فريق المالك الذهبي', 'اسم فريق المالك يظهر في site_info');
+rpc(OWNER, 'settings_set', { p_key: 'owner_team_name', p_value: 'فريق المالك' });
+expectErr(() => rpc(RA, 'settings_set', { p_key: 'reel_video_mb', p_value: 30 }), 'FORBIDDEN', 'العضو لا يغيّر الإعدادات');
+// الفيديو
+const VU = mkUser('vid_u');
+const mkVideo = (uid, { sec = 120, bytes = 5000000, ext = 'webm', tag = '' } = {}) => {
+  const id = uuid(), poster = `${uid}/${id}-poster.webp`, vp = `${uid}/${id}-video.${ext}`;
+  obj('reels', poster, uid);
+  admin(`insert into storage.objects(bucket_id,name,owner_id,metadata) values ('reelvideos','${vp}','${uid}','${JSON.stringify({ size: bytes, mimetype: 'video/' + ext })}'::jsonb)`);
+  return { id, poster, vp, p: { id, kind: 'video', title: 'فيديو ' + (tag || 'تجريبي'), caption: 'وصف', pages: [{ path: poster, w: 720, h: 405, bytes: 40000 }], video: { path: vp, seconds: sec } } };
+};
+const bk = admin(`select file_size_limit || '|' || public || '|' || array_to_string(allowed_mime_types, ',') from storage.buckets where id = 'reelvideos'`);
+eq(bk, '50000000|true|video/mp4,video/webm', 'دلو reelvideos: عام و50 ميغابايت و mp4/webm');
+let v1 = mkVideo(VU, { sec: 150 });
+expectErr(() => rpc(null, 'reel_publish', { p: v1.p }), 'permission denied', 'الزائر لا ينشر فيديو');
+const pv = rpc(VU, 'reel_publish', { p: v1.p });
+eq([pv.kind, pv.seconds, pv.pages, pv.status], ['video', 150, 0, 'published'], 'نشر فيديو 150 ثانية (عضو عادي)');
+const gv = rpc(null, 'reel_get', { p_id: v1.id });
+eq([gv.kind, gv.video.path, gv.video.seconds, gv.pages_list.length], ['video', v1.vp, 150, 1], 'reel_get: مسار الفيديو والمدة وصورة الغلاف');
+expectErr(() => rpc(VU, 'reel_publish', { p: mkVideo(VU, { sec: 200 }).p }), 'VIDEO_TOO_LONG', 'عضو: 200 ثانية أطول من الحد (180)');
+expectErr(() => rpc(VU, 'reel_publish', { p: mkVideo(VU, { bytes: 47000000 }).p }), 'VIDEO_TOO_BIG', 'فيديو أكبر من 45 ميغابايت مرفوض');
+{
+  const a = mkVideo(VU); a.p.video.path = `${RA}/${a.id}-video.webm`; expectErr(() => rpc(VU, 'reel_publish', { p: a.p }), 'BAD_PATH', 'فيديو من مجلد غيري');
+  const b = mkVideo(VU); b.p.video.path = `${VU}/${b.id}-video.mov`; expectErr(() => rpc(VU, 'reel_publish', { p: b.p }), 'BAD_PATH', 'امتداد mov مرفوض');
+  const c = mkVideo(VU); admin(`delete from storage.objects where bucket_id='reelvideos' and name='${c.vp}'`); expectErr(() => rpc(VU, 'reel_publish', { p: c.p }), 'MISSING_FILE', 'فيديو غير مرفوع فعلياً');
+  const d = mkVideo(VU); d.p.pages = [...d.p.pages, d.p.pages[0]]; expectErr(() => rpc(VU, 'reel_publish', { p: d.p }), 'BAD_PAGES', 'فيديو بصورتي غلاف مرفوض');
+  const e = mkVideo(VU); e.p.video.seconds = 0; expectErr(() => rpc(VU, 'reel_publish', { p: e.p }), 'BAD_DURATION', 'مدة صفر مرفوضة');
+  const f = mkVideo(VU); expectErr(() => rpc(VU, 'reel_publish', { p: { ...f.p, video: { path: f.vp, seconds: 100 }, kind: 'oops' } }), 'BAD_KIND', 'نوع ريل غير معروف');
+  eq(rpc(VU, 'reel_publish', { p: { ...f.p, video: { path: f.vp, seconds: 182 } } }).seconds, 182, 'تسامح +2 ثانية في المدة');
+}
+// الأقوى يرفع الحد
+setTrust('purple');
+let pm = mkVideo(PUB, { sec: 290 }); eq(rpc(PUB, 'reel_publish', { p: pm.p }).seconds, 290, 'بنفسجي: 290 ثانية مقبولة');
+expectErr(() => rpc(PUB, 'reel_publish', { p: mkVideo(PUB, { sec: 400 }).p }), 'VIDEO_TOO_LONG', 'بنفسجي: 400 ثانية مرفوضة');
+setTrust('green');
+eq(rpc(PUB, 'reel_publish', { p: mkVideo(PUB, { sec: 890, bytes: 44000000 }).p }).seconds, 890, 'أخضر: 890 ثانية مقبولة');
+expectErr(() => rpc(PUB, 'reel_publish', { p: mkVideo(PUB, { sec: 1000 }).p }), 'VIDEO_TOO_LONG', 'أخضر: 1000 ثانية مرفوضة');
+setTrust(null);
+// حد الفيديوهات اليومي (3)
+admin(`delete from public.rate_events where true`);
+{
+  const W = mkUser('vid_w'); const outs = [];
+  for (let i = 0; i < 3; i++) outs.push(rpc(W, 'reel_publish', { p: mkVideo(W, { tag: 'يومي ' + i }).p }).id);
+  expectErr(() => rpc(W, 'reel_publish', { p: mkVideo(W, { tag: 'رابع' }).p }), 'DAILY_LIMIT', 'الحد اليومي للفيديو (3)');
+  eq(lim(W).videos_today, 3, 'reel_limits.videos_today');
+  const wp = mk(W, 4, 'w1'); eq(rpc(W, 'reel_publish', { p: { id: wp.id, title: 'صور بعد الحد', pages: wp.pages } }).kind, 'pages', 'الحد اليومي للفيديو لا يمنع المانجا السريعة');
+}
+// القوائم حسب النوع
+const kv = rpc(null, 'reel_list', { p_kind: 'video' }), kp = rpc(null, 'reel_list', { p_kind: 'pages' }), ka = rpc(null, 'reel_list', {});
+ok(kv.items.length > 0 && kv.items.every(x => x.kind === 'video' && x.seconds > 0 && x.pages === 0 || x.kind === 'video'), 'قائمة الفيديو: كلها فيديو');
+ok(kp.items.length > 0 && kp.items.every(x => x.kind === 'pages'), 'قائمة المانجا السريعة: كلها صفحات');
+eq(ka.total, kv.total + kp.total, 'بلا فلتر = الاثنان معاً');
+// سياسة التخزين للفيديو
+const vIns = (uid, name) => sqlAs(uid, `insert into storage.objects(bucket_id,name,owner_id) values ('reelvideos','${name}','${uid}')`);
+{
+  const Z = mkUser('vid_z');
+  vIns(Z, `${Z}/${uuid()}-video.mp4`); H.ok(true, 'رفع فيديو لمجلدي مسموح');
+  expectErr(() => vIns(Z, `${RA}/${uuid()}-video.mp4`), 'row-level security', 'رفع لمجلد غيري ممنوع');
+  expectErr(() => vIns(null, `${Z}/${uuid()}-video.mp4`), null, 'الزائر لا يرفع فيديو');
+  for (let i = 0; i < 3; i++) vIns(Z, `${Z}/${uuid()}-video.mp4`);
+  expectErr(() => vIns(Z, `${Z}/${uuid()}-video.mp4`), 'row-level security', 'سقف 4 فيديوهات يتيمة');
+  ok(+sqlAs(null, `select count(*) from storage.objects where bucket_id='reelvideos'`) > 0, 'الزائر يقرأ ملفات الفيديو (دلو عام)');
+  // حذف: الملف المرتبط بريل منشور لا يُحذف مباشرة
+  const mine = sqlAs(VU, `with d as (delete from storage.objects where bucket_id='reelvideos' and name='${v1.vp}' returning 1) select count(*) from d`);
+  eq(+mine, 0, 'لا يُحذف ملف فيديو مرتبط بريل منشور مباشرة');
+}
+// حذف الريل يعيد مسار الفيديو
+{
+  const del = rpc(VU, 'reel_delete', { p_id: v1.id });
+  eq(del.video, v1.vp, 'reel_delete يرجع مسار الفيديو للتنظيف');
+  eq(+sqlAs(VU, `with d as (delete from storage.objects where bucket_id='reelvideos' and name='${v1.vp}' returning 1) select count(*) from d`), 1, 'بعد الحذف يستطيع صاحبه تنظيف الملف');
+}
+// المالك: ريلاته لا تُخفى
+{
+  const orl = mk(OWNER, 4, 'ow'); rpc(OWNER, 'reel_publish', { p: { id: orl.id, title: 'ريل المالك', pages: orl.pages } });
+  expectErr(() => rpc(REV, 'reel_hide', { p_id: orl.id, p_reason: 'سبب طويل كفاية' }), 'FORBIDDEN', 'المراجع لا يخفي ريل المالك');
+}
+
+// ===================================================================
+section('25. التعليقات على الريلز والفيديوهات (4.2)');
+admin(`delete from public.rate_events where true`);
+const RV = mkUser('cm_a'), RW = mkUser('cm_b');
+const MCOUNT0 = +admin(`select count(*) from public.comments where manga_id is not null`);
+const rc = mk(RV, 4, 'cm'); rpc(RV, 'reel_publish', { p: { id: rc.id, title: 'ريل للتعليقات', pages: rc.pages } });
+const vc = mkVideo(RV, { tag: 'للتعليقات' }); rpc(RV, 'reel_publish', { p: vc.p });
+eq(rpc(null, 'reel_comments', { p_reel: rc.id }), { items: [], total: 0, page: 1, per: 20 }, 'لا تعليقات في البداية (قراءة الزائر)');
+expectErr(() => rpc(null, 'reel_comment_add', { p_reel: rc.id, p_body: 'زائر' }), 'permission denied', 'الزائر لا يعلّق');
+const c1 = rpc(RW, 'reel_comment_add', { p_reel: rc.id, p_body: 'ريل جميل!' });
+eq([c1.reel_id, c1.manga_id ?? null, c1.mine, c1.depth], [rc.id, null, true, 0], 'تعليق على ريل (reel_id بلا manga_id)');
+expectErr(() => rpc(RW, 'reel_comment_add', { p_reel: rc.id, p_body: 'ريل جميل!' }), 'DUPLICATE', 'تعليق مكرر مرفوض');
+expectErr(() => rpc(RW, 'reel_comment_add', { p_reel: rc.id, p_body: '   ' }), 'BAD_COMMENT', 'تعليق فارغ مرفوض');
+expectErr(() => rpc(RW, 'reel_comment_add', { p_reel: uuid(), p_body: 'لا ريل' }), 'NOT_FOUND', 'ريل غير موجود');
+const c2 = rpc(RV, 'reel_comment_add', { p_reel: rc.id, p_body: 'شكراً لك', p_parent: c1.id });
+eq(c2.depth, 1, 'رد على تعليق بعمق 1');
+expectErr(() => rpc(RV, 'reel_comment_add', { p_reel: vc.id, p_body: 'رد في ريل آخر', p_parent: c1.id }), 'BAD_PARENT', 'لا رد على تعليق من ريل آخر');
+const cl2 = rpc(null, 'reel_comments', { p_reel: rc.id });
+eq([cl2.total, cl2.items.length], [1, 2], 'الزائر يقرأ التعليق والرد');
+ok(rpc(RW, 'notif_list', {}).items.some(n => n.type === 'comment_reply' && n.link === '#/reel/' + rc.id), 'تنبيه بالرد برابط الريل');
+ok(rpc(RV, 'notif_list', {}).items.some(n => n.title.includes('تعليق جديد على ريلك')), 'صاحب الريل يُنبَّه بالتعليق');
+const cv1 = rpc(RW, 'reel_comment_add', { p_reel: vc.id, p_body: 'فيديو ممتاز' });
+eq(rpc(null, 'reel_comments', { p_reel: vc.id }).total, 1, 'تعليق على فيديو');
+eq(rpc(null, 'reel_get', { p_id: rc.id }).comments, 2, 'reel_get: عدد التعليقات');
+eq(rpc(null, 'reel_list', { p_author: RV }).items.map(x => x.comments).sort(), [1, 2], 'بطاقات القائمة تحمل عدد التعليقات');
+// الإعجاب والتعديل والحذف بنفس دوال التعليقات
+eq(rpc(RV, 'like_comment', { p_id: c1.id }).likes, 1, 'إعجاب بتعليق على ريل');
+const ed = rpc(RW, 'edit_comment', { p_id: c1.id, p_body: 'ريل جميل جداً!' }); eq(ed.body, 'ريل جميل جداً!', 'تعديل تعليقي على ريل');
+expectErr(() => rpc(RV, 'edit_comment', { p_id: c1.id, p_body: 'تعديل غيري' }), 'FORBIDDEN', 'لا أعدل تعليق غيري');
+// الإخفاء
+const hid = rpc(REV, 'comment_hide', { p_id: cv1.id, p_reason: 'تعليق مسيء للاختبار' });
+{ const hv = rpc(null, 'reel_comments', { p_reel: vc.id }).items[0], hs = rpc(REV, 'reel_comments', { p_reel: vc.id }).items[0];
+  ok(hv.hidden === true && hv.body === null, 'التعليق المخفي يظهر للزائر بلا نص');
+  ok(hs.hidden === true && hs.body === 'فيديو ممتاز', 'المراجع يرى نصه'); }
+const mq = rpc(REV, 'comment_mod_list', { p_filter: 'hidden' }); ok(mq.items.some(x => x.id === cv1.id && /ريل/.test(x.manga_title || '')), 'قائمة الإشراف تعرض «ريل: …»');
+rpc(REV, 'comment_unhide', { p_id: cv1.id });
+// الحذف
+rpc(RW, 'delete_comment', { p_id: cv1.id }); eq(rpc(null, 'reel_get', { p_id: vc.id }).comments, 0, 'حذف تعليق ينقص العداد');
+// ريل مخفي: لا تعليق ولا قراءة للعامة
+rpc(REV, 'reel_hide', { p_id: rc.id, p_reason: 'مخفي لتجربة التعليقات' });
+expectErr(() => rpc(RW, 'reel_comment_add', { p_reel: rc.id, p_body: 'على مخفي' }), 'NOT_FOUND', 'لا تعليق على ريل مخفي');
+eq(rpc(null, 'reel_comments', { p_reel: rc.id }).items.length, 0, 'ولا قراءة للعامة');
+rpc(REV, 'reel_unhide', { p_id: rc.id });
+// حذف الريل يحذف تعليقاته
+rpc(RV, 'reel_delete', { p_id: rc.id }); eq(+admin(`select count(*) from public.comments where reel_id='${rc.id}'`), 0, 'حذف الريل يحذف تعليقاته');
+eq(+admin(`select count(*) from public.comments where manga_id is not null`), MCOUNT0, 'تعليقات المانجا لم تتأثر');
+// تعليقات المالك محمية من الإخفاء
+{
+  const rv2 = mk(RV, 4, 'cm2'); rpc(RV, 'reel_publish', { p: { id: rv2.id, title: 'ريل آخر', pages: rv2.pages } });
+  const oc = rpc(OWNER, 'reel_comment_add', { p_reel: rv2.id, p_body: 'تعليق المالك' });
+  expectErr(() => rpc(REV, 'comment_hide', { p_id: oc.id, p_reason: 'سبب طويل كفاية' }), 'FORBIDDEN', 'المراجع لا يخفي تعليق المالك');
+  rpc(OWNER, 'comment_hide', { p_id: oc.id, p_reason: 'المالك يخفي تعليقه' }); H.ok(true, 'المالك يستطيع');
+}
+
+// ===================================================================
+section('26. المراسلة 4.2 وحساب الدعم (المالك)');
+admin(`delete from public.rate_events where true`);
+const MA = mkUser('dm_a'), MB = mkUser('dm_b'), MC = mkUser('dm_c');
+// المالك لا يُحظر ولا يُبلَّغ عنه
+expectErr(() => rpc(MA, 'user_block', { p_user: OWNER, p_block: true }), 'OWNER_NO_BLOCK', 'لا يمكن حظر المالك');
+for (const [t, id] of [['publisher', OWNER], ['message', null], ['comment', null], ['reel', null]]) { /* تُغطّى بالأسفل */ }
+expectErr(() => rpc(MA, 'submit_report', { p_type: 'publisher', p_target: OWNER, p_reason: 'violation' }), 'OWNER_PROTECTED', 'لا بلاغ عن حساب المالك');
+// الدعم: صف مثبّت لكل عضو
+let dl = rpc(MA, 'dm_list', {});
+eq([dl.support.user.id, dl.support.thread, dl.is_owner], [OWNER, null, false], 'العضو يرى الدعم مثبّتاً (بلا محادثة بعد)');
+eq(rpc(OWNER, 'dm_list', {}).support ?? null, null, 'المالك لا يرى صف الدعم');
+eq(rpc(OWNER, 'dm_list', {}).is_owner, true, 'is_owner للمالك');
+// الدعم يقبل الرسائل حتى لو أغلق خصوصيته وحتى لو كان العضو الآخر حاظراً
+admin(`update public.profiles set privacy = jsonb_set(coalesce(privacy,'{}'::jsonb), '{dm}', 'false') where id='${OWNER}'`);
+const ts = rpc(MA, 'dm_start', { p_user: OWNER }); ok(ts.id, 'العضو يفتح محادثة مع المالك رغم إغلاق خصوصيته');
+const sm = rpc(MA, 'dm_send', { p_thread: ts.id, p_body: 'عندي مشكلة في الموقع' }); eq([sm.mine, sm.body], [true, 'عندي مشكلة في الموقع'], 'رسالة للدعم');
+admin(`update public.profiles set privacy = jsonb_set(coalesce(privacy,'{}'::jsonb), '{dm}', 'true') where id='${OWNER}'`);
+eq(rpc(MA, 'dm_list', {}).support.thread, ts.id, 'بعد المحادثة يشير صف الدعم إليها');
+const ol = rpc(OWNER, 'dm_list', {}); ok(ol.items.some(t => t.id === ts.id && t.unread === 1), 'المالك يرى المحادثة غير مقروءة');
+eq(rpc(OWNER, 'dm_list', { p_filter: 'unread' }).items.length, 1, 'فلتر غير المقروءة');
+eq(rpc(MA, 'dm_list', { p_filter: 'unread' }).items.length, 0, 'ولا غير مقروء عند العضو');
+// رد المالك: علامة القراءة
+const rr1 = rpc(OWNER, 'dm_send', { p_thread: ts.id, p_body: 'أهلاً، نعمل على حلها', p_reply: sm.id });
+eq([rr1.reply.id, rr1.reply.body, rr1.reply.mine], [sm.id, 'عندي مشكلة في الموقع', false], 'الرد على رسالة يحمل الاقتباس');
+let msgsA = rpc(MA, 'dm_messages', { p_thread: ts.id });
+eq(msgsA.messages.find(x => x.id === sm.id).seen, true, 'رسالتي مقروءة بعد فتح المالك للمحادثة');
+eq(msgsA.thread.other.id, OWNER, 'الطرف الآخر هو المالك'); eq(msgsA.thread.can_send, true, 'can_send');
+expectErr(() => rpc(MA, 'dm_send', { p_thread: ts.id, p_body: 'ردّ على رسالة وهمية', p_reply: uuid() }), 'BAD_REPLY', 'الرد على رسالة غير موجودة');
+// تعديل الرسالة
+const ed1 = rpc(MA, 'dm_edit_message', { p_id: sm.id, p_body: 'عندي مشكلة في الموقع (تحديث)' });
+eq([ed1.body, ed1.edited], ['عندي مشكلة في الموقع (تحديث)', true], 'تعديل رسالتي');
+expectErr(() => rpc(OWNER, 'dm_edit_message', { p_id: sm.id, p_body: 'تعديل غيري' }), 'FORBIDDEN', 'لا أعدّل رسالة غيري');
+expectErr(() => rpc(MA, 'dm_edit_message', { p_id: sm.id, p_body: '' }), 'BAD_BODY', 'نص فارغ مرفوض');
+admin(`update public.dm_messages set created_at = now() - interval '16 minutes' where id='${sm.id}'`);
+expectErr(() => rpc(MA, 'dm_edit_message', { p_id: sm.id, p_body: 'متأخر' }), 'EDIT_EXPIRED', 'التعديل بعد 15 دقيقة مرفوض');
+expectErr(() => rpc(MA, 'dm_delete_message', { p_id: rr1.id }), 'FORBIDDEN', 'لا أحذف رسالة غيري');
+// البحث عن أعضاء
+const sr = rpc(MA, 'dm_search', { p_q: 'dm_' });
+ok(sr.items.length >= 2 && sr.items.every(u => u.id !== MA), 'البحث يجد الأعضاء ولا يُرجع نفسي');
+eq(rpc(MA, 'dm_search', { p_q: 'd' }), { items: [], total: 0, need_more: true, owner: false }, 'العضو العادي: حرفان على الأقل');
+ok(rpc(MA, 'dm_search', { p_q: 'المالك' }).items.some(u => u.id === OWNER && u.dm_open === true), 'العضو يجد المالك ومفتوح للمراسلة');
+const osr = rpc(OWNER, 'dm_search', { p_q: '' });
+ok(osr.owner === true && osr.total >= 5, 'المالك يعرض كل الأعضاء ببحث فارغ');
+// المالك يراسل أي عضو حتى لو أغلق خصوصيته
+admin(`update public.profiles set privacy = jsonb_set(coalesce(privacy,'{}'::jsonb), '{dm}', 'false') where id='${MB}'`);
+expectErr(() => rpc(MC, 'dm_start', { p_user: MB }), null, 'عضو عادي لا يراسل من أغلق رسائله');
+ok(rpc(OWNER, 'dm_search', { p_q: '' }).items.find(u => u.id === MB).dm_open === true, 'بحث المالك: «مفتوح للمراسلة» حتى لمن أغلق الرسائل');
+const ob = rpc(OWNER, 'dm_start', { p_user: MB }); ok(ob.id, 'المالك يراسل من أغلق رسائله');
+ok(rpc(OWNER, 'dm_send', { p_thread: ob.id, p_body: 'مرحباً من المالك' }).mine, 'والرسالة تُرسل');
+ok(rpc(MB, 'dm_messages', { p_thread: ob.id }).messages.length === 1, 'ويقرؤها العضو');
+// المالك لا يتأثر بالحظر
+admin(`update public.profiles set privacy = jsonb_set(coalesce(privacy,'{}'::jsonb), '{dm}', 'true') where id='${MB}'`);
+admin(`insert into public.user_blocks(blocker_id, blocked_id) values ('${MA}', '${OWNER}') on conflict do nothing`);
+ok(rpc(OWNER, 'dm_send', { p_thread: ts.id, p_body: 'ما زلت أستطيع المراسلة' }).mine, 'حتى لو وُجد سجل حظر قديم، المالك يراسل');
+ok(rpc(MA, 'dm_send', { p_thread: ts.id, p_body: 'وأنا أيضاً أستطيع مراسلة الدعم' }).mine, 'والعضو يراسل الدعم');
+admin(`delete from public.user_blocks where blocked_id='${OWNER}'`);
+// حظر عضو لعضو يبقى كما هو
+rpc(MA, 'user_block', { p_user: MC, p_block: true });
+expectErr(() => rpc(MC, 'dm_start', { p_user: MA }), null, 'محظور لا يراسل');
+rpc(MA, 'user_block', { p_user: MC, p_block: false });
+// بلاغات: المالك محمي بكل الأنواع
+{
+  const t2 = rpc(MB, 'dm_start', { p_user: OWNER }); const om = rpc(OWNER, 'dm_send', { p_thread: t2.id, p_body: 'رسالة من المالك' });
+  expectErr(() => rpc(MB, 'submit_report', { p_type: 'message', p_target: om.id, p_reason: 'violation' }), 'OWNER_PROTECTED', 'لا بلاغ عن رسالة المالك');
+  const orl2 = mk(OWNER, 4, 'orp'); rpc(OWNER, 'reel_publish', { p: { id: orl2.id, title: 'ريل المالك للبلاغ', pages: orl2.pages } });
+  expectErr(() => rpc(MB, 'submit_report', { p_type: 'reel', p_target: orl2.id, p_reason: 'violation' }), 'OWNER_PROTECTED', 'لا بلاغ عن ريل المالك');
+  const occ = rpc(OWNER, 'reel_comment_add', { p_reel: orl2.id, p_body: 'تعليق للمالك' });
+  expectErr(() => rpc(MB, 'submit_report', { p_type: 'comment', p_target: occ.id, p_reason: 'violation' }), 'OWNER_PROTECTED', 'لا بلاغ عن تعليق المالك');
+}
+// الأخطاء الخاصة بالمراسلة القديمة ما زالت تعمل (توافق)
+eq(rpc(MA, 'dm_messages', { p_thread: ts.id, p_limit: 1 }).messages.length, 1, 'p_limit');
+
+// ===================================================================
+section('27. إضافة مانجا بالروابط (owner_import_manga)');
+const IMGS = n => Array.from({ length: n }, (_, i) => `https://cdn.example.org/ep/${String(i + 1).padStart(2, '0')}.jpg`);
+const baseImp = (over = {}) => ({ title: 'قصة مستوردة', description: 'وصف طويل بما يكفي للاختبار', author: 'مؤلف', artist: 'رسام', genres: ['أكشن'], work_status: 'ongoing', language: 'ar', cover_url: 'https://cdn.example.org/cover.jpg', source: 'Test — CC BY 4.0', credit: 'owner', chapters: [{ number: 1, title: 'الفصل 1', pages: IMGS(3) }, { number: 2, title: '', pages: IMGS(2) }], ...over });
+const gname = rpc(null, 'site_info').genres[0];
+const bi = (over = {}) => baseImp({ genres: [gname], ...over });
+const nM0 = +admin('select count(*) from public.mangas'), nA0 = +admin("select count(*) from public.audit_log where action = 'manga.import'");
+for (const [u, nm] of [[null, 'زائر'], [USR, 'عضو'], [PUB, 'ناشر'], [REV, 'مراجع']]) expectErr(() => rpc(u, 'owner_import_manga', { p: bi() }), u ? 'FORBIDDEN' : 'permission denied', `${nm} لا يستورد`);
+const imp1 = rpc(OWNER, 'owner_import_manga', { p: bi() });
+eq([imp1.ok, imp1.created, imp1.chapters_added, imp1.pages_added, imp1.skipped], [true, true, 2, 5, []], 'استيراد مانجا جديدة بفصلين و5 صفحات');
+const IM = imp1.manga_id;
+const mrow = JSON.parse(admin(`select row_to_json(m)::text from public.mangas m where id='${IM}'`));
+eq([mrow.status, mrow.publisher_id, mrow.team_name || '', mrow.cover_path], ['approved', OWNER, '', 'https://cdn.example.org/cover.jpg'], 'منشورة فوراً باسم المالك والغلاف رابط');
+eq(mrow.extra.source, 'Test — CC BY 4.0', 'المصدر محفوظ في extra.source');
+eq(+admin(`select count(*) from public.chapters where manga_id='${IM}' and status='published'`), 2, 'الفصلان منشوران');
+eq(admin(`select count(*) from public.chapter_pages cp join public.chapters c on c.id=cp.chapter_id where c.manga_id='${IM}' and cp.path like 'ext/%' and cp.url like 'https://%'`), '5', 'مسارات ext/ مع الرابط');
+const gm = rpc(null, 'get_manga', { p_id: IM }); ok(gm && gm.manga.title === 'قصة مستوردة', 'الزائر يفتح المانجا');
+eq(gm.manga.extra.source, 'Test — CC BY 4.0', 'get_manga يرجع المصدر'); eq(gm.manga.cover, 'https://cdn.example.org/cover.jpg', 'الغلاف رابط خارجي');
+eq(gm.chapters.length, 2, 'الفصول ظاهرة للزائر'); eq(gm.publisher.id, OWNER, 'الناشر المالك');
+const chId = gm.chapters.find(c => +c.number === 1).id;
+const gc = rpc(null, 'get_chapter', { p_id: chId });
+eq(gc.pages.map(p => p.url), IMGS(3), 'get_chapter يرجع روابط الصفحات للزائر');
+ok(+admin(`select count(*) from public.audit_log where action = 'manga.import'`) === nA0 + 1, 'العملية مسجلة في سجل الإدارة');
+// الإضافة لمانجا موجودة
+const imp2 = rpc(OWNER, 'owner_import_manga', { p: { manga_id: IM, chapters: [{ number: 2, pages: IMGS(2) }, { number: 3, title: 'ثلاثة', pages: IMGS(4) }] } });
+eq([imp2.created, imp2.chapters_added, imp2.pages_added, imp2.skipped.length], [false, 1, 4, 1], 'إضافة فصل جديد وتجاوز الموجود');
+expectErr(() => rpc(OWNER, 'owner_import_manga', { p: { manga_id: IM, chapters: [{ number: 1, pages: IMGS(2) }] } }), 'NOTHING_ADDED', 'كلها موجودة = لا شيء');
+expectErr(() => rpc(OWNER, 'owner_import_manga', { p: { manga_id: uuid(), chapters: [{ number: 1, pages: IMGS(2) }] } }), 'NOT_FOUND', 'مانجا غير موجودة');
+expectErr(() => rpc(OWNER, 'owner_import_manga', { p: { manga_id: 'xx', chapters: [{ number: 1, pages: IMGS(2) }] } }), 'BAD_ID', 'معرّف سيئ');
+// النسب: فريق المالك ومخصص
+const imp3 = rpc(OWNER, 'owner_import_manga', { p: bi({ title: 'قصة الفريق', credit: 'team' }) });
+eq(JSON.parse(admin(`select team_name from public.mangas where id='${imp3.manga_id}'`) === '' ? '""' : JSON.stringify(admin(`select team_name from public.mangas where id='${imp3.manga_id}'`))), 'فريق المالك', 'credit=team يستعمل اسم فريق المالك');
+const imp4 = rpc(OWNER, 'owner_import_manga', { p: bi({ title: 'قصة مخصصة', credit: 'custom', team: 'فريق آخر' }) });
+eq(admin(`select team_name from public.mangas where id='${imp4.manga_id}'`), 'فريق آخر', 'credit=custom باسم مخصص');
+expectErr(() => rpc(OWNER, 'owner_import_manga', { p: bi({ title: 'بلا فريق', credit: 'custom', team: '' }) }), 'BAD_TEAM', 'اسم الفريق مطلوب');
+expectErr(() => rpc(OWNER, 'owner_import_manga', { p: bi({ title: 'نسبة غلط', credit: 'zzz' }) }), 'BAD_CREDIT', 'جهة نشر غير صالحة');
+// التحقق من المدخلات (ذرّي: لا شيء يُنشأ)
+const nM1 = +admin('select count(*) from public.mangas');
+const badUrls = ['http://cdn.example.org/a.jpg', 'https://localhost/a.jpg', 'https://127.0.0.1/a.jpg', 'https://10.0.0.5/a.jpg', 'https://cdn.example.org/a b.jpg', 'javascript:alert(1)', 'https://nodot/a.jpg', 'ftp://x.org/a.jpg', 'https://' + 'a'.repeat(700) + '.org/x.jpg'];
+for (const u of badUrls) expectErr(() => rpc(OWNER, 'owner_import_manga', { p: bi({ title: 'رابط سيء', chapters: [{ number: 1, pages: [u] }] }) }), 'BAD_URL', 'رابط مرفوض: ' + u.slice(0, 30));
+expectErr(() => rpc(OWNER, 'owner_import_manga', { p: bi({ title: 'غلاف سيء', cover_url: 'http://x.org/c.jpg' }) }), 'BAD_URL', 'غلاف http مرفوض');
+expectErr(() => rpc(OWNER, 'owner_import_manga', { p: bi({ title: 'فصل ثان سيء', chapters: [{ number: 1, pages: IMGS(2) }, { number: 2, pages: ['http://bad.org/x.jpg'] }] }) }), 'BAD_URL', 'خطأ في الفصل الثاني');
+expectErr(() => rpc(OWNER, 'owner_import_manga', { p: bi({ title: 'مكرر', chapters: [{ number: 1, pages: IMGS(1) }, { number: 1, pages: IMGS(1) }] }) }), 'DUP_NUMBER', 'رقم فصل مكرر');
+expectErr(() => rpc(OWNER, 'owner_import_manga', { p: bi({ title: 'بلا فصول', chapters: [] }) }), 'NO_CHAPTERS', 'بلا فصول');
+expectErr(() => rpc(OWNER, 'owner_import_manga', { p: bi({ title: 'فصل فارغ', chapters: [{ number: 1, pages: [] }] }) }), 'BAD_PAGES', 'فصل بلا صفحات');
+expectErr(() => rpc(OWNER, 'owner_import_manga', { p: bi({ title: 'رقم سيء', chapters: [{ number: -1, pages: IMGS(1) }] }) }), 'BAD_NUMBER', 'رقم فصل سالب');
+expectErr(() => rpc(OWNER, 'owner_import_manga', { p: bi({ title: 'تصنيف سيء', genres: ['لا_يوجد'] }) }), 'BAD_GENRE', 'تصنيف مجهول');
+expectErr(() => rpc(OWNER, 'owner_import_manga', { p: bi({ title: 'x' }) }), 'BAD_TITLE', 'عنوان قصير');
+expectErr(() => rpc(OWNER, 'owner_import_manga', { p: bi({ title: 'وصف قصير', description: 'قصير' }) }), 'BAD_DESC', 'وصف قصير');
+expectErr(() => rpc(OWNER, 'owner_import_manga', { p: bi({ title: 'كثير', chapters: Array.from({ length: 301 }, (_, i) => ({ number: i + 1, pages: IMGS(1) })) }) }), 'TOO_MANY', '301 فصل مرفوض');
+eq(+admin('select count(*) from public.mangas'), nM1, 'كل المحاولات الفاشلة لم تنشئ شيئاً (ذرّية)');
+// ظهور المانجا المستوردة في القوائم العامة
+ok(rpc(null, 'search_manga', { p_q: 'قصة مستوردة' }).items.some(x => x.id === IM && x.cover === 'https://cdn.example.org/cover.jpg'), 'تظهر في قائمة المانجا للزائر بغلافها');
+ok(+admin('select count(*) from public.mangas') === nM0 + 3, 'عدد المانجا زاد 3 فقط');
+
+// ===================================================================
+section('28. صلاحيات الدوال بعد 4.2');
+eq(+admin("select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and has_function_privilege('anon', p.oid, 'execute')"), 20, 'دوال anon: 20 (أضيفت reel_comments فقط)');
+ok(admin("select has_function_privilege('anon', 'public.reel_comments(uuid,int,text)', 'execute')") === 't', 'الزائر يقرأ تعليقات الريل');
+for (const f of ['reel_comment_add(uuid,text,uuid)', 'dm_edit_message(uuid,text)', 'dm_search(text,int)', 'owner_import_manga(jsonb)', 'reel_limits()'])
+  ok(admin(`select has_function_privilege('anon', 'public.${f}', 'execute')`) === 'f' && admin(`select has_function_privilege('authenticated', 'public.${f}', 'execute')`) === 't', `${f}: للمسجلين فقط`);
+eq(admin("select count(*) from information_schema.table_privileges where table_schema='public' and grantee in ('anon','authenticated') and table_name in ('comments','reels','reel_pages','dm_messages')"), '0', 'لا صلاحيات مباشرة على جداول 4.2');
 }
 
 H.summary();

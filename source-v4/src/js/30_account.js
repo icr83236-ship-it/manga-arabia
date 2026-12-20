@@ -184,7 +184,7 @@ FORM.delAccount = async (f, v) => {
   if (!await confirmDlg('سيُحذف حسابك نهائياً ولا يمكن استرجاعه. هل أنت متأكد؟', { danger: true, ok: 'حذف حسابي', title: 'حذف الحساب' })) return;
   // خطوة تمهيد: يحذف الخادم ريلاتك من القاعدة ويعيد مسارات ملفاتك فنحذفها من التخزين، ثم الحذف النهائي
   const prep = await rpc('delete_my_account', { p_prepare: true });
-  for (const [bucket, list] of [['reels', prep.reels || []], ['avatars', prep.avatars || []]]) {
+  for (const [bucket, list] of [['reels', prep.reels || []], ['reelvideos', prep.videos || []], ['avatars', prep.avatars || []]]) {
     for (let i = 0; i < list.length; i += 100) { try { await storageRemove(bucket, list.slice(i, i + 100)); } catch { } }
   }
   await rpc('delete_my_account');

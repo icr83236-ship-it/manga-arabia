@@ -143,7 +143,7 @@ begin
   v_mine := uid is not null and m.publisher_id = uid;
   v_vis := c.status = 'published' and m.status = 'approved';
   if not v_vis and not v_staff and not (v_mine and c.status <> 'archived') then return null; end if;
-  select coalesce(jsonb_agg(jsonb_build_object('path', path, 'w', width, 'h', height) order by position), '[]') into pages
+  select coalesce(jsonb_agg(jsonb_build_object('path', path, 'w', width, 'h', height, 'url', url) order by position), '[]') into pages
     from public.chapter_pages where chapter_id = c.id;
   select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'number', s.number, 'title', s.title) order by s.number), '[]') into sib
     from public.chapters s where s.manga_id = m.id and s.language = c.language and (s.status = 'published' or s.id = c.id);
@@ -178,7 +178,7 @@ create or replace function public._comment_json(c public.comments, p_uid uuid, p
 language sql stable security definer set search_path = public, extensions, pg_temp as $$
   select jsonb_build_object(
     'id', c.id, 'parent_id', c.parent_id, 'root_id', c.root_id, 'depth', c.depth,
-    'manga_id', c.manga_id, 'chapter_id', c.chapter_id,
+    'manga_id', c.manga_id, 'reel_id', c.reel_id, 'chapter_id', c.chapter_id,
     'body', case when c.deleted_at is not null then null when c.hidden and not p_staff then null else c.body end,
     'hidden', c.hidden, 'hidden_reason', case when p_staff then c.hidden_reason end,
     'deleted', c.deleted_at is not null, 'edited', c.edited_at is not null,
@@ -241,6 +241,7 @@ begin
     'team', p.team_name, 'verified', public._trust_eff(p.id) = 'green', 'joined', p.created_at,
     'stats', st, 'mangas', mangas, 'latest', latest,
     'i_follow', uid is not null and exists (select 1 from public.user_follows where follower_id = uid and followee_id = p.id),
+    'role', case when p.role in ('owner', 'reviewer') then p.role end,
     'is_me', uid is not null and uid = p.id);
 end $$;
 

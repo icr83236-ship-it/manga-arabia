@@ -341,7 +341,7 @@ begin
            when 'reported' then exists (select 1 from public.reports r where r.target_type = 'comment' and r.target_id = c.id and r.status in ('new', 'reviewing'))
            else true end;
   select coalesce(jsonb_agg(public._comment_json(c, uid, true) || jsonb_build_object(
-      'manga_title', (select title from public.mangas where id = c.manga_id),
+      'manga_title', coalesce((select title from public.mangas where id = c.manga_id), (select 'ريل: ' || title from public.reels where id = c.reel_id)),
       'reports', (select count(*) from public.reports r where r.target_type = 'comment' and r.target_id = c.id and r.status in ('new', 'reviewing'))) order by c.created_at desc), '[]') into items from (
     select * from public.comments c
      where case p_filter when 'hidden' then c.hidden
@@ -358,6 +358,9 @@ begin
   if char_length(v_reason) < 3 then perform public._fail('REASON_REQUIRED', 'اكتب سبب الإخفاء.'); end if;
   select * into c from public.comments where id = p_id;
   if not found then perform public._fail('NOT_FOUND', 'التعليق غير موجود.'); end if;
+  if public._role() <> 'owner' and exists (select 1 from public.profiles where id = c.user_id and role = 'owner') then
+    perform public._fail('FORBIDDEN', 'لا يمكن إخفاء تعليق المالك.');
+  end if;
   update public.comments set hidden = true, hidden_by = uid, hidden_reason = v_reason, hidden_at = now() where id = p_id;
   perform public._audit('comment.hide', 'comment', p_id::text, jsonb_build_object('body', left(c.body, 200)), null, v_reason);
   return jsonb_build_object('ok', true);

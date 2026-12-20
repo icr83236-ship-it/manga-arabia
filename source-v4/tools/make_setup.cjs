@@ -2,7 +2,7 @@
 const fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..');
 const rd = f => fs.readFileSync(path.join(root, 'sql', f), 'utf8');
-const groups = [['01_core.sql', '02_helpers.sql', '03_auth.sql'], ['04_public.sql', '05_user.sql'], ['06_publisher.sql', '07_review.sql'], ['08_admin.sql', '09_storage.sql', '11_v41_messages.sql'], ['12_v41_reels.sql', '13_v41_ai.sql', '99_grants.sql']];
+const groups = [['01_core.sql', '02_helpers.sql', '03_auth.sql'], ['04_public.sql', '05_user.sql'], ['06_publisher.sql', '07_review.sql'], ['08_admin.sql', '09_storage.sql', '11_v41_messages.sql'], ['12_v41_reels.sql', '13_v41_ai.sql', '14_v42_import.sql', '99_grants.sql']];
 const parts = groups.map(g => g.map(rd).join('\n'));
 const SITE = process.env.SITE_URL || 'https://icr83236-ship-it.github.io/manga-arabia/';
 const FILES = fs.readdirSync(path.join(root, 'sql')).filter(f => /^\d\d_.*\.sql$/.test(f)).sort().map(f => f.replace(/\.sql$/, ''));

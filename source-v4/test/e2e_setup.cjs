@@ -29,7 +29,7 @@ const L = require('./lib.cjs'); const { ok } = L; const fs = require('fs');
     ok(t.length > 20000 && (await p.locator('#parts .btn').nth(i).textContent()).includes('تم النسخ'), `نسخ الجزء ${i + 1} (${Math.round(t.length / 1024)}KB)`);
   }
   const norm = s => s.replace(/\r/g, '').trim();
-  const fileParts = ['01_core', '02_helpers', '03_auth', '04_public', '05_user', '06_publisher', '07_review', '08_admin', '09_storage', '11_v41_messages', '12_v41_reels', '13_v41_ai', '99_grants'].map(n => fs.readFileSync(__dirname + `/../sql/${n}.sql`, 'utf8'));
+  const fileParts = ['01_core', '02_helpers', '03_auth', '04_public', '05_user', '06_publisher', '07_review', '08_admin', '09_storage', '11_v41_messages', '12_v41_reels', '13_v41_ai', '14_v42_import', '99_grants'].map(n => fs.readFileSync(__dirname + `/../sql/${n}.sql`, 'utf8'));
   ok(norm(got.replace(/\n+/g, '\n')) === norm(fileParts.join('\n').replace(/\n+/g, '\n')), 'الأجزاء الخمسة معاً = ملفات SQL كاملة بالترتيب بلا نقص');
   await p.click('#parts details >> nth=0 >> summary'); await p.waitForTimeout(300);
   ok((await p.locator('#parts textarea').first().inputValue()).includes('create'), 'عرض النص اليدوي يعمل');

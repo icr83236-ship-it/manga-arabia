@@ -105,7 +105,7 @@ end $$;
 drop function if exists public.delete_my_account();
 create or replace function public.delete_my_account(p_prepare boolean default false) returns jsonb
 language plpgsql security definer set search_path = public, extensions, pg_temp as $$
-declare uid uuid := public._need_login(); p public.profiles; v_reels jsonb; v_avatars jsonb;
+declare uid uuid := public._need_login(); p public.profiles; v_reels jsonb; v_avatars jsonb; v_videos jsonb;
 begin
   select * into p from public.profiles where id = uid;
   if not found then perform public._fail('NOT_FOUND', 'الحساب غير موجود.'); end if;
@@ -116,8 +116,9 @@ begin
   if coalesce(p_prepare, false) then
     select coalesce(jsonb_agg(rp.path), '[]') into v_reels from public.reel_pages rp join public.reels r on r.id = rp.reel_id where r.author_id = uid;
     select coalesce(jsonb_agg(o.name), '[]') into v_avatars from storage.objects o where o.bucket_id = 'avatars' and left(o.name, 37) = uid::text || '/';
+    select coalesce(jsonb_agg(r.video_path), '[]') into v_videos from public.reels r where r.author_id = uid and r.video_path is not null;
     delete from public.reels where author_id = uid;
-    return jsonb_build_object('prepared', true, 'avatars', v_avatars, 'reels', v_reels);
+    return jsonb_build_object('prepared', true, 'avatars', v_avatars, 'reels', v_reels, 'videos', v_videos);
   end if;
   perform public._audit('account.self_delete', 'user', uid::text, jsonb_build_object('username', p.username, 'role', p.role), null, 'حذف ذاتي');
   delete from auth.users where id = uid;
@@ -291,6 +292,14 @@ begin
      where dm.id = p_target and dm.deleted_at is null and (t.user_a = uid or t.user_b = uid) and dm.sender_id <> uid;
   end if;
   if v_label is null then perform public._fail('NOT_FOUND', 'العنصر المُبلَّغ عنه غير موجود.'); end if;
+  -- 4.2: حساب المالك لا يُبلَّغ عنه ولا عن رسائله وتعليقاته وريلاته (هو قناة الدعم). بلاغات أعمال المانجا والفصول (صفحات ناقصة...) تبقى مقبولة.
+  if exists (select 1 from public.profiles pr where pr.role = 'owner' and pr.id = case p_type
+       when 'publisher' then p_target
+       when 'message' then (select sender_id from public.dm_messages where id = p_target)
+       when 'comment' then (select user_id from public.comments where id = p_target)
+       when 'reel' then (select author_id from public.reels where id = p_target) end) then
+    perform public._fail('OWNER_PROTECTED', 'لا يمكن الإبلاغ عن حساب المالك. إن كانت لديك شكوى أو ملاحظة فراسله مباشرة من صفحة «الرسائل».');
+  end if;
   if uid is not null and exists (select 1 from public.reports where reporter_id = uid and target_type = p_type and target_id = p_target and reason = p_reason and status in ('new', 'reviewing')) then
     perform public._fail('DUPLICATE', 'سبق أن أرسلت بلاغاً مشابهاً وهو قيد المراجعة.');
   end if;

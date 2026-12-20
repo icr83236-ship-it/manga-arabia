@@ -19,7 +19,7 @@ const h = s => "'sha256-" + crypto.createHash('sha256').update(s, 'utf8').digest
 const extra = arg('connect', '');
 const conn = [origin, extra].filter(Boolean).join(' ');
 const csp = ["default-src 'none'", `script-src ${h(early)} ${h(js)}`, "style-src 'unsafe-inline' https://fonts.googleapis.com", 'font-src https://fonts.gstatic.com',
-  `img-src 'self' data: blob:${origin ? ' ' + origin : ''}`, `connect-src ${conn || "'none'"}`, "base-uri 'none'", "object-src 'none'", "form-action 'none'"].join('; ');
+  `img-src 'self' data: blob: https:${origin ? ' ' + origin : ''}`, `media-src 'self' blob:${origin ? ' ' + origin : ''}`, `connect-src ${conn || "'none'"}`, "base-uri 'none'", "object-src 'none'", "form-action 'none'"].join('; ');
 let html = fs.readFileSync(path.join(root, 'src/shell.html'), 'utf8');
 // ملاحظة: نستعمل دوال في replace حتى لا تُفسَّر الرموز $ داخل الشيفرة
 html = html.replace('__CSP__', () => csp).replace('__CSS__', () => css).replace('__EARLY__', () => early).replace('__JS__', () => js);

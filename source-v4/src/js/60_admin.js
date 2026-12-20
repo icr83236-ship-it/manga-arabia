@@ -2,15 +2,15 @@
 //  لوحة المالك: نظرة عامة، المستخدمون، الدعوات، الناشرون والثقة، الأعمال، الطلبات، الإعدادات، السجل، الصحة
 // ======================================================================
 const OWNER = { role: ['owner'], auth: true };
-const ADMIN_TABS = [['overview', 'نظرة عامة'], ['users', 'المستخدمون'], ['invites', 'الدعوات'], ['requests', 'طلبات النشر'], ['publishers', 'الناشرون والثقة'], ['mangas', 'الأعمال'], ['settings', 'الإعدادات'], ['audit', 'سجل الإدارة'], ['health', 'الصحة']];
-const ACTION_AR = { 'ai.key_set': 'حفظ مفتاح الذكاء الاصطناعي', 'ai.key_clear': 'حذف مفتاح الذكاء الاصطناعي', 'invite.create': 'إنشاء دعوة', 'invite.revoke': 'إلغاء دعوة', 'user.role': 'تغيير رتبة', 'user.suspend': 'إيقاف عضو', 'user.unsuspend': 'إلغاء إيقاف', 'trust.override': 'تعديل ثقة ناشر', 'manga.feature': 'تمييز مانجا', 'manga.unfeature': 'إلغاء تمييز', 'manga.archive': 'أرشفة مانجا', 'manga.purge': 'حذف نهائي', 'chapter.archive': 'أرشفة فصل', 'chapter.restore': 'استعادة فصل للمراجعة', 'pubreq.approve': 'قبول طلب نشر', 'pubreq.reject': 'رفض طلب نشر', 'genre.add': 'إضافة تصنيف', 'genre.remove': 'حذف تصنيف', 'report.confirmed': 'تأكيد بلاغ', 'report.unconfirmed': 'بلاغ غير مؤكد', 'report.closed': 'إغلاق بلاغ', 'report.reviewing': 'بلاغ قيد الفحص', 'comment.hide': 'إخفاء تعليق', 'comment.unhide': 'إظهار تعليق' };
+const ADMIN_TABS = [['overview', 'نظرة عامة'], ['users', 'المستخدمون'], ['invites', 'الدعوات'], ['requests', 'طلبات النشر'], ['publishers', 'الناشرون والثقة'], ['mangas', 'الأعمال'], ['import', 'استيراد مانجا'], ['settings', 'الإعدادات'], ['audit', 'سجل الإدارة'], ['health', 'الصحة']];
+const ACTION_AR = { 'ai.key_set': 'حفظ مفتاح الذكاء الاصطناعي', 'ai.key_clear': 'حذف مفتاح الذكاء الاصطناعي', 'invite.create': 'إنشاء دعوة', 'invite.revoke': 'إلغاء دعوة', 'user.role': 'تغيير رتبة', 'user.suspend': 'إيقاف عضو', 'user.unsuspend': 'إلغاء إيقاف', 'trust.override': 'تعديل ثقة ناشر', 'manga.feature': 'تمييز مانجا', 'manga.unfeature': 'إلغاء تمييز', 'manga.archive': 'أرشفة مانجا', 'manga.purge': 'حذف نهائي', 'chapter.archive': 'أرشفة فصل', 'chapter.restore': 'استعادة فصل للمراجعة', 'pubreq.approve': 'قبول طلب نشر', 'pubreq.reject': 'رفض طلب نشر', 'genre.add': 'إضافة تصنيف', 'genre.remove': 'حذف تصنيف', 'report.confirmed': 'تأكيد بلاغ', 'report.unconfirmed': 'بلاغ غير مؤكد', 'report.closed': 'إغلاق بلاغ', 'report.reviewing': 'بلاغ قيد الفحص', 'manga.import': 'استيراد مانجا بالروابط', 'reel.delete': 'حذف ريل', 'reel.hide': 'إخفاء ريل', 'reel.unhide': 'إظهار ريل', 'comment.hide': 'إخفاء تعليق', 'comment.unhide': 'إظهار تعليق' };
 const actAr = a => ACTION_AR[a] || (a.startsWith('settings.') ? 'تعديل إعداد: ' + a.slice(9) : a);
 const adminTabs = cur => H`<div class="tabs" role="tablist">${ADMIN_TABS.map(([k, t]) => H`<a role="tab" href="#/admin?tab=${k}" aria-selected="${k === cur}">${t}</a>`)}</div>`;
 
 route('/admin', async ctx => {
   const tab = ADMIN_TABS.find(t => t[0] === ctx.q.tab) ? ctx.q.tab : 'overview';
   ctx.title('الإدارة');
-  const body = await ({ overview: tabOverview, users: tabUsers, invites: tabInvites, requests: tabRequests, publishers: tabPublishers, mangas: tabMangas, settings: tabSettings, audit: tabAudit, health: tabHealth })[tab](ctx);
+  const body = await ({ overview: tabOverview, users: tabUsers, invites: tabInvites, requests: tabRequests, publishers: tabPublishers, mangas: tabMangas, import: tabImport, settings: tabSettings, audit: tabAudit, health: tabHealth })[tab](ctx);
   ctx.show(H`<div class="page"><div class="wrap"><h1>لوحة الإدارة</h1>${adminTabs(tab)}${body}</div></div>`);
 }, OWNER);
 const pgq = (el, tab) => { const { q } = parseHash(); q.page = el.dataset.page; go('#/admin' + qs(q)); };
@@ -131,6 +131,13 @@ async function tabSettings() {
     ${tog('messages_enabled', 'تفعيل الرسائل الخاصة', 'إيقافه يخفي الرسائل ويمنع الإرسال. لا تُحذف المحادثات.')}${tog('reels_enabled', 'تفعيل الريلز', 'إيقافه يخفي الريلز ويمنع النشر. لا يُحذف شيء.')}
     <div class="field" style="margin-top:12px"><label for="s_reels_who">من يستطيع نشر ريل؟</label><select id="s_reels_who" name="reels_who"><option value="everyone" ${s.reels_who === 'everyone' ? 'selected' : ''}>كل الأعضاء</option><option value="publishers" ${s.reels_who === 'publishers' ? 'selected' : ''}>الناشرون فقط</option></select></div>
     ${num('reels_per_day', 'أقصى عدد ريلز للعضو في اليوم', 'من 1 إلى 50.')}
+    <h3 style="margin:16px 0 8px">حدود الريلز حسب مستوى الحساب</h3>
+    <p class="muted small">المستويات: «عضو» = أي عضو عادي (ولا يملك صلاحية ناشر). «ناشر» = ناشر نشط أو جديد. «الأقوى» = الناشر الأخضر (الموثوق) والمراجعون والمالك. الفيديو: العضو والناشر الأبيض بنفس الحد، والناشر البنفسجي «المتوسط»، والأخضر «الأقوى».</p>
+    <div class="split">${num('reel_pages_user', 'مانجا سريعة: أقصى صفحات للعضو', 'من 4 إلى 50.')}${num('reel_pages_pub', 'مانجا سريعة: أقصى صفحات للناشر', 'من 4 إلى 50.')}${num('reel_pages_top', 'مانجا سريعة: أقصى صفحات للأقوى', 'من 4 إلى 50.')}</div>
+    <div class="split">${num('reel_video_user', 'فيديو: أقصى مدة للعضو (ثواني)', '180 = 3 دقائق.')}${num('reel_video_mid', 'فيديو: أقصى مدة للمتوسط (ثواني)', '300 = 5 دقائق.')}${num('reel_video_top', 'فيديو: أقصى مدة للأقوى (ثواني)', '900 = 15 دقيقة. من 10 إلى 1800.')}</div>
+    <div class="split">${num('reel_video_mb', 'أقصى حجم للفيديو (ميغابايت)', 'من 5 إلى 50. الباقة المجانية في Supabase تسمح بـ 50 كحد أعلى للملف الواحد. يُضغط الفيديو تلقائياً ليناسب هذا الحجم.')}${num('reel_videos_per_day', 'أقصى فيديوهات للعضو في اليوم', 'من 1 إلى 20.')}</div>
+    <h3 style="margin:16px 0 8px">نشر المانجا المستوردة</h3>
+    <div class="field"><label for="s_owner_team_name">اسم «فريق المالك»</label><input id="s_owner_team_name" name="owner_team_name" value="${s.owner_team_name || 'فريق المالك'}" maxlength="40"><div class="hint">يظهر هذا الاسم كناشر للمانجا التي تضيفها بالروابط وتختار لها «فريق المالك».</div></div>
     <h3 style="margin:16px 0 8px">فحص الذكاء الاصطناعي للمانجا</h3>
     <div class="field"><label for="s_ai_review">الفحص الآلي</label><select id="s_ai_review" name="ai_review"><option value="on" ${s.ai_review !== 'off' ? 'selected' : ''}>يعمل</option><option value="off" ${s.ai_review === 'off' ? 'selected' : ''}>متوقف (مراجعة يدوية كاملة)</option></select><div class="hint">لا يعمل الفحص قبل حفظ مفتاح Gemini (في الخانة أسفل هذه الإعدادات). وقبل ذلك تبقى المراجعة يدوية كما هي.</div></div>
     ${tog('ai_autopublish', 'السماح بالنشر التلقائي لما يجتاز الفحص', 'عند الإيقاف يُفحص كل شيء وتصلك الملاحظات، لكن النشر يبقى بقرار المراجعين.')}

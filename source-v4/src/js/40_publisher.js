@@ -153,7 +153,8 @@ route('/dash/chapter/:id', async ctx => {
   if (!d) return ctx.show(H`<div class="page"><div class="wrap">${empty('الفصل غير موجود', '', H`<a class="btn primary" href="#/dash">رجوع</a>`)}</div></div>`);
   const ch = d.chapter, m = d.manga;
   const editable = ['draft', 'changes_requested', 'rejected'].includes(ch.status) && m.status !== 'pending' && m.status !== 'archived' || (m.status === 'archived' && false);
-  const urls = d.pages.length ? await signUrls('pages', d.pages.map(p => p.path)).catch(() => ({})) : {};
+  const urls = {}; d.pages.forEach(p => { if (p.url && isExtUrl(p.url)) urls[p.path] = p.url; });
+  const need = d.pages.filter(p => !urls[p.path]).map(p => p.path); if (need.length) Object.assign(urls, await signUrls('pages', need).catch(() => ({})));
   if (!ctx.live()) return;
   CE = { id: ch.id, manga: m, ch, editable, dirty: false, saved: new Set(d.pages.map(p => p.path)), tiles: d.pages.map(p => ({ key: rid(), path: p.path, w: p.w, h: p.h, bytes: p.bytes, hash: p.hash, url: urls[p.path] || '', state: 'ready', name: '' })), busyN: 0 };
   leaveGuard = () => CE && (CE.dirty || CE.tiles.some(t => t.state === 'busy'));

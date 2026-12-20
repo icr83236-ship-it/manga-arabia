@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-jK55fgDBGB1NU/CbQOQ0sxfCMbRbllAwK5XBgb8mZbc=' 'sha256-m/Gs6iouGrN+ePfGexA4Ekkt6ir8bH1BwTMJS0tPyB4='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://qdtibsevlttwwbqyuqia.supabase.co; connect-src https://qdtibsevlttwwbqyuqia.supabase.co; base-uri 'none'; object-src 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-jK55fgDBGB1NU/CbQOQ0sxfCMbRbllAwK5XBgb8mZbc=' 'sha256-EGRrRtXMXuUCJZpFaRMdWwqWOMTObbWmnqo1XHlkhcc='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https: https://qdtibsevlttwwbqyuqia.supabase.co; media-src 'self' blob: https://qdtibsevlttwwbqyuqia.supabase.co; connect-src https://qdtibsevlttwwbqyuqia.supabase.co; base-uri 'none'; object-src 'none'; form-action 'none'">
 <meta name="theme-color" content="#0d1230">
 <meta name="color-scheme" content="dark light">
 <meta name="referrer" content="strict-origin-when-cross-origin">
@@ -360,35 +360,58 @@ body.reading .top,body.reading .bottom{display:none}
 .dm-row .av{width:44px;height:44px}
 .dm-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .dm-last{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:46ch}
-body.chatting{padding-bottom:0}
-body.chatting .bottom{display:none}
-.dm-wrap{max-width:720px;margin-inline:auto;display:flex;flex-direction:column;min-height:calc(100vh - var(--top-h));min-height:calc(100dvh - var(--top-h))}
-.dm-head{position:sticky;top:var(--top-h);z-index:20;display:flex;align-items:center;gap:8px;padding:8px 12px;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+body.chatting{padding-bottom:0;overflow:hidden;overscroll-behavior:none}
+body.chatting .bottom,body.chatting .top,body.chatting #banner,body.chatting .netbar{display:none}
+/* المحادثة: حاوية ثابتة بحجم المنطقة المرئية (يضبطها bindViewport عند ظهور لوحة المفاتيح)، والتمرير داخل .dm-box فقط */
+.dm-wrap{position:fixed;inset-inline:0;top:0;height:100vh;height:100dvh;z-index:60;max-width:720px;margin-inline:auto;display:flex;flex-direction:column;background:var(--bg);border-inline:1px solid var(--line)}
+.dm-head{flex:none;display:flex;align-items:center;gap:8px;padding:8px 12px calc(8px);padding-top:calc(8px + env(safe-area-inset-top));background:color-mix(in srgb,var(--bg) 94%,transparent);border-bottom:1px solid var(--line)}
+.dm-wrap.kb .dm-head{padding-top:8px}
 .dm-head .av{width:38px;height:38px}
-.dm-box{flex:1;padding:12px 14px 18px;display:flex;flex-direction:column;gap:6px}
+.dm-box{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:12px 14px 14px;display:flex;flex-direction:column;gap:6px}
+.dm-box::before{content:'';margin-top:auto}
 .dm-note{text-align:center;color:var(--faint);font-size:.82rem;margin:6px 0 10px}
 .dm-day{display:flex;justify-content:center;margin:12px 0 4px}
 .dm-day span{font-size:.76rem;color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:99px;padding:1px 12px}
-.dm-m{display:flex;flex-direction:column;max-width:82%}
+.dm-m{display:flex;flex-direction:column;max-width:82%;flex:none}
 .dm-m.mine{align-self:flex-start}
 .dm-m.theirs{align-self:flex-end}
+.dm-m.flash .dm-b{animation:dmflash 1.2s}
+@keyframes dmflash{0%,60%{outline:3px solid var(--yellow,#ffd23f)}100%{outline:3px solid transparent}}
 .dm-b{display:block;text-align:start;padding:8px 13px 6px;border-radius:16px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;border:1px solid var(--line);font-size:.98rem}
+.dm-b a{color:inherit;text-decoration:underline}
 .dm-m.mine .dm-b{background:var(--pink);color:var(--pink-ink);border-color:transparent;border-end-start-radius:4px}
 .dm-m.theirs .dm-b{background:var(--surface2);color:var(--text);border-end-end-radius:4px}
 .dm-m.gone .dm-b{background:transparent;color:var(--faint);font-style:italic;border-style:dashed;cursor:default}
-.dm-t{display:block;font-size:.68rem;opacity:.7;margin-top:2px;text-align:end}
-.dm-acts{display:none;gap:6px;margin-top:5px}
+.dm-t{display:block;font-size:.68rem;opacity:.75;margin-top:2px;text-align:end}
+.dm-tk{letter-spacing:-2px;margin-inline-start:2px}
+.dm-tk.seen{color:#7fe3ff;opacity:1}
+.dm-q{display:block;font-size:.8rem;line-height:1.4;padding:4px 8px;margin:0 0 5px;border-radius:8px;background:rgba(0,0,0,.16);border-inline-start:3px solid currentColor;opacity:.92;overflow:hidden;max-height:3.6em;cursor:pointer}
+.dm-q b{display:block;font-size:.74rem}
+.dm-acts{display:none;gap:6px;margin-top:5px;flex-wrap:wrap}
 .dm-m.sel .dm-acts{display:flex}
 .dm-m.mine .dm-acts{justify-content:flex-start}
 .dm-m.sel .dm-b{outline:2px solid var(--blue);outline-offset:2px}
-.dm-foot{position:sticky;bottom:0;z-index:20;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
+.dm-foot{flex:none;position:relative;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
+.dm-wrap.kb .dm-foot{padding-bottom:8px}
 .dm-comp{display:flex;gap:8px;align-items:flex-end}
-.dm-comp textarea{flex:1;resize:none;min-height:44px;max-height:140px;padding:10px 14px;border-radius:22px;border:1.5px solid var(--line2);background:var(--surface);line-height:1.5}
+.dm-comp textarea{flex:1;resize:none;min-height:44px;max-height:140px;padding:10px 14px;border-radius:22px;border:1.5px solid var(--line2);background:var(--surface);line-height:1.5;font-size:16px}
 .dm-comp textarea:focus{outline:none;border-color:var(--pink)}
 .dm-comp .btn{height:44px}
+.dm-emob{font-size:1.3rem;flex:none;width:44px;height:44px}
+.dm-emo{display:grid;grid-template-columns:repeat(10,1fr);gap:2px;padding:6px;margin-bottom:8px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
+.dm-emo[hidden]{display:none}
+.dm-emo button{font-size:1.35rem;min-height:38px;border-radius:8px}
+.dm-emo button:hover{background:var(--surface2)}
+@media(max-width:420px){.dm-emo{grid-template-columns:repeat(7,1fr)}}
+.dm-reply{display:flex;align-items:center;gap:8px;padding:6px 10px;margin-bottom:8px;border-radius:var(--r-sm);background:var(--surface2);border-inline-start:3px solid var(--pink);font-size:.86rem}
+.dm-reply[hidden]{display:none}
+.dm-rq{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
+.dm-quick{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.dm-quick button{padding:6px 14px;border-radius:99px;border:1px solid var(--line2);background:var(--surface);min-height:36px}
 .dm-pill{position:absolute;inset-inline:0;margin-inline:auto;width:max-content;bottom:calc(100% + 8px);box-shadow:var(--shadow)}
-.dm-foot{position:sticky}
 .dm-foot .dm-pill[hidden]{display:none}
+.dm-sup{border-color:var(--pink);background:color-mix(in srgb,var(--pink) 9%,var(--surface))}
+.dm-row[hidden]{display:none}
 .rep-quote{border-inline-start:3px solid var(--bad);background:var(--surface2);padding:8px 12px;border-radius:var(--r-sm);margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}
 
 /* ===== 4.1: ريلز (بطاقات) ===== */
@@ -472,6 +495,43 @@ body.reading .rv{position:fixed;inset:0;z-index:70;background:#05071a;display:fl
 .aip .thumbs{display:block}
 .aip .thumbs img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:var(--r-sm);border:1px solid var(--line);cursor:zoom-in}
 .pgt.flag{border-color:var(--bad);box-shadow:0 0 0 2px color-mix(in srgb,var(--bad) 40%,transparent)}
+
+/* ريلز 4.2: القسمان والفيديو والتعليقات */
+.rtabs{display:flex;gap:6px;margin:10px 0 4px;padding:4px;background:var(--surface);border:1px solid var(--line);border-radius:99px;width:max-content;max-width:100%}
+.rtabs a{display:inline-flex;align-items:center;gap:7px;padding:8px 18px;border-radius:99px;font-weight:700;color:var(--muted);min-height:40px}
+.rtabs a.on{background:var(--pink);color:var(--pink-ink)}
+.rtabs svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.rplay{position:absolute;inset:0;margin:auto;width:46px;height:46px;border-radius:50%;background:rgba(7,9,28,.62);display:grid;place-items:center;color:#fff;backdrop-filter:blur(3px)}
+.rplay svg{width:22px;height:22px;fill:currentColor;stroke:none}
+.rby .rlk+.rlk{color:var(--muted)}
+.vp-box{width:100%;aspect-ratio:16/9;max-height:78vh;background:#000;border-radius:var(--r);overflow:hidden;margin:10px 0;border:1px solid var(--line)}
+.vp-box video{width:100%;height:100%;object-fit:contain;display:block;background:#000}
+.vp-t{font-size:1.25rem;line-height:1.5;margin:6px 0 10px}
+.vp-row{gap:8px;align-items:center;margin-bottom:10px}
+.vp-btn{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:99px;background:var(--surface2);border:1px solid var(--line);color:var(--text);font-weight:700}
+.vp-btn svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.vp-btn.static{font-weight:500;color:var(--muted)}
+.vp-btn.on{background:var(--pink);color:var(--pink-ink);border-color:transparent}
+.vp-btn.on svg{fill:currentColor}
+.rv-like.vp-btn{height:auto}
+.vp-cap{white-space:pre-wrap;color:var(--muted);line-height:1.8;margin:6px 0}
+.vpick{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start}
+.vpick video{width:min(100%,220px);aspect-ratio:9/16;max-height:320px;border-radius:var(--r-sm);background:#000;object-fit:contain}
+.vpick .vinfo{flex:1;min-width:200px}
+.rv-sheet{position:fixed;inset-inline:0;top:0;height:100%;z-index:120;display:flex;flex-direction:column;justify-content:flex-end;overscroll-behavior:contain}
+.rv-sh-bg{position:absolute;inset:0;background:rgba(0,0,0,.55)}
+.rv-sh-box{position:relative;display:flex;flex-direction:column;width:min(100%,520px);height:82%;margin-inline:auto;background:var(--bg);color:var(--text);border-radius:18px 18px 0 0;border:1px solid var(--line);box-shadow:0 -10px 40px rgba(0,0,0,.4)}
+.rv-sh-h{flex:none;display:flex;align-items:center;justify-content:space-between;padding:10px 16px;border-bottom:1px solid var(--line)}
+.rv-sh-x{width:38px;height:38px;display:grid;place-items:center;border-radius:50%}
+.rv-sh-x svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2}
+.rv-sh-b{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:12px 16px calc(20px + env(safe-area-inset-bottom))}
+.rv-sh-b textarea{font-size:16px}
+/* استيراد المانجا بالروابط (المالك) */
+.imp textarea.mono,.imp input.mono{font-family:ui-monospace,Menlo,Consolas,monospace;direction:ltr;text-align:left;font-size:.86rem}
+.imp .opt-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.imp .lnk-test{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.imp .lnk-test img{width:64px;height:90px;object-fit:cover;border-radius:6px;border:1px solid var(--line);background:var(--surface2)}
+.imp .lnk-test img.bad{outline:2px solid var(--bad)}
 
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 @media print{.top,.bottom,.rd-bar,.rd-foot{display:none!important}}
@@ -720,7 +780,7 @@ function storageUpload(bucket, path, blob, onProgress) {
     x.open('POST', `${BASE}/storage/v1/object/${bucket}/${path.split('/').map(encodeURIComponent).join('/')}`);
     x.setRequestHeader('apikey', CFG.key); x.setRequestHeader('authorization', 'Bearer ' + token);
     x.setRequestHeader('content-type', blob.type || 'application/octet-stream'); x.setRequestHeader('x-upsert', 'true'); x.setRequestHeader('cache-control', 'max-age=31536000');
-    x.timeout = 120000;
+    x.timeout = Math.max(120000, Math.min(1800000, Math.round(blob.size / 40000) * 1000)); // الملفات الكبيرة (فيديو) تحتاج وقتاً أطول على الشبكات البطيئة
     if (onProgress) x.upload.onprogress = e => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
     x.onload = () => {
       let j = null; try { j = JSON.parse(x.responseText); } catch { }
@@ -742,6 +802,16 @@ async function uploadRetry(bucket, path, blob, onProgress, tries = 3) {
     catch (e) { last = e; if (!['NETWORK', 'TIMEOUT', 'UPLOAD'].includes(e.code)) throw e; await sleep(700 * (i + 1)); }
   }
   throw last;
+}
+
+// ---------- لوحة المفاتيح على الهاتف ----------
+// يثبّت عنصراً (position:fixed) على المنطقة المرئية فعلاً من الشاشة: عند ظهور لوحة المفاتيح يصغر ارتفاعه ويبقى فوقها،
+// فلا تُدفع المحادثة للأعلى ويبقى مربع الكتابة ظاهراً. يرجع دالة لإلغاء الربط.
+function bindViewport(el, onChange) {
+  const vv = window.visualViewport; if (!vv || !el) return () => { };
+  const f = () => { el.style.top = Math.round(vv.offsetTop) + 'px'; el.style.height = Math.round(vv.height) + 'px'; document.documentElement.style.setProperty('--vvh', Math.round(vv.height) + 'px'); if (onChange) onChange(vv); };
+  vv.addEventListener('resize', f); vv.addEventListener('scroll', f); f();
+  return () => { vv.removeEventListener('resize', f); vv.removeEventListener('scroll', f); document.documentElement.style.removeProperty('--vvh'); };
 }
 
 // ---------- معالجة الصور في المتصفح ----------
@@ -791,8 +861,10 @@ function fallbackCover(title) {
   const lines = words.map((w, i) => `<text x="100" y="${140 + i * (fs + 6) - (words.length - 1) * (fs + 6) / 2}" font-size="${fs}" text-anchor="middle" fill="#fff" font-family="Lalezar,Tahoma,sans-serif">${esc(w)}</text>`).join('');
   return `<svg viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><pattern id="d${h}" width="9" height="9" patternUnits="userSpaceOnUse"><circle cx="4.500" cy="4.500" r="1.600" fill="#fff" opacity=".13"/></pattern></defs><rect width="200" height="300" fill="${b}"/><circle cx="${40 + h % 120}" cy="${60 + h % 60}" r="${70 + h % 30}" fill="${a}" opacity=".9"/><rect width="200" height="300" fill="url(#d${h})"/>${lines}</svg>`;
 }
+const isExtUrl = p => /^https:\/\//i.test(String(p || ''));
+const coverSrc = p => isExtUrl(p) ? String(p) : publicUrl('covers', p);
 function cover(m, { print = true, lazy = true } = {}) {
-  const inner = m && m.cover ? `<img src="${esc(publicUrl('covers', m.cover))}" alt="" ${lazy ? 'loading="lazy"' : ''} decoding="async" data-fbt="${esc(m.title || '')}">` : fallbackCover(m && m.title);
+  const inner = m && m.cover ? `<img src="${esc(coverSrc(m.cover))}" alt="" ${lazy ? 'loading="lazy"' : ''} decoding="async" data-fbt="${esc(m.title || '')}"${isExtUrl(m.cover) ? ' referrerpolicy="no-referrer"' : ''}>` : fallbackCover(m && m.title);
   return raw(print ? `<div class="cover print"><div class="in">${inner}</div></div>` : `<div class="cover"><div class="in" style="position:absolute;inset:0">${inner}</div></div>`);
 }
 document.addEventListener('error', e => { const t = e.target; if (t && t.tagName === 'IMG' && t.dataset.fbt !== undefined && !t.dataset.fb) { t.dataset.fb = 1; const w = document.createElement('div'); w.innerHTML = fallbackCover(t.dataset.fbt); t.replaceWith(w.firstChild); } }, true);
@@ -929,7 +1001,7 @@ route('/', async ctx => {
     body = H`
       ${cont.length ? H`<div class="sechead"><h2>تابع القراءة</h2><a href="#/library">مكتبتي</a></div><div class="cont">${cont.map(c => H`<a href="#/read/${c.chapter_id}">${cover(c.manga, { print: false })}<div class="grow"><b>${c.manga.title}</b><div class="muted small">الفصل ${numStr(c.number)} · صفحة ${(c.page || 0) + 1}</div><div class="faint tiny">${ago(c.at)}</div></div></a>`)}</div>` : ''}
       <div class="sechead"><h2>آخر التحديثات</h2><a href="#/browse?sort=updated">عرض الكل</a></div>
-      <div class="upd">${(d.latest || []).slice(0, 12).map(x => H`<a href="#/read/${x.chapter.id}">${cover(x.manga, { print: false })}<div class="grow"><b>${x.manga.title}</b><div class="muted small">الفصل ${numStr(x.chapter.number)}${x.chapter.title && x.chapter.title !== 'الفصل ' + numStr(x.chapter.number) ? ' — ' + x.chapter.title : ''}</div><div class="faint tiny">${ago(x.chapter.published_at)} · ${x.manga.publisher}</div></div></a>`)}</div>
+      <div class="upd">${(d.latest || []).slice(0, 12).map(x => H`<a href="#/read/${x.chapter.id}">${cover(x.manga, { print: false })}<div class="grow"><b>${x.manga.title}</b><div class="muted small">الفصل ${numStr(x.chapter.number)}${x.chapter.title && x.chapter.title !== 'الفصل ' + numStr(x.chapter.number) ? ' — ' + x.chapter.title : ''}</div><div class="faint tiny">${ago(x.chapter.published_at)} · ${x.manga.team || x.manga.publisher}</div></div></a>`)}</div>
       <div id="home-reels"></div>
       ${(d.trending || []).length ? H`<div class="sechead"><h2>الأكثر قراءة</h2><a href="#/browse?sort=trending">المزيد</a></div><div class="rail">${d.trending.map(mcard)}</div>` : ''}
       ${(d.top || []).length ? H`<div class="sechead"><h2>الأعلى تقييماً</h2><a href="#/browse?sort=rating">المزيد</a></div><div class="rail">${d.top.map(mcard)}</div>` : ''}
@@ -951,7 +1023,7 @@ route('/', async ctx => {
 function featSlide(m, first, n, i) {
   return H`<div class="feat ${first ? 'in' : ''}"><a href="#/manga/${m.id}" aria-label="${m.title}">${cover(m, { lazy: false })}</a>
     <div><div class="meta">${(m.genres || []).slice(0, 3).map(g => H`<span class="chip">${g}</span>`)}${m.work_status ? H`<span class="chip">${WORK[m.work_status] || ''}</span>` : ''}</div>
-    <h1>${m.title}</h1><p class="muted">${m.publisher}${+m.rating > 0 ? ' · ★ ' + numStr(+m.rating) : ''} · ${m.chapters} فصل</p>
+    <h1>${m.title}</h1><p class="muted">${m.team || m.publisher}${+m.rating > 0 ? ' · ★ ' + numStr(+m.rating) : ''} · ${m.chapters} فصل</p>
     <div class="acts"><a class="btn primary" href="#/manga/${m.id}">افتح المانجا</a></div>
     ${n > 1 ? H`<div class="feat-dots" role="tablist">${Array.from({ length: n }, (_, k) => H`<button data-feat="${k}" ${k === i ? raw('aria-current="true"') : ''} aria-label="الشريحة ${k + 1}"></button>`)}</div>` : ''}</div></div>`;
 }
@@ -1016,7 +1088,8 @@ function paintManga(ctx, d) {
       <h1>${m.title}</h1>${(m.alt_titles || []).length ? H`<div class="alt">${m.alt_titles.join(' · ')}</div>` : ''}
       <div class="row wrap-r" style="gap:8px;margin-bottom:10px">${stars(m.rating)}<b>${+m.rating > 0 ? numStr(+m.rating) : '—'}</b><span class="muted small">(${m.votes} تقييم)</span><span class="muted small">· ${fmtN(m.views)} مشاهدة</span></div>
       <div class="row wrap-r" style="gap:6px;margin-bottom:12px">${(m.genres || []).map(g => H`<a class="chip" href="#/browse?g=${encodeURIComponent(g)}">${g}</a>`)}</div>
-      <div class="row" style="margin-bottom:10px"><a class="row" href="#/publisher/${d.publisher.username}">${avatar(d.publisher)}<b>${d.publisher.team || d.publisher.name}</b></a>${d.publisher.verified ? verifiedBadge() : ''}</div>
+      <div class="row" style="margin-bottom:10px"><a class="row" href="#/publisher/${d.publisher.username}">${avatar(d.publisher)}<b>${m.team || d.publisher.team || d.publisher.name}</b></a>${d.publisher.verified ? verifiedBadge() : ''}</div>
+      ${ex.source ? H`<div class="muted small" style="margin:-4px 0 10px">المصدر والترخيص: ${ex.source}</div>` : ''}
       <div class="row wrap-r" style="gap:8px;margin:14px 0">
         ${cta ? H`<a class="btn primary" href="${cta.href}">${cta.label}</a>` : H`<span class="chip">لا فصول منشورة بعد</span>`}
         ${me ? H`<button class="btn ${lib.favorite ? 'on' : ''}" data-act="libFav" aria-pressed="${!!lib.favorite}">${ic('heart')} ${lib.favorite ? 'في المفضلة' : 'أضف للمفضلة'}</button>
@@ -1072,7 +1145,7 @@ async function commentsLoad(box) {
   const st = box._cm;
   if (site && site.comments_enabled === false) { box.innerHTML = H`<div class="alert">التعليقات متوقفة حالياً.</div>`; return; }
   box.innerHTML = spinner();
-  let d; try { d = await rpc('list_comments', { p_manga: st.manga, p_chapter: st.chapter, p_page: st.page, p_sort: st.sort }); } catch (e) { box.innerHTML = H`<div class="alert bad">${e.message}</div>`; return; }
+  let d; try { d = st.reel ? await rpc('reel_comments', { p_reel: st.reel, p_page: st.page, p_sort: st.sort }) : await rpc('list_comments', { p_manga: st.manga, p_chapter: st.chapter, p_page: st.page, p_sort: st.sort }); } catch (e) { box.innerHTML = H`<div class="alert bad">${e.message}</div>`; return; }
   st.items = d.items; st.total = d.total; st.per = d.per || 20; commentsPaint(box);
 }
 function commentsPaint(box) {
@@ -1084,8 +1157,8 @@ function commentsPaint(box) {
     return H`<div class="cm" id="c-${c.id}" data-cid="${c.id}"><div class="head">${avatar(c.user)}<div><a href="#/user/${c.user && c.user.username}"><b>${c.user && c.user.name}</b></a>${c.user && c.user.role ? H` <span class="chip">${ROLE_AR[c.user.role]}</span>` : ''}${c.user && c.user.is_publisher ? H` <span class="chip">ناشر</span>` : ''}<div class="faint tiny">${ago(c.created_at)}${c.edited ? ' · عُدّل' : ''}${c.hidden && staff ? ' · مخفي' + (c.hidden_reason ? ': ' + c.hidden_reason : '') : ''}</div></div></div>
       ${gone ? H`<div class="body gone">${gone}</div>` : H`<div class="body">${c.body}</div>`}
       ${!c.deleted ? H`<div class="acts"><button class="${c.liked ? 'on' : ''}" data-act="cmLike" aria-pressed="${!!c.liked}">${ic('heart')} ${c.likes || ''}</button>
-        ${c.depth < 3 && me ? H`<button data-act="cmReply">رد</button>` : ''}${c.mine ? H`<button data-act="cmEdit">تعديل</button><button data-act="cmDel">حذف</button>` : H`<button data-act="reportTarget" data-type="comment" data-id="${c.id}" data-label="${(c.body || '').slice(0, 80)}">إبلاغ</button>`}
-        ${staff && !c.mine ? (c.hidden ? H`<button data-act="cmUnhide">إظهار</button>` : H`<button data-act="cmHide">إخفاء</button>`) : ''}</div>` : ''}
+        ${c.depth < 3 && me ? H`<button data-act="cmReply">رد</button>` : ''}${c.mine ? H`<button data-act="cmEdit">تعديل</button><button data-act="cmDel">حذف</button>` : (c.user && c.user.role === 'owner') ? '' : H`<button data-act="reportTarget" data-type="comment" data-id="${c.id}" data-label="${(c.body || '').slice(0, 80)}">إبلاغ</button>`}
+        ${staff && !c.mine && !(c.user && c.user.role === 'owner' && me.role !== 'owner') ? (c.hidden ? H`<button data-act="cmUnhide">إظهار</button>` : H`<button data-act="cmHide">إخفاء</button>`) : ''}</div>` : ''}
       ${(kids[c.id] || []).length ? H`<div class="rep">${kids[c.id].map(rec)}</div>` : ''}</div>`;
   };
   box.innerHTML = H`${me ? H`<form data-form="cmPost" class="field"><textarea name="body" maxlength="2000" placeholder="اكتب تعليقاً محترماً…" aria-label="تعليق جديد" required></textarea><div class="row"><button class="btn primary sm">نشر التعليق</button><span class="sp"></span><select name="sort" data-change2="cmSort" aria-label="ترتيب" style="width:auto"><option value="new" ${st.sort === 'new' ? 'selected' : ''}>الأحدث</option><option value="top" ${st.sort === 'top' ? 'selected' : ''}>الأكثر إعجاباً</option></select></div></form>`
@@ -1093,7 +1166,7 @@ function commentsPaint(box) {
     ${roots.length ? roots.map(rec) : empty('لا توجد تعليقات بعد', 'كن أول من يعلّق.')}${pager(st.page, st.total, st.per, 'cmPage')}`;
 }
 const cmBox = el => el.closest('[data-cbox]');
-FORM.cmPost = async (f, v) => { const box = cmBox(f), st = box._cm; await rpc('add_comment', { p_manga: st.manga, p_body: v.body, p_chapter: st.chapter }); toast('نُشر تعليقك', 'ok'); st.page = 1; await commentsLoad(box); };
+FORM.cmPost = async (f, v) => { const box = cmBox(f), st = box._cm; if (st.reel) await rpc('reel_comment_add', { p_reel: st.reel, p_body: v.body }); else await rpc('add_comment', { p_manga: st.manga, p_body: v.body, p_chapter: st.chapter }); if (st.onAdd) st.onAdd(); toast('نُشر تعليقك', 'ok'); st.page = 1; await commentsLoad(box); };
 document.addEventListener('change', e => { const el = e.target.closest('[data-change2="cmSort"]'); if (!el) return; const box = cmBox(el); box._cm.sort = el.value; box._cm.page = 1; commentsLoad(box); });
 ACT.cmPage = el => { const box = cmBox(el); box._cm.page = +el.dataset.page; return commentsLoad(box); };
 ACT.cmLike = async el => { if (!me) return go('#/login'); const c = el.closest('.cm'); const r = await rpc('like_comment', { p_id: c.dataset.cid }); el.classList.toggle('on', r.liked); el.setAttribute('aria-pressed', r.liked); el.innerHTML = ic('heart') + ' ' + (r.likes || ''); };
@@ -1104,7 +1177,7 @@ ACT.cmReply = el => {
   $('.acts', c).after(f); $('textarea', f).focus();
 };
 ACT.cmCancel = el => el.closest('form').remove();
-FORM.cmReply = async (f, v) => { const box = cmBox(f); const st = box._cm; await rpc('add_comment', { p_manga: st.manga, p_body: v.body, p_chapter: st.chapter, p_parent: f.dataset.parent }); toast('نُشر ردّك', 'ok'); await commentsLoad(box); };
+FORM.cmReply = async (f, v) => { const box = cmBox(f); const st = box._cm; if (st.reel) await rpc('reel_comment_add', { p_reel: st.reel, p_body: v.body, p_parent: f.dataset.parent }); else await rpc('add_comment', { p_manga: st.manga, p_body: v.body, p_chapter: st.chapter, p_parent: f.dataset.parent }); if (st.onAdd) st.onAdd(); toast('نُشر ردّك', 'ok'); await commentsLoad(box); };
 ACT.cmEdit = async el => { const c = el.closest('.cm'); const r = await askText('تعديل التعليق', { label: 'نص التعليق', min: 1, max: 2000, ok: 'حفظ', value: ($('.body', c) || {}).textContent || '' }); if (!r) return; await rpc('edit_comment', { p_id: c.dataset.cid, p_body: r.text }); await commentsLoad(cmBox(el)); };
 ACT.cmDel = async el => { if (!await confirmDlg('هل تريد حذف تعليقك؟', { danger: true, ok: 'حذف', title: 'حذف التعليق' })) return; const box = cmBox(el); await rpc('delete_comment', { p_id: el.closest('.cm').dataset.cid }); await commentsLoad(box); };
 ACT.cmHide = async el => { const box = cmBox(el); const r = await askText('إخفاء التعليق', { label: 'سبب الإخفاء (يُسجَّل في سجل الإدارة)', min: 5, ok: 'إخفاء', danger: true }); if (!r) return; await rpc('comment_hide', { p_id: el.closest('.cm').dataset.cid, p_reason: r.text }); toast('أُخفي التعليق', 'ok'); await commentsLoad(box); };
@@ -1119,7 +1192,7 @@ route('/publisher/:ref', async ctx => {
   ctx.show(H`<div class="page"><div class="wrap">
     <div class="row" style="gap:16px;align-items:flex-start;flex-wrap:wrap">${avatar(d, true)}<div class="grow" style="min-width:200px"><h1>${d.team || d.name} ${d.verified ? verifiedBadge() : ''}</h1>${d.team ? H`<div class="muted">${d.name}</div>` : ''}<p class="desc muted" style="margin-top:6px">${d.bio || ''}</p>
       <div class="row wrap-r" style="gap:8px;margin-top:10px">${me && !d.is_me ? H`<button class="btn ${d.i_follow ? '' : 'primary'}" data-act="follow" data-id="${d.id}">${d.i_follow ? 'إلغاء المتابعة' : 'تابع الناشر'}</button>` : ''}${d.is_me ? H`<a class="btn" href="#/dash">لوحة الناشر</a>` : ''}
-      <button class="btn ghost" data-act="reportTarget" data-type="publisher" data-id="${d.id}" data-label="${d.team || d.name}" aria-label="إبلاغ">${ic('flag')}</button></div></div></div>
+      ${d.role === 'owner' ? '' : H`<button class="btn ghost" data-act="reportTarget" data-type="publisher" data-id="${d.id}" data-label="${d.team || d.name}" aria-label="إبلاغ">${ic('flag')}</button>`}</div></div></div>
     <div class="stats" style="margin-top:18px"><div class="stat"><b>${s.mangas || 0}</b><span>مانجا</span></div><div class="stat"><b>${s.chapters || 0}</b><span>فصل</span></div><div class="stat"><b>${fmtN(s.views)}</b><span>مشاهدة</span></div><div class="stat"><b>${+s.rating > 0 ? numStr(+s.rating) : '—'}</b><span>متوسط التقييم</span></div><div class="stat"><b id="fol">${s.followers || 0}</b><span>متابع</span></div></div>
     <div class="sechead"><h2>أعماله</h2></div>${d.mangas.length ? H`<div class="grid">${d.mangas.map(mcard)}</div>` : empty('لا أعمال منشورة بعد', 'ستظهر هنا بعد القبول.')}
     ${d.latest.length ? H`<div class="sechead"><h2>أحدث الفصول</h2></div><div class="upd">${d.latest.map(x => H`<a href="#/read/${x.chapter.id}">${cover(x.manga, { print: false })}<div class="grow"><b>${x.manga.title}</b><div class="muted small">الفصل ${numStr(x.chapter.number)}</div><div class="faint tiny">${ago(x.chapter.published_at)}</div></div></a>`)}</div>` : ''}
@@ -1134,7 +1207,7 @@ route('/user/:ref', async ctx => {
   ctx.title(d.name); const s = d.stats;
   ctx.show(H`<div class="page"><div class="wrap">
     <div class="row" style="gap:16px;flex-wrap:wrap">${avatar(d, true)}<div class="grow"><h1>${d.name}</h1><div class="muted">@${d.username} ${d.role ? H`<span class="chip">${ROLE_AR[d.role]}</span>` : ''} ${d.is_publisher ? H`<a class="chip" href="#/publisher/${d.username}">صفحة الناشر</a>` : ''}</div><p class="desc muted" style="margin-top:6px">${d.bio || ''}</p>
-      <div class="faint small">انضم ${fmtDate(d.joined)}${d.followers ? ' · ' + d.followers + ' متابع' : ''}</div>${d.is_me ? H`<a class="btn sm" style="margin-top:8px" href="#/settings">تعديل الملف</a>` : (me && (!site || site.messages_enabled !== false) ? H`<button class="btn sm primary" style="margin-top:8px" data-act="dmStart" data-id="${d.id}">${ic('chat')} مراسلة</button>` : '')}</div></div>
+      <div class="faint small">انضم ${fmtDate(d.joined)}${d.followers ? ' · ' + d.followers + ' متابع' : ''}</div>${d.is_me ? H`<a class="btn sm" style="margin-top:8px" href="#/settings">تعديل الملف</a>` : (me && (!site || site.messages_enabled !== false) ? H`<button class="btn sm primary" style="margin-top:8px" data-act="dmStart" data-id="${d.id}">${ic('chat')} ${d.role === 'owner' ? 'راسل الدعم' : 'مراسلة'}</button>` : '')}</div></div>
     <div id="u-reels"></div>
     ${s ? H`<div class="stats"><div class="stat"><b>${s.read}</b><span>فصل مقروء</span></div><div class="stat"><b>${s.library}</b><span>في المكتبة</span></div><div class="stat"><b>${s.ratings}</b><span>تقييم</span></div><div class="stat"><b>${s.comments}</b><span>تعليق</span></div></div>` : H`<p class="muted small" style="margin-top:12px">أخفى هذا العضو إحصائياته.</p>`}
     ${d.favorites ? H`<div class="sechead"><h2>المفضلة</h2></div>${d.favorites.length ? H`<div class="grid">${d.favorites.map(mcard)}</div>` : empty('لا مفضلات بعد', '')}` : ''}
@@ -1157,7 +1230,8 @@ route('/read/:id', async ctx => {
   const ch = d.chapter, n = d.pages.length;
   if (!n) { ctx.title('بدون صفحات'); return ctx.show(H`<div class="page"><div class="wrap">${empty('هذا الفصل بلا صفحات', '', H`<a class="btn primary" href="#/manga/${d.manga.id}">العودة للمانجا</a>`)}</div></div>`); }
   let urls = {};
-  try { urls = await signUrls('pages', d.pages.map(p => p.path)); } catch (e) { if (e.code === 'NETWORK') throw e; }
+  d.pages.forEach(p => { if (p.url && isExtUrl(p.url)) urls[p.path] = p.url; }); // صفحات المانجا المضافة بالروابط (خادم خارجي): لا تحتاج توقيعاً
+  try { Object.assign(urls, await signUrls('pages', d.pages.filter(p => !urls[p.path]).map(p => p.path))); } catch (e) { if (e.code === 'NETWORK') throw e; }
   if (!ctx.live()) return;
   let start = 0;
   if (ctx.q.p) start = Math.min(n - 1, Math.max(0, (+ctx.q.p || 1) - 1));
@@ -1210,6 +1284,7 @@ function setImg(img, i, box) {
   const url = rdUrl(i); if (!url) return failImg(img, i, box);
   img.onload = () => { const f = box && $('.fail', box); if (f) f.remove(); };
   img.onerror = () => failImg(img, i, box);
+  if (isExtUrl(url)) img.referrerPolicy = 'no-referrer'; // لا نكشف رابط الموقع للخادم الخارجي
   if (img.getAttribute('src') !== url) img.src = url;
 }
 function failImg(img, i, box) {
@@ -1217,8 +1292,8 @@ function failImg(img, i, box) {
   f.innerHTML = '<div>تعذّر تحميل الصفحة ' + (i + 1) + '</div><button class="btn sm" data-act="rdRetry" data-i="' + i + '">إعادة المحاولة</button>'; box.appendChild(f);
 }
 ACT.rdRetry = async el => {
-  const i = +el.dataset.i; dropSigned('pages', R.pages[i].path);
-  const u = await signUrls('pages', [R.pages[i].path]); Object.assign(R.urls, u);
+  const i = +el.dataset.i;
+  if (!(R.pages[i].url && isExtUrl(R.pages[i].url))) { dropSigned('pages', R.pages[i].path); const u = await signUrls('pages', [R.pages[i].path]); Object.assign(R.urls, u); }
   const box = el.closest('.pg') || $('#rdp'); const img = $('img', box); const f = $('.fail', box); if (f) f.remove(); img.removeAttribute('src'); setImg(img, i, box);
 };
 
@@ -1594,7 +1669,7 @@ FORM.delAccount = async (f, v) => {
   if (!await confirmDlg('سيُحذف حسابك نهائياً ولا يمكن استرجاعه. هل أنت متأكد؟', { danger: true, ok: 'حذف حسابي', title: 'حذف الحساب' })) return;
   // خطوة تمهيد: يحذف الخادم ريلاتك من القاعدة ويعيد مسارات ملفاتك فنحذفها من التخزين، ثم الحذف النهائي
   const prep = await rpc('delete_my_account', { p_prepare: true });
-  for (const [bucket, list] of [['reels', prep.reels || []], ['avatars', prep.avatars || []]]) {
+  for (const [bucket, list] of [['reels', prep.reels || []], ['reelvideos', prep.videos || []], ['avatars', prep.avatars || []]]) {
     for (let i = 0; i < list.length; i += 100) { try { await storageRemove(bucket, list.slice(i, i + 100)); } catch { } }
   }
   await rpc('delete_my_account');
@@ -1617,7 +1692,9 @@ ACT.resetRead = () => { store.del('mw_read'); toast('أُعيدت إعدادات
 
 // ---- 35_messages.js
 // ======================================================================
-//  الرسائل الخاصة بين الأعضاء (4.1): صندوق الوارد، المحادثة، الحظر، الإبلاغ
+//  الرسائل الخاصة بين الأعضاء (4.2): صندوق الوارد، البحث عن عضو، المحادثة،
+//  الرد على رسالة، تعديل الرسالة، علامات القراءة، الإيموجي، مسوّدة محفوظة،
+//  وحساب الدعم (المالك) المثبّت لكل الأعضاء. لوحة المفاتيح لا تدفع المحادثة للأعلى.
 // ======================================================================
 const tfm = new Intl.DateTimeFormat('ar-IQ-u-nu-latn', { hour: 'numeric', minute: '2-digit' });
 const dayKey = t => { const d = new Date(t); return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); };
@@ -1627,82 +1704,143 @@ function dayLabel(t) {
 }
 const dmOn = () => !(site && site.messages_enabled === false);
 function setUnreadDm(n) { if (me && me.unread_dm !== n) { me.unread_dm = n; chrome(); } }
+const isSupport = u => !!(u && u.role === 'owner');
+const DM_EDIT_MS = 15 * 60 * 1000;
+// يحوّل الروابط (https فقط) داخل نص الرسالة إلى روابط قابلة للضغط، وكل شيء آخر يُهرَّب
+function linkify(text) {
+  const out = []; let last = 0; const s = String(text == null ? '' : text);
+  for (const m of s.matchAll(/https?:\/\/[^\s<>"']{3,300}/gi)) {
+    let u = m[0], tail = ''; const t = u.match(/[.,;:!?)\]،؛؟]+$/); if (t) { tail = t[0]; u = u.slice(0, -tail.length); }
+    out.push(esc(s.slice(last, m.index)), `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer nofollow" dir="ltr">${esc(u)}</a>`, esc(tail)); last = m.index + m[0].length;
+  }
+  out.push(esc(s.slice(last))); return raw(out.join(''));
+}
 
 // ---------- صندوق الوارد ----------
 const dmRow = t => {
   const last = t.last.deleted ? 'حُذفت هذه الرسالة' : (t.last.mine ? 'أنت: ' : '') + (t.last.body || '');
-  return H`<a class="dm-row ${t.unread ? 'unread' : ''}" href="#/messages/${t.id}">${avatar(t.other)}<div class="grow"><div class="row"><b class="dm-name">${t.other.name}</b>${t.other.role ? H`<span class="chip">${ROLE_AR[t.other.role]}</span>` : ''}${t.blocked ? H`<span class="chip">محظور</span>` : ''}<span class="sp"></span><span class="faint tiny">${ago(t.at)}</span></div><div class="dm-last ${t.unread ? '' : 'muted'} small">${last}</div></div>${t.unread ? H`<span class="badge-n" style="position:static" aria-label="${t.unread} غير مقروءة">${t.unread}</span>` : ''}</a>`;
+  return H`<a class="dm-row ${t.unread ? 'unread' : ''}" href="#/messages/${t.id}" data-name="${t.other.name}">${avatar(t.other)}<div class="grow"><div class="row"><b class="dm-name">${t.other.name}</b>${isSupport(t.other) ? H`<span class="chip on">الدعم</span>` : t.other.role ? H`<span class="chip">${ROLE_AR[t.other.role]}</span>` : ''}${t.blocked ? H`<span class="chip">محظور</span>` : ''}<span class="sp"></span><span class="faint tiny">${ago(t.at)}</span></div><div class="dm-last ${t.unread ? '' : 'muted'} small">${last}</div></div>${t.unread ? H`<span class="badge-n" style="position:static" aria-label="${t.unread} غير مقروءة">${t.unread}</span>` : ''}</a>`;
 };
+// صف الدعم المثبّت: يظهر لكل الأعضاء (غير المالك) حتى قبل أي محادثة
+const dmSupportRow = s => H`<a class="dm-row dm-sup" ${s.thread ? H`href="#/messages/${s.thread}"` : H`href="#/messages" data-act="dmStart" data-id="${s.user.id}"`}>${avatar(s.user)}<div class="grow"><div class="row"><b class="dm-name">${s.user.name}</b><span class="chip on">الدعم</span></div><div class="muted small">لديك مشكلة أو خطأ في الموقع أو اقتراح؟ راسلنا هنا مباشرة.</div></div>${ic('chevL')}</a>`;
 route('/messages', async ctx => {
-  const page = Math.max(1, +ctx.q.page || 1);
+  const page = Math.max(1, +ctx.q.page || 1), filter = ctx.q.f === 'unread' ? 'unread' : 'all';
   ctx.title('الرسائل');
-  const d = await rpc('dm_list', { p_page: page });
+  const d = await rpc('dm_list', { p_page: page, p_filter: filter });
   setUnreadDm(d.unread);
-  const inbox = x => x.items.length ? H`<div class="dm-list">${x.items.map(dmRow)}</div>${pager(page, x.total, 30, 'dmPage')}` : empty('لا توجد محادثات', 'افتح ملف أي عضو واضغط «مراسلة» لتبدأ محادثة.');
-  if (!ctx.show(H`<div class="page"><div class="wrap" style="max-width:720px"><div class="dash-top"><h1>الرسائل</h1></div>
+  const inbox = x => x.items.length ? H`<div class="dm-list" id="dm-rows">${x.items.map(dmRow)}</div>${pager(page, x.total, 30, 'dmPage')}` : (filter === 'unread' ? empty('لا رسائل غير مقروءة', 'كل شيء مقروء 👌') : empty('لا توجد محادثات بعد', 'اضغط «محادثة جديدة» وابحث عن أي عضو لتبدأ.'));
+  const tab = (f, t) => H`<a class="chip ${filter === f ? 'on' : ''}" href="#/messages${f === 'unread' ? '?f=unread' : ''}">${t}</a>`;
+  if (!ctx.show(H`<div class="page"><div class="wrap" style="max-width:720px"><div class="dash-top"><h1>الرسائل</h1><a class="btn primary" href="#/messages/new">${ic('plus')} محادثة جديدة</a></div>
     ${dmOn() ? '' : H`<div class="alert warn" style="margin:10px 0">المراسلة متوقفة حالياً من إدارة الموقع. تستطيع قراءة محادثاتك القديمة فقط.</div>`}
-    <p class="muted small" style="margin:6px 0 14px">المحادثات خاصة بين الطرفين. لا يطّلع الطاقم على رسالة إلا إذا أبلغ أحدكما عنها.</p>
+    <p class="muted small" style="margin:6px 0 12px">${d.is_owner ? 'أنت المالك: كل عضو يستطيع مراسلتك دائماً، ولا يمكن حظرك. ابحث عن أي عضو في «محادثة جديدة» لتراسله أو لترى من يستطيع مراسلتك.' : 'المحادثات خاصة بين الطرفين. لا يطّلع الطاقم على رسالة إلا إذا أبلغ أحدكما عنها.'}</p>
+    ${d.support && page === 1 && filter === 'all' ? H`<div class="dm-list" style="margin-bottom:10px">${dmSupportRow(d.support)}</div>` : ''}
+    <div class="row wrap-r" style="gap:8px;margin-bottom:12px">${tab('all', 'الكل')}${tab('unread', 'غير المقروءة' + (d.unread ? ' (' + d.unread + ')' : ''))}<span class="sp"></span><input type="search" id="dm-find" placeholder="ابحث في محادثاتك" aria-label="بحث في المحادثات" style="max-width:200px;min-height:38px"></div>
     <div id="dm-inbox">${inbox(d)}</div></div></div>`)) return;
   let sig = JSON.stringify(d);
   const iv = setInterval(async () => {
     if (document.hidden || !ctx.live()) return;
     try {
-      const n = await rpc('dm_list', { p_page: page }); if (!ctx.live()) return; setUnreadDm(n.unread);
-      const s = JSON.stringify(n); if (s !== sig) { sig = s; const box = $('#dm-inbox'); if (box) box.innerHTML = String(inbox(n)); }
+      const n = await rpc('dm_list', { p_page: page, p_filter: filter }); if (!ctx.live()) return; setUnreadDm(n.unread);
+      const s = JSON.stringify(n); if (s !== sig) { sig = s; const box = $('#dm-inbox'); if (box) { box.innerHTML = String(inbox(n)); dmFilterRows(); } }
     } catch { }
   }, 12000);
   onCleanup(() => clearInterval(iv));
 }, { auth: true });
-ACT.dmPage = el => go('#/messages?page=' + el.dataset.page);
+ACT.dmPage = el => { const { q } = parseHash(); q.page = el.dataset.page; go('#/messages' + qs(q)); };
+// بحث فوري (في المتصفح) داخل المحادثات الظاهرة
+function dmFilterRows() { const inp = $('#dm-find'); if (!inp) return; const q = inp.value.trim().toLowerCase(); $$('#dm-rows .dm-row').forEach(r => { r.hidden = !!q && !(r.dataset.name || '').toLowerCase().includes(q); }); }
+document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#dm-find')) dmFilterRows(); });
 
-// بدء محادثة من ملف عضو
+// بدء محادثة من ملف عضو أو من نتائج البحث
 ACT.dmStart = async el => {
   if (!me) return go('#/login?next=' + encodeURIComponent(location.hash));
   const r = await rpc('dm_start', { p_user: el.dataset.id }); go('#/messages/' + r.id);
 };
 
+// ---------- محادثة جديدة: بحث عن عضو ----------
+route('/messages/new', async ctx => {
+  ctx.title('محادثة جديدة');
+  const owner = me.role === 'owner';
+  if (!ctx.show(H`<div class="page"><div class="wrap" style="max-width:720px"><a class="muted small" href="#/messages">← الرسائل</a><h1 style="margin-top:6px">محادثة جديدة</h1>
+    <p class="muted small" style="margin:6px 0 12px">${owner ? 'هذه قائمة كل أعضاء الموقع. اكتب اسماً للتصفية. تستطيع مراسلة أي عضو، ويستطيع أي عضو مراسلتك.' : 'اكتب حرفين على الأقل من اسم العضو أو اسم المستخدم.'}</p>
+    <form data-form="dmFindUser" class="row" style="gap:8px" role="search"><input type="search" name="q" id="dm-q" placeholder="اسم العضو أو اسم المستخدم" aria-label="بحث عن عضو" maxlength="40" autocomplete="off" style="flex:1"><button class="btn primary">بحث</button></form>
+    <div id="dm-res" style="margin-top:14px"></div></div></div>`)) return;
+  const inp = $('#dm-q'); let tm = 0, seq = 0;
+  const run = async () => {
+    const q = inp.value.trim(), my = ++seq, box = $('#dm-res'); if (!box) return;
+    if (!owner && q.length < 2) { box.innerHTML = ''; return; }
+    box.innerHTML = String(spinner());
+    try {
+      const d = await rpc('dm_search', { p_q: q, p_page: 1 }); if (my !== seq || !ctx.live()) return;
+      box.innerHTML = String(d.items.length ? H`<div class="dm-list">${d.items.map(u => H`<div class="dm-row">${avatar(u)}<div class="grow"><div class="row"><b class="dm-name">${u.name}</b>${isSupport(u) ? H`<span class="chip on">الدعم</span>` : u.role ? H`<span class="chip">${ROLE_AR[u.role]}</span>` : ''}</div><div class="faint small">@${u.username}</div></div>
+        ${u.dm_open ? H`<button class="btn sm primary" data-act="dmStart" data-id="${u.id}">${u.thread ? 'فتح المحادثة' : 'مراسلة'}</button>` : H`<span class="faint tiny">أغلق الرسائل الخاصة</span>`}</div>`)}</div>${d.total > d.items.length ? H`<p class="muted small center" style="margin-top:10px">يظهر أول ${d.items.length} من ${d.total}. اكتب اسماً أدق لتضييق النتائج.</p>` : ''}` : empty('لا نتائج', 'جرّب اسماً آخر.'));
+    } catch (e) { if (my === seq) box.innerHTML = String(H`<div class="alert bad">${e.message}</div>`); }
+  };
+  inp.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(run, 350); });
+  onCleanup(() => clearTimeout(tm));
+  if (owner) run(); setTimeout(() => inp.focus(), 50);
+}, { auth: true });
+FORM.dmFindUser = async () => { const i = $('#dm-q'); if (i) i.dispatchEvent(new Event('input')); };
+
 // ---------- المحادثة ----------
 let dmT = null; // حالة المحادثة المفتوحة حالياً
+const dmTick = m => m.mine ? H`<span class="dm-tk ${m.seen ? 'seen' : ''}" aria-label="${m.seen ? 'قُرئت' : 'أُرسلت'}">${m.seen ? '✓✓' : '✓'}</span>` : '';
 const dmBubble = m => m.deleted
   ? H`<div class="dm-m ${m.mine ? 'mine' : 'theirs'} gone" data-mid="${m.id}"><div class="dm-b">حُذفت هذه الرسالة</div></div>`
-  : H`<div class="dm-m ${m.mine ? 'mine' : 'theirs'}" data-mid="${m.id}"><button type="button" class="dm-b" data-act="dmSel" aria-label="خيارات الرسالة">${m.body}<span class="dm-t">${tfm.format(new Date(m.at))}</span></button>
-    <div class="dm-acts">${m.mine ? H`<button class="btn sm bad" data-act="dmDel">حذف</button>` : H`<button class="btn sm" data-act="dmRep">${ic('flag')} إبلاغ</button>`}<button class="btn sm" data-act="dmCopy">نسخ</button></div></div>`;
+  : H`<div class="dm-m ${m.mine ? 'mine' : 'theirs'}" data-mid="${m.id}" data-seq="${m.seq}"><button type="button" class="dm-b" data-act="dmSel" aria-label="خيارات الرسالة">${m.reply ? H`<span class="dm-q" data-act="dmJump" data-rid="${m.reply.id}"><b>${m.reply.mine ? 'أنت' : (dmT ? dmT.thread.other.name : '')}</b>${m.reply.deleted ? 'حُذفت هذه الرسالة' : m.reply.body}</span>` : ''}${linkify(m.body)}<span class="dm-t">${m.edited ? 'عُدّلت · ' : ''}${tfm.format(new Date(m.at))} ${dmTick(m)}</span></button>
+    <div class="dm-acts"><button class="btn sm" data-act="dmReplyTo">${ic('reply')} رد</button><button class="btn sm" data-act="dmCopy">نسخ</button>${m.mine ? H`${Date.now() - new Date(m.at).getTime() < DM_EDIT_MS ? H`<button class="btn sm" data-act="dmEdit">${ic('edit')} تعديل</button>` : ''}<button class="btn sm bad" data-act="dmDel">حذف</button>` : (dmT && isSupport(dmT.thread.other)) ? '' : H`<button class="btn sm" data-act="dmRep">${ic('flag')} إبلاغ</button>`}</div></div>`;
 const dayChip = t => H`<div class="dm-day"><span>${dayLabel(t)}</span></div>`;
 function dmBox(T) {
   let prev = '';
   const parts = T.msgs.map(m => { const k = dayKey(m.at); const sep = k !== prev ? dayChip(m.at) : ''; prev = k; return H`${sep}${dmBubble(m)}`; });
-  return H`<p class="dm-note">محادثة خاصة بينكما. لا يطّلع الطاقم على رسالة إلا إذا أبلغ أحدكما عنها.</p>${T.more ? H`<div class="center"><button class="btn sm" data-act="dmOlder">عرض رسائل أقدم</button></div>` : ''}${T.msgs.length ? '' : H`<p class="muted small center" id="dm-empty" style="margin:30px 0">لا رسائل بعد. ابدأ المحادثة بتحية 👋</p>`}${parts}`;
+  const sup = isSupport(T.thread.other);
+  return H`<p class="dm-note">${sup ? 'هذه محادثة الدعم مع المالك: اكتب مشكلتك أو اقتراحك أو شكواك بوضوح.' : 'محادثة خاصة بينكما. لا يطّلع الطاقم على رسالة إلا إذا أبلغ أحدكما عنها.'}</p>${T.more ? H`<div class="center"><button class="btn sm" data-act="dmOlder">عرض رسائل أقدم</button></div>` : ''}${T.msgs.length ? '' : H`<p class="muted small center" id="dm-empty" style="margin:30px 0">${sup ? 'لا رسائل بعد. اشرح ما تريد وسنرد عليك. 👋' : 'لا رسائل بعد. ابدأ المحادثة بتحية 👋'}</p>`}${parts}`;
 }
 const dmSig = t => [t.blocked_by_me, t.can_send, dmOn()].join('|');
+const DM_EMO = ['😀', '😂', '🥹', '😍', '😎', '🤔', '😭', '😡', '👍', '👎', '🙏', '❤️', '🔥', '🎉', '👏', '💯', '✅', '❌', '⭐', '📚'];
 function dmComposer(T) {
   const t = T.thread;
   if (!dmOn()) return H`<div class="alert warn">المراسلة متوقفة حالياً من إدارة الموقع.</div>`;
   if (t.blocked_by_me) return H`<div class="alert info row wrap-r"><span class="grow">حظرت هذا العضو، فلا يمكنك مراسلته.</span><button class="btn sm" data-act="dmBlock">إلغاء الحظر</button></div>`;
   if (!t.can_send) return H`<div class="alert info">لا يمكنك مراسلة هذا العضو.</div>`;
-  return H`<form class="dm-comp" data-form="dmSend" autocomplete="off"><textarea name="body" rows="1" maxlength="2000" placeholder="اكتب رسالة…" aria-label="رسالتك" required></textarea><button class="btn primary" type="submit">إرسال</button></form>`;
+  const sup = isSupport(t.other) && me.role !== 'owner';
+  return H`${sup && !T.msgs.length ? H`<div class="dm-quick" aria-label="اقتراحات سريعة"><button type="button" data-act="dmQuick" data-t="مشكلة في الموقع: ">🐞 مشكلة</button><button type="button" data-act="dmQuick" data-t="اقتراح: ">💡 اقتراح</button><button type="button" data-act="dmQuick" data-t="شكوى: ">📢 شكوى</button></div>` : ''}
+    <div class="dm-reply" id="dm-reply" hidden></div>
+    <div class="dm-emo" id="dm-emo" hidden>${DM_EMO.map(e => H`<button type="button" data-act="dmEmo" data-e="${e}" aria-label="${e}">${e}</button>`)}</div>
+    <form class="dm-comp" data-form="dmSend" autocomplete="off"><button type="button" class="icon-btn dm-emob" data-act="dmEmoji" aria-label="إيموجي">🙂</button><textarea name="body" rows="1" maxlength="2000" placeholder="${sup ? 'اكتب رسالتك للدعم…' : 'اكتب رسالة…'}" aria-label="رسالتك" required enterkeyhint="send"></textarea><button class="btn primary" type="submit">إرسال</button></form>`;
 }
-const dmNear = () => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 170;
-const dmScrollEnd = () => { window.scrollTo(0, document.documentElement.scrollHeight); const p = $('#dm-pill'); if (p) p.hidden = true; };
+// التمرير يكون داخل صندوق الرسائل نفسه (لا الصفحة)، فلا تتأثر المحادثة بظهور لوحة المفاتيح
+const dmNear = () => { const b = $('#dm-box'); return !b || b.scrollHeight - b.scrollTop - b.clientHeight < 170; };
+const dmScrollEnd = () => { const b = $('#dm-box'); if (b) b.scrollTop = b.scrollHeight; const p = $('#dm-pill'); if (p) p.hidden = true; };
 function autosize(ta) { ta.style.height = 'auto'; ta.style.height = Math.min(140, ta.scrollHeight + 2) + 'px'; }
+const draftKey = id => 'mw_dmdraft_' + id;
+const saveDraft = (id, v) => { try { v ? localStorage.setItem(draftKey(id), v) : localStorage.removeItem(draftKey(id)); } catch { } };
+const loadDraft = id => { try { return localStorage.getItem(draftKey(id)) || ''; } catch { return ''; } };
 
 route('/messages/:id', async ctx => {
   if (!UUID_RE.test(ctx.params.id)) throw mkErr('رابط غير صالح.', 'BAD_ID');
   const d = await rpc('dm_messages', { p_thread: ctx.params.id, p_limit: 40 });
-  const T = dmT = { id: ctx.params.id, thread: d.thread, msgs: d.messages.slice(), more: d.has_more, last: d.last_seq, ctx, n: 0, busy: false };
+  const T = dmT = { id: ctx.params.id, thread: d.thread, msgs: d.messages.slice(), more: d.has_more, last: d.last_seq, ctx, n: 0, busy: false, reply: null, stick: true };
   const o = d.thread.other;
   ctx.title(o.name); setUnreadDm(d.unread);
   document.body.classList.add('chatting');
-  if (!ctx.show(H`<div class="dm-wrap"><div class="dm-head"><a class="icon-btn" href="#/messages" aria-label="رجوع إلى الرسائل">${ic('chevR')}</a>
-      <a class="row grow" href="#/user/${o.username}" style="min-width:0">${avatar(o)}<b class="dm-name">${o.name}</b>${o.role ? H`<span class="chip">${ROLE_AR[o.role]}</span>` : ''}</a>
+  if (!ctx.show(H`<div class="dm-wrap" id="dm-wrap"><div class="dm-head"><a class="icon-btn" href="#/messages" aria-label="رجوع إلى الرسائل">${ic('chevR')}</a>
+      <a class="row grow" href="#/user/${o.username}" style="min-width:0">${avatar(o)}<div style="min-width:0"><b class="dm-name">${o.name}</b>${isSupport(o) ? H`<div class="tiny faint">حساب الدعم الرسمي</div>` : ''}</div>${isSupport(o) ? H`<span class="chip on">الدعم</span>` : o.role ? H`<span class="chip">${ROLE_AR[o.role]}</span>` : ''}</a>
       <button class="icon-btn" data-act="dmMenu" aria-label="خيارات المحادثة">${ic('more')}</button></div>
     <div class="dm-box" id="dm-box" role="log" aria-live="polite">${dmBox(T)}</div>
     <div class="dm-foot"><button class="btn sm primary dm-pill" id="dm-pill" data-act="dmDown" hidden>رسائل جديدة ↓</button><div id="dm-comp">${dmComposer(T)}</div></div></div>`)) return;
+  const ta0 = $('#dm-comp textarea'); if (ta0) { const dr = loadDraft(T.id); if (dr) { ta0.value = dr; autosize(ta0); } }
   dmScrollEnd();
+  const wrap = $('#dm-wrap'), box = $('#dm-box');
+  // ربط الحاوية بالمنطقة المرئية فعلاً: عند ظهور لوحة المفاتيح تصغر ويبقى كل شيء ظاهراً ولا يُدفع للأعلى
+  const unbind = bindViewport(wrap, vv => { wrap.classList.toggle('kb', vv.height < window.innerHeight - 120); if (T.stick) requestAnimationFrame(dmScrollEnd); });
+  box.addEventListener('scroll', () => { T.stick = dmNear(); if (T.stick) { const p = $('#dm-pill'); if (p) p.hidden = true; } }, { passive: true });
+  const foc = e => { if (e.target.closest && e.target.closest('.dm-comp textarea')) { T.stick = true; setTimeout(dmScrollEnd, 120); setTimeout(dmScrollEnd, 420); window.scrollTo(0, 0); } };
+  document.addEventListener('focusin', foc);
   const iv = setInterval(() => dmPoll(T), 4000);
   const vis = () => { if (!document.hidden) dmPoll(T, true); };
-  const sc = () => { if (dmNear()) { const p = $('#dm-pill'); if (p) p.hidden = true; } };
-  document.addEventListener('visibilitychange', vis); window.addEventListener('scroll', sc, { passive: true });
-  onCleanup(() => { clearInterval(iv); document.removeEventListener('visibilitychange', vis); window.removeEventListener('scroll', sc); document.body.classList.remove('chatting'); if (dmT === T) dmT = null; });
+  document.addEventListener('visibilitychange', vis);
+  onCleanup(() => { clearInterval(iv); unbind(); document.removeEventListener('focusin', foc); document.removeEventListener('visibilitychange', vis); document.body.classList.remove('chatting'); if (dmT === T) dmT = null; });
 }, { auth: true });
 
 async function dmPoll(T, full) {
@@ -1710,20 +1848,26 @@ async function dmPoll(T, full) {
   T.busy = true;
   try {
     T.n++;
-    const r = (full || T.n % 5 === 0) ? await rpc('dm_messages', { p_thread: T.id, p_limit: 40 }) : await rpc('dm_messages', { p_thread: T.id, p_after: T.last, p_limit: 100 });
+    const r = (full || T.n % 3 === 0) ? await rpc('dm_messages', { p_thread: T.id, p_limit: 40 }) : await rpc('dm_messages', { p_thread: T.id, p_after: T.last, p_limit: 100 });
     if (T.ctx.live()) dmApply(T, r);
   } catch (e) { if (e && e.code === 'NOT_FOUND') { T.ctx.live() && go('#/messages'); } } finally { T.busy = false; }
 }
 function dmApply(T, r) {
   const sig0 = dmSig(T.thread); T.thread = r.thread; setUnreadDm(r.unread);
   const have = new Map(T.msgs.map(m => [m.id, m])); const fresh = []; let changed = false;
-  for (const m of r.messages) { const o = have.get(m.id); if (o) { if (o.deleted !== m.deleted) { o.deleted = m.deleted; o.body = m.body; changed = true; } } else if (m.seq > T.last) fresh.push(m); }
+  for (const m of r.messages) {
+    const o = have.get(m.id);
+    if (o) { if (o.deleted !== m.deleted || o.body !== m.body || !!o.edited !== !!m.edited || !!o.seen !== !!m.seen) { Object.assign(o, m); changed = true; } }
+    else if (m.seq > T.last) fresh.push(m);
+  }
+  // علامة «قُرئت»: كل رسائلي حتى آخر ما قرأه الطرف الآخر
+  const rd = +r.thread.other_read || 0; for (const m of T.msgs) if (m.mine && !m.seen && m.seq <= rd) { m.seen = true; changed = true; }
   if (r.last_seq > T.last) T.last = r.last_seq;
-  if (dmSig(T.thread) !== sig0) { const c = $('#dm-comp'); if (c) c.innerHTML = String(dmComposer(T)); }
+  if (dmSig(T.thread) !== sig0) { const c = $('#dm-comp'); if (c) { const ta = $('textarea', c), v = ta ? ta.value : ''; c.innerHTML = String(dmComposer(T)); const n = $('textarea', c); if (n && v) { n.value = v; autosize(n); } dmReplyBar(T); } }
   if (changed) dmRepaint(T);
   if (fresh.length) dmAppend(T, fresh);
 }
-function dmRepaint(T) { const box = $('#dm-box'); if (!box) return; const y = window.scrollY, near = dmNear(); box.innerHTML = String(dmBox(T)); if (near) dmScrollEnd(); else window.scrollTo(0, y); }
+function dmRepaint(T) { const box = $('#dm-box'); if (!box) return; const y = box.scrollTop, near = dmNear(); box.innerHTML = String(dmBox(T)); if (near) dmScrollEnd(); else box.scrollTop = y; }
 function dmAppend(T, list) {
   const box = $('#dm-box'); if (!box) return; const near = dmNear(); let mineNew = false;
   const em = $('#dm-empty'); if (em) em.remove();
@@ -1738,11 +1882,20 @@ function dmAppend(T, list) {
 }
 const m_last = T => T.msgs.length ? T.msgs[T.msgs.length - 1].seq : 0;
 
+// شريط «الرد على»
+function dmReplyBar(T) {
+  const b = $('#dm-reply'); if (!b) return;
+  if (!T.reply) { b.hidden = true; b.innerHTML = ''; return; }
+  const m = T.reply; b.hidden = false;
+  b.innerHTML = String(H`<div class="grow"><b>رد على ${m.mine ? 'نفسك' : T.thread.other.name}</b><div class="dm-rq">${m.body || ''}</div></div><button type="button" class="icon-btn" data-act="dmReplyX" aria-label="إلغاء الرد">${ic('x')}</button>`);
+}
 FORM.dmSend = async (f, v) => {
   const T = dmT; if (!T || !T.ctx.live()) return; const body = (v.body || '').trim(); if (!body) return;
-  const m = await rpc('dm_send', { p_thread: T.id, p_body: body });
+  const m = await rpc('dm_send', { p_thread: T.id, p_body: body, p_reply: T.reply ? T.reply.id : null });
   const ta = $('textarea', f); if (ta) { ta.value = ''; autosize(ta); }
-  dmAppend(T, [m]); dmScrollEnd(); if (ta) ta.focus();
+  saveDraft(T.id, ''); T.reply = null; dmReplyBar(T); const em = $('#dm-emo'); if (em) em.hidden = true;
+  const q = $('.dm-quick'); if (q) q.remove();
+  T.stick = true; dmAppend(T, [m]); dmScrollEnd(); if (ta) ta.focus();
 };
 document.addEventListener('keydown', e => {
   if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
@@ -1750,32 +1903,53 @@ document.addEventListener('keydown', e => {
   if (!window.matchMedia('(pointer: fine)').matches) return; // على الهاتف: Enter سطر جديد، والإرسال بالزر
   e.preventDefault(); ta.form.requestSubmit();
 });
-document.addEventListener('input', e => { const ta = e.target.closest && e.target.closest('form[data-form=dmSend] textarea'); if (ta) autosize(ta); });
+document.addEventListener('input', e => { const ta = e.target.closest && e.target.closest('form[data-form=dmSend] textarea'); if (ta) { autosize(ta); if (dmT) saveDraft(dmT.id, ta.value); } });
 
 ACT.dmDown = () => dmScrollEnd();
 ACT.dmSel = el => { const m = el.closest('.dm-m'), open = !m.classList.contains('sel'); $$('.dm-m.sel').forEach(x => x.classList.remove('sel')); if (open) m.classList.add('sel'); };
 const dmMsg = el => { const T = dmT; const id = el.closest('.dm-m').dataset.mid; return { T, m: T && T.msgs.find(x => x.id === id) }; };
 ACT.dmCopy = async el => { const { m } = dmMsg(el); if (!m) return; try { await navigator.clipboard.writeText(m.body || ''); toast('نُسخت الرسالة', 'ok'); } catch { toast('تعذّر النسخ', 'bad'); } };
+ACT.dmReplyTo = el => {
+  const { T, m } = dmMsg(el); if (!m || !T.thread.can_send) return;
+  T.reply = { id: m.id, mine: m.mine, body: (m.body || '').slice(0, 140) }; $$('.dm-m.sel').forEach(x => x.classList.remove('sel')); dmReplyBar(T);
+  const ta = $('#dm-comp textarea'); if (ta) ta.focus();
+};
+ACT.dmReplyX = () => { const T = dmT; if (!T) return; T.reply = null; dmReplyBar(T); };
+ACT.dmJump = el => {
+  const t = $('.dm-m[data-mid="' + el.dataset.rid + '"]'); if (!t) return toast('الرسالة الأصلية أقدم من المعروض. اضغط «عرض رسائل أقدم».');
+  t.scrollIntoView({ block: 'center', behavior: 'smooth' }); t.classList.add('flash'); setTimeout(() => t.classList.remove('flash'), 1400);
+};
+ACT.dmEdit = async el => {
+  const { T, m } = dmMsg(el); if (!m) return;
+  const r = await askText('تعديل الرسالة', { label: 'نص الرسالة', min: 1, max: 2000, ok: 'حفظ', value: m.body || '', hint: 'يمكنك التعديل خلال 15 دقيقة من الإرسال، وتظهر كلمة «عُدّلت» للطرف الآخر.' }); if (!r) return;
+  const x = await rpc('dm_edit_message', { p_id: m.id, p_body: r.text }); m.body = x && x.body != null ? x.body : r.text; m.edited = true; dmRepaint(T); toast('تم التعديل', 'ok');
+};
 ACT.dmDel = async el => {
   const { T, m } = dmMsg(el); if (!m) return;
   if (!await confirmDlg('ستُحذف هذه الرسالة من المحادثة عند الطرفين، ويظهر مكانها أنها حُذفت.', { danger: true, ok: 'حذف الرسالة', title: 'حذف الرسالة' })) return;
   await rpc('dm_delete_message', { p_id: m.id }); m.deleted = true; m.body = null; dmRepaint(T); toast('حُذفت الرسالة', 'ok');
 };
 ACT.dmRep = el => { const { T, m } = dmMsg(el); if (!m) return; return reportDlg('message', m.id, 'رسالة من ' + T.thread.other.name); };
-ACT.dmOlder = async el => {
+ACT.dmQuick = el => { const ta = $('#dm-comp textarea'); if (!ta) return; ta.value = el.dataset.t; autosize(ta); ta.focus(); try { ta.setSelectionRange(ta.value.length, ta.value.length); } catch { } if (dmT) saveDraft(dmT.id, ta.value); };
+ACT.dmEmoji = () => { const e = $('#dm-emo'); if (e) { e.hidden = !e.hidden; const T = dmT; if (T && T.stick) setTimeout(dmScrollEnd, 60); } };
+ACT.dmEmo = el => {
+  const ta = $('#dm-comp textarea'); if (!ta) return; const s = ta.selectionStart == null ? ta.value.length : ta.selectionStart, e = ta.selectionEnd == null ? s : ta.selectionEnd;
+  ta.value = ta.value.slice(0, s) + el.dataset.e + ta.value.slice(e); const p = s + el.dataset.e.length; try { ta.setSelectionRange(p, p); } catch { } autosize(ta); if (dmT) saveDraft(dmT.id, ta.value);
+};
+ACT.dmOlder = async () => {
   const T = dmT; if (!T || !T.msgs.length) return;
   const r = await rpc('dm_messages', { p_thread: T.id, p_before: T.msgs[0].seq, p_limit: 40, p_mark: false });
   if (!T.ctx.live()) return;
-  const h0 = document.documentElement.scrollHeight, y = window.scrollY;
-  T.msgs = [...r.messages, ...T.msgs]; T.more = r.has_more; $('#dm-box').innerHTML = String(dmBox(T));
-  window.scrollTo(0, y + document.documentElement.scrollHeight - h0);
+  const box = $('#dm-box'), h0 = box.scrollHeight, y = box.scrollTop;
+  T.msgs = [...r.messages, ...T.msgs]; T.more = r.has_more; box.innerHTML = String(dmBox(T));
+  box.scrollTop = y + box.scrollHeight - h0;
 };
 ACT.dmMenu = () => {
-  const T = dmT; if (!T) return; const o = T.thread.other;
+  const T = dmT; if (!T) return; const o = T.thread.other, sup = isSupport(o);
   modal('خيارات المحادثة', H`<div class="col"><button class="btn" data-act="dmGo" data-href="#/user/${o.username}">${ic('user')} عرض الملف الشخصي</button>
     <button class="btn" data-act="dmClear">${ic('trash')} حذف المحادثة من عندي</button>
-    <button class="btn ${T.thread.blocked_by_me ? '' : 'bad'}" data-act="dmBlock">${ic('lock')} ${T.thread.blocked_by_me ? 'إلغاء حظر ' : 'حظر '}${o.name}</button></div>
-    <p class="hint" style="margin-top:12px">حذف المحادثة يخفيها عندك فقط. الحظر يمنع الطرفين من المراسلة حتى تلغيه.</p>`, [{ label: 'إغلاق', value: undefined }]);
+    ${sup ? '' : H`<button class="btn ${T.thread.blocked_by_me ? '' : 'bad'}" data-act="dmBlock">${ic('lock')} ${T.thread.blocked_by_me ? 'إلغاء حظر ' : 'حظر '}${o.name}</button>`}</div>
+    <p class="hint" style="margin-top:12px">${sup ? 'هذا حساب الدعم الرسمي للموقع: لا يمكن حظره أو الإبلاغ عنه، وهو مفتوح للجميع لتبليغ الأخطاء والشكاوى.' : 'حذف المحادثة يخفيها عندك فقط. الحظر يمنع الطرفين من المراسلة حتى تلغيه.'}</p>`, [{ label: 'إغلاق', value: undefined }]);
 };
 ACT.dmGo = el => { closeModal(); go(el.dataset.href); };
 ACT.dmClear = async () => {
@@ -1792,29 +1966,41 @@ ACT.dmBlock = async () => {
 
 // ---- 36_reels.js
 // ======================================================================
-//  ريلز (4.1): قصص مصوّرة من 4 إلى 5 صفحات ينشرها الأعضاء بأنفسهم.
-//  تُقلَّب بالسحب يميناً ويساراً (على طريقة المانجا: السحب لليمين = التالي).
+//  ريلز (4.2): قسمان — «مانجا سريعة» (صفحات تُقلَّب بالسحب) و«فيديوهات» قصيرة.
+//  الحدود (عدد الصفحات / مدة الفيديو) تتبع مستوى الحساب وتُضبط من إعدادات الموقع.
+//  الفيديو يُضغط داخل المتصفح قبل الرفع ليناسب الحصة المجانية (50 ميغابايت للملف).
 //  لا ذكاء اصطناعي هنا: الإشراف بالإبلاغ ثم إخفاء المراجعين.
 // ======================================================================
 const reelsEnabled = () => !(site && site.reels_enabled === false);
 const newUuid = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
 const reelUrl = p => publicUrl('reels', p);
-const reelCard = r => H`<a class="rcard" href="#/reel/${r.id}"><div class="rthumb">${r.thumb ? H`<img src="${reelUrl(r.thumb)}" alt="" loading="lazy" decoding="async" draggable="false">` : ''}<span class="rpg">${r.pages} صفحات</span>${r.status === 'hidden' ? H`<span class="rhid">مخفي</span>` : ''}</div>
-  <div class="rmeta"><b class="rt">${r.title}</b><div class="row rby">${avatar(r.author)}<span class="grow rn">${r.author.name}</span><span class="rlk">${ic('heart')} ${r.likes}</span></div></div></a>`;
+const videoUrl = p => publicUrl('reelvideos', p);
+const fmtClock = s => { s = Math.max(0, Math.round(+s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), r = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(r).padStart(2, '0'); };
+function durAr(s) {
+  s = Math.max(0, Math.round(+s || 0)); if (s < 60) return s + ' ثانية';
+  const m = Math.floor(s / 60), r = s % 60, mw = m === 1 ? 'دقيقة' : m === 2 ? 'دقيقتان' : m <= 10 ? m + ' دقائق' : m + ' دقيقة';
+  return mw + (r ? ' و' + r + ' ثانية' : '');
+}
+const RL_DEF = { pages: 5, video_sec: 180, video_mb: 45, per_day: 5, videos_per_day: 3, used_today: 0, videos_today: 0 };
+const RL = () => Object.assign({}, RL_DEF, (me && me.reel_limits) || {});
+const reelCard = r => { const vid = r.kind === 'video'; return H`<a class="rcard" href="#/reel/${r.id}"><div class="rthumb">${r.thumb ? H`<img src="${reelUrl(r.thumb)}" alt="" loading="lazy" decoding="async" draggable="false">` : ''}${vid ? H`<span class="rplay">${ic('play')}</span><span class="rpg">${fmtClock(r.seconds)}</span>` : H`<span class="rpg">${r.pages} صفحات</span>`}${r.status === 'hidden' ? H`<span class="rhid">مخفي</span>` : ''}</div>
+  <div class="rmeta"><b class="rt">${r.title}</b><div class="row rby">${avatar(r.author)}<span class="grow rn">${r.author.name}</span><span class="rlk" title="إعجابات">${ic('heart')} ${r.likes}</span><span class="rlk" title="تعليقات">${ic('chat')} ${r.comments || 0}</span></div></div></a>`; };
 
 // ---------- القائمة ----------
 route('/reels', async ctx => {
-  const mine = ctx.q.mine === '1', sort = ctx.q.sort === 'popular' ? 'popular' : 'new', page = Math.max(1, +ctx.q.page || 1);
+  const mine = ctx.q.mine === '1', sort = ctx.q.sort === 'popular' ? 'popular' : 'new', page = Math.max(1, +ctx.q.page || 1), kind = ctx.q.kind === 'video' ? 'video' : 'pages';
   if (mine && !me) return go('#/login?next=' + encodeURIComponent(location.hash));
   ctx.title(mine ? 'ريلاتي' : 'ريلز');
-  const d = await rpc('reel_list', { p_sort: sort, p_page: page, p_mine: mine });
-  const tab = (href, t, on) => H`<a class="chip ${on ? 'on' : ''}" href="${href}">${t}</a>`;
-  ctx.show(H`<div class="page"><div class="wrap"><div class="dash-top"><h1>${mine ? 'ريلاتي' : 'ريلز'}</h1>${d.can_post ? H`<a class="btn primary" href="#/reels/new">${ic('plus')} ريل جديد</a>` : ''}</div>
-    <p class="muted small" style="margin:6px 0 14px">قصص مصوّرة قصيرة من 4 إلى 5 صفحات. افتح أي ريل واسحب يميناً ويساراً للتقليب.</p>
-    <div class="row wrap-r" style="gap:8px;margin-bottom:14px">${tab('#/reels', 'الأحدث', !mine && sort === 'new')}${tab('#/reels?sort=popular', 'الأكثر إعجاباً', !mine && sort === 'popular')}${me ? tab('#/reels?mine=1', 'ريلاتي', mine) : ''}</div>
+  const d = await rpc('reel_list', { p_sort: sort, p_page: page, p_mine: mine, p_kind: kind });
+  const isV = kind === 'video', lim = me ? RL() : null;
+  const chip = (q, t, on) => H`<a class="chip ${on ? 'on' : ''}" href="#/reels${qs(q)}">${t}</a>`;
+  ctx.show(H`<div class="page"><div class="wrap"><div class="dash-top"><h1>${mine ? 'ريلاتي' : 'ريلز'}</h1>${d.can_post ? H`<a class="btn primary" href="#/reels/new?kind=${kind}">${ic('plus')} ${isV ? 'فيديو جديد' : 'مانجا سريعة جديدة'}</a>` : ''}</div>
+    <div class="rtabs" role="tablist" aria-label="أقسام الريلز"><a role="tab" aria-selected="${!isV}" class="${!isV ? 'on' : ''}" href="#/reels${qs({ kind: 'pages', mine: mine ? 1 : '' })}">${ic('reel')} مانجا سريعة</a><a role="tab" aria-selected="${isV}" class="${isV ? 'on' : ''}" href="#/reels${qs({ kind: 'video', mine: mine ? 1 : '' })}">${ic('play')} فيديوهات</a></div>
+    <p class="muted small" style="margin:6px 0 14px">${isV ? 'فيديوهات قصيرة ينشرها الأعضاء. اضغط على أي فيديو لمشاهدته والتعليق عليه.' : 'قصص مصوّرة قصيرة. افتح أي واحدة واسحب يميناً ويساراً للتقليب.'}${d.can_post && lim ? (isV ? ' أقصى مدة لحسابك: ' + durAr(lim.video_sec) + '.' : ' أقصى عدد صفحات لحسابك: ' + lim.pages + '.') : ''}</p>
+    <div class="row wrap-r" style="gap:8px;margin-bottom:14px">${chip({ kind, sort: '' }, 'الأحدث', !mine && sort === 'new')}${chip({ kind, sort: 'popular' }, 'الأكثر إعجاباً', !mine && sort === 'popular')}${me ? chip({ kind, mine: 1 }, 'ريلاتي', mine) : ''}</div>
     ${d.enabled === false ? empty('الريلز متوقفة حالياً', 'أوقفتها إدارة الموقع مؤقتاً.')
       : d.items.length ? H`<div class="rgrid">${d.items.map(reelCard)}</div>${pager(page, d.total, 24, 'reelPage')}`
-        : empty(mine ? 'لم تنشر أي ريل بعد' : 'لا توجد ريلز بعد', mine || d.can_post ? 'انشر أول ريل لك من 4 إلى 5 صور.' : 'سيظهر هنا ما ينشره الأعضاء.', d.can_post ? H`<a class="btn primary" href="#/reels/new">انشر ريلاً</a>` : '')}
+        : empty(mine ? (isV ? 'لم تنشر أي فيديو بعد' : 'لم تنشر أي مانجا سريعة بعد') : (isV ? 'لا توجد فيديوهات بعد' : 'لا توجد مانجا سريعة بعد'), d.can_post ? (isV ? 'انشر أول فيديو لك.' : 'انشر أول مانجا سريعة لك من صفحات مصوّرة.') : 'سيظهر هنا ما ينشره الأعضاء.', d.can_post ? H`<a class="btn primary" href="#/reels/new?kind=${kind}">${isV ? 'انشر فيديو' : 'انشر مانجا سريعة'}</a>` : '')}
   </div></div>`);
 });
 ACT.reelPage = el => { const { q } = parseHash(); q.page = el.dataset.page; go('#/reels' + qs(q)); };
@@ -1836,43 +2022,154 @@ async function loadProfileReels(ctx, uid) {
   } catch { }
 }
 
+// ---------- معالجة الفيديو داخل المتصفح ----------
+const VID_OK = /^video\/(mp4|webm)$/i;
+function canvasBlob(cv, q) {
+  return new Promise(res => cv.toBlob(b => { if (b && b.type === 'image/webp') return res({ blob: b, ext: 'webp' }); cv.toBlob(b2 => res(b2 ? { blob: b2, ext: 'jpg' } : null), 'image/jpeg', q); }, 'image/webp', q));
+}
+// يقرأ مدة الفيديو وأبعاده ويصنع صورة غلاف. الفشل = ملف غير قابل للتشغيل هنا.
+function readVideo(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file), v = document.createElement('video'); let done = false;
+    v.preload = 'auto'; v.muted = true; v.playsInline = true; v.setAttribute('playsinline', '');
+    const end = (err, val) => { if (done) return; done = true; clearTimeout(tm); v.removeAttribute('src'); v.load(); if (err) { URL.revokeObjectURL(url); reject(err); } else resolve(val); };
+    const bad = () => end(mkErr('تعذّر قراءة هذا الفيديو. جرّب ملفاً بصيغة MP4 أو MOV عادية.', 'BAD_VIDEO'));
+    const tm = setTimeout(bad, 20000);
+    v.onerror = bad;
+    const poster = async () => {
+      try {
+        const w = v.videoWidth, h = v.videoHeight, dur = v.duration;
+        if (!w || !h || !isFinite(dur) || dur <= 0) return bad();
+        const t = Math.min(1, dur / 3);
+        await new Promise(r => { v.onseeked = r; v.currentTime = t; setTimeout(r, 2500); });
+        const sc = Math.min(1, 720 / Math.max(w, h) * (w > h ? 1.6 : 1)), cw = Math.max(2, Math.round(w * sc)), ch = Math.max(2, Math.round(h * sc));
+        const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch; const cx = cv.getContext('2d');
+        cx.fillStyle = '#0d1230'; cx.fillRect(0, 0, cw, ch);
+        try { cx.drawImage(v, 0, 0, cw, ch); } catch { }
+        const px = cx.getImageData(Math.floor(cw / 2), Math.floor(ch / 2), 1, 1).data; // إن بقيت الصورة فارغة نضع غلافاً بديلاً
+        if (!(px[0] + px[1] + px[2]) && !px[3] || (px[0] === 13 && px[1] === 18 && px[2] === 48)) {
+          const g = cx.createLinearGradient(0, 0, cw, ch); g.addColorStop(0, '#2a1b6e'); g.addColorStop(1, '#ff4fa3'); cx.fillStyle = g; cx.fillRect(0, 0, cw, ch);
+          cx.fillStyle = 'rgba(255,255,255,.9)'; cx.beginPath(); const s = Math.min(cw, ch) / 6; cx.moveTo(cw / 2 - s * .6, ch / 2 - s); cx.lineTo(cw / 2 + s, ch / 2); cx.lineTo(cw / 2 - s * .6, ch / 2 + s); cx.fill();
+        }
+        const pb = await canvasBlob(cv, .8); cv.width = cv.height = 0;
+        if (!pb) return bad();
+        end(null, { url, dur, w, h, poster: { blob: pb.blob, ext: pb.ext, w: cw, h: ch, url: URL.createObjectURL(pb.blob) } });
+      } catch { bad(); }
+    };
+    v.onloadedmetadata = () => {
+      if (isFinite(v.duration) && v.duration > 0) return poster();
+      v.ontimeupdate = () => { v.ontimeupdate = null; v.currentTime = 0; poster(); }; v.currentTime = 1e7; // ملفات بلا مدة معلنة
+    };
+    v.src = url;
+  });
+}
+function pickRecMime() {
+  if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) return null;
+  for (const t of ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']) { try { if (MediaRecorder.isTypeSupported(t)) return t; } catch { } }
+  return null;
+}
+// يعيد ترميز الفيديو بالزمن الحقيقي (تشغيل ثم تسجيل) بمعدل بت يناسب الحجم الأقصى.
+// job.cancel() يوقفه. يستدعى من داخل ضغطة المستخدم حتى يسمح المتصفح بالتشغيل.
+function transcodeVideo(file, { dur, maxBytes, onProgress, factor = 1, early = true }, job) {
+  return new Promise((resolve, reject) => {
+    const mime = pickRecMime(); if (!mime) return reject(mkErr('متصفحك لا يدعم ضغط الفيديو. اختر ملفاً أصغر من ' + Math.round(maxBytes / 1e6) + ' ميغابايت بصيغة MP4 أو WebM.', 'NO_REC'));
+    const url = URL.createObjectURL(file), v = document.createElement('video'), chunks = [];
+    let ac = null, rec = null, raf = 0, wl = null, stalled = null, finished = false, last = 0, lastAt = Date.now(), got = 0;
+    v.src = url; v.preload = 'auto'; v.playsInline = true; v.setAttribute('playsinline', ''); v.style.cssText = 'position:fixed;left:-99px;top:0;width:2px;height:2px;opacity:0;pointer-events:none';
+    document.body.appendChild(v);
+    let adst = null; // الصوت عبر WebAudio (لا يُسمع أثناء الضغط). يُنشأ هنا داخل ضغطة المستخدم لأن iOS لا يسمح به لاحقاً
+    try { const AC = window.AudioContext || window.webkitAudioContext; if (AC) { ac = new AC(); ac.resume().catch(() => { }); const src = ac.createMediaElementSource(v); adst = ac.createMediaStreamDestination(); src.connect(adst); } } catch { adst = null; }
+    try { const pp = v.play(); if (pp && pp.catch) pp.catch(() => { }); } catch { } // تفعيل التشغيل من الضغطة نفسها؛ نعيده للبداية عند جاهزية التسجيل
+    const clean = () => { finished = true; clearInterval(stalled); cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', vis); try { if (rec && rec.state !== 'inactive') rec.stop(); } catch { } try { v.pause(); } catch { } v.removeAttribute('src'); try { v.load(); } catch { } v.remove(); URL.revokeObjectURL(url); try { ac && ac.close(); } catch { } try { wl && wl.release(); } catch { } };
+    const fail = e => { if (finished) return; clean(); reject(e); };
+    job.cancel = () => fail(mkErr('أُلغي ضغط الفيديو.', 'ABORT'));
+    v.onerror = () => fail(mkErr('تعذّر تشغيل الفيديو لضغطه. جرّب ملفاً بصيغة MP4 عادية.', 'BAD_VIDEO'));
+    const vis = () => { if (finished || !rec) return; if (document.hidden) { try { v.pause(); rec.state === 'recording' && rec.pause(); } catch { } } else { try { rec.state === 'paused' && rec.resume(); v.play().catch(() => { }); } catch { } } };
+    v.onloadedmetadata = async () => {
+      try {
+        const sw = v.videoWidth, sh = v.videoHeight; if (!sw || !sh) throw mkErr('تعذّر قراءة أبعاد الفيديو.', 'BAD_VIDEO');
+        const budget = Math.floor(maxBytes * 8 * .88 / Math.max(dur, 1)), abps = 64000, vbps = Math.max(120000, Math.floor(Math.min(2500000, budget - abps) * factor));
+        const short = vbps >= 1400000 ? 720 : vbps >= 700000 ? 540 : vbps >= 300000 ? 360 : 240, sc = Math.min(1, short / Math.min(sw, sh)), ev = n => Math.max(2, Math.round(n / 2) * 2);
+        const cw = ev(sw * sc), ch = ev(sh * sc), cv = document.createElement('canvas'); cv.width = cw; cv.height = ch; const cx = cv.getContext('2d', { alpha: false });
+        cx.fillStyle = '#000'; cx.fillRect(0, 0, cw, ch);
+        v.pause(); await new Promise(r => { v.onseeked = r; v.currentTime = 0; setTimeout(r, 1500); }); v.onseeked = null; if (finished) return;
+        const tracks = cv.captureStream(30).getTracks();
+        if (adst) { try { await ac.resume(); } catch { } adst.stream.getAudioTracks().forEach(t => tracks.push(t)); }
+        rec = new MediaRecorder(new MediaStream(tracks), { mimeType: mime, videoBitsPerSecond: vbps, audioBitsPerSecond: abps });
+        rec.ondataavailable = e => { if (e.data && e.data.size) { chunks.push(e.data); got += e.data.size; } };
+        rec.onerror = () => fail(mkErr('تعذّر تسجيل الفيديو المضغوط.', 'REC'));
+        rec.onstop = () => {
+          if (finished) return; const mp4 = /mp4/.test(mime), blob = new Blob(chunks, { type: mp4 ? 'video/mp4' : 'video/webm' }); clean();
+          if (!blob.size) return reject(mkErr('خرج الفيديو المضغوط فارغاً. جرّب ملفاً آخر.', 'REC'));
+          resolve({ blob, ext: mp4 ? 'mp4' : 'webm', w: cw, h: ch });
+        };
+        const draw = () => { if (finished) return; try { cx.drawImage(v, 0, 0, cw, ch); } catch { } if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(draw); else raf = requestAnimationFrame(draw); };
+        document.addEventListener('visibilitychange', vis);
+        try { if (navigator.wakeLock) wl = await navigator.wakeLock.request('screen'); } catch { }
+        v.onended = () => { try { cx.drawImage(v, 0, 0, cw, ch); } catch { } setTimeout(() => { try { rec.state !== 'inactive' && rec.stop(); } catch { } }, 400); };
+        v.ontimeupdate = () => {
+          const fr = Math.min(1, v.currentTime / Math.max(dur, 1)); if (onProgress) onProgress(fr); if (v.currentTime !== last) { last = v.currentTime; lastAt = Date.now(); }
+          // المرمّز تجاوز الميزانية (محتوى معقّد): نكتشف ذلك مبكراً فنعيد بجودة أقل بدل انتظار النهاية
+          if (early && fr > .15 && fr < .95 && got / fr > maxBytes * .98 && !finished) { const e = mkErr('تجاوز الحجم المسموح أثناء الضغط.', 'OVERSHOOT'); e.ratio = got / fr / maxBytes; fail(e); }
+        };
+        stalled = setInterval(() => { if (!document.hidden && !v.paused && Date.now() - lastAt > 25000) fail(mkErr('توقف ضغط الفيديو. أبقِ الصفحة مفتوحة وأعد المحاولة، أو اختر ملفاً أصغر.', 'STALL')); if (Date.now() - lastAt > 120000) fail(mkErr('توقف ضغط الفيديو. أعد المحاولة.', 'STALL')); }, 3000);
+        draw(); rec.start(1000);
+        await v.play();
+      } catch (e) { fail(e && e.code ? e : mkErr('تعذّر بدء ضغط الفيديو. اضغط «نشر» مرة أخرى مباشرة بعد اختيار الملف.', 'PLAY')); }
+    };
+  });
+}
+
 // ---------- نشر ريل جديد ----------
 let RN = null; // حالة شاشة النشر
 route('/reels/new', async ctx => {
   ctx.title('ريل جديد');
   if (!reelsEnabled()) return ctx.show(H`<div class="page"><div class="wrap">${empty('الريلز متوقفة حالياً', 'أوقفتها إدارة الموقع مؤقتاً.', H`<a class="btn" href="#/">الرئيسية</a>`)}</div></div>`);
   if (!me.can_post_reels) return ctx.show(H`<div class="page"><div class="wrap">${empty('النشر غير متاح لك الآن', 'النشر في الريلز مقتصر حالياً على الناشرين.', me.role === 'user' ? H`<a class="btn primary" href="#/become-publisher">كيف أصبح ناشراً؟</a>` : H`<a class="btn" href="#/reels">رجوع</a>`)}</div></div>`);
-  RN = { pages: [], work: 0, publishing: false };
-  leaveGuard = () => RN && !RN.publishing && RN.pages.length > 0;
-  if (!ctx.show(H`<div class="page"><div class="wrap" style="max-width:760px"><a class="muted small" href="#/reels">← الريلز</a><h1 style="margin-top:6px">ريل جديد</h1>
+  const kind = ctx.q.kind === 'video' ? 'video' : 'pages', L = RL(), isV = kind === 'video';
+  RN = { kind, pages: [], work: 0, publishing: false, vid: null, job: null, lim: L };
+  leaveGuard = () => RN && !RN.publishing && (RN.pages.length > 0 || !!RN.vid);
+  const vLeft = Math.max(0, L.videos_per_day - L.videos_today);
+  if (!ctx.show(H`<div class="page"><div class="wrap" style="max-width:760px"><a class="muted small" href="#/reels?kind=${kind}">← الريلز</a><h1 style="margin-top:6px">${isV ? 'فيديو جديد' : 'مانجا سريعة جديدة'}</h1>
+    <div class="rtabs" style="margin-top:10px"><a class="${!isV ? 'on' : ''}" href="#/reels/new?kind=pages">${ic('reel')} مانجا سريعة</a><a class="${isV ? 'on' : ''}" href="#/reels/new?kind=video">${ic('play')} فيديو</a></div>
     <form class="panel" data-form="reelPub" autocomplete="off" style="margin-top:12px">
-      <div class="field"><label for="rt1">العنوان</label><input id="rt1" name="title" maxlength="80" required placeholder="عنوان قصير للريل"></div>
-      <div class="field"><label for="rc1">وصف (اختياري)</label><textarea id="rc1" name="caption" maxlength="300" rows="2" placeholder="سطر أو سطران عن الريل"></textarea></div>
-      <div class="lbl" style="margin:6px 0">صفحات الريل <span class="muted small" id="rcount"></span></div>
-      <label class="drop" id="rdrop" for="rpf" style="display:block">اضغط لاختيار الصور أو اسحبها هنا<br><span class="hint">من 4 إلى 5 صور. الصفحة الأولى هي الغلاف. يمكنك تغيير الترتيب بالأسهم.</span></label>
+      <div class="field"><label for="rt1">العنوان</label><input id="rt1" name="title" maxlength="80" required placeholder="${isV ? 'عنوان قصير للفيديو' : 'عنوان قصير للمانجا السريعة'}"></div>
+      <div class="field"><label for="rc1">وصف (اختياري)</label><textarea id="rc1" name="caption" maxlength="300" rows="2" placeholder="سطر أو سطران"></textarea></div>
+      ${isV ? H`<div class="lbl" style="margin:6px 0">الفيديو</div>
+        ${vLeft <= 0 ? H`<div class="alert warn small">وصلت للحد اليومي من الفيديوهات (${L.videos_per_day}). حاول بعد 24 ساعة من آخر فيديو نشرته.</div>` : ''}
+        <div id="rvbox"></div>
+        <input type="file" id="rvf" accept="video/mp4,video/webm,video/quicktime,video/*" style="display:none" data-file="reelvideo">`
+    : H`<div class="lbl" style="margin:6px 0">صفحات المانجا السريعة <span class="muted small" id="rcount"></span></div>
+      <label class="drop" id="rdrop" for="rpf" style="display:block">اضغط لاختيار الصور أو اسحبها هنا<br><span class="hint">من 4 إلى ${L.pages} صورة (حدّ حسابك). الصفحة الأولى هي الغلاف. يمكنك تغيير الترتيب بالأسهم.</span></label>
       <input type="file" id="rpf" accept="image/*" multiple style="display:none" data-file="reelpages">
-      <div class="pgs" id="rpgs"></div>
-      <div id="rprog" hidden style="margin:10px 0"><div class="row"><div class="bar"><i style="width:0"></i></div><span class="muted small" id="rprogt"></span></div></div>
-      <div class="row wrap-r" style="margin-top:12px"><button type="button" class="btn" data-act="reelPreview" id="rprev" disabled>${ic('play')} معاينة</button><button class="btn primary" type="submit" id="rsub" disabled>نشر الريل</button></div>
-      <p class="hint" style="margin-top:10px">تُصغَّر الصور تلقائياً. بالنشر تؤكد أن المحتوى لك ولا يخالف قواعد الموقع. يستطيع أي عضو الإبلاغ عن الريل ويستطيع المراجعون إخفاءه.</p>
+      <div class="pgs" id="rpgs"></div>`}
+      <div id="rprog" hidden style="margin:10px 0"><div class="row"><div class="bar"><i style="width:0"></i></div><span class="muted small" id="rprogt"></span></div><button type="button" class="btn sm" style="margin-top:8px" data-act="rvidCancel" id="rcancel" hidden>إلغاء</button></div>
+      <div class="row wrap-r" style="margin-top:12px">${isV ? '' : H`<button type="button" class="btn" data-act="reelPreview" id="rprev" disabled>${ic('play')} معاينة</button>`}<button class="btn primary" type="submit" id="rsub" disabled>${isV ? 'نشر الفيديو' : 'نشر المانجا السريعة'}</button></div>
+      <p class="hint" style="margin-top:10px">${isV ? `أقصى مدة لحسابك ${durAr(L.video_sec)}، والحجم النهائي حتى ${L.video_mb} ميغابايت (يُضغط الفيديو تلقائياً داخل المتصفح قبل الرفع). ` : 'تُصغَّر الصور تلقائياً. '}بالنشر تؤكد أن المحتوى لك ولا يخالف قواعد الموقع. يستطيع أي عضو الإبلاغ عنه ويستطيع المراجعون إخفاءه.</p>
     </form></div></div>`)) return;
-  paintReelPages();
-  const drop = $('#rdrop');
-  ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
-  ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
-  drop.addEventListener('drop', e => addReelFiles(e.dataTransfer.files));
-  onCleanup(() => { if (RN) RN.pages.forEach(p => URL.revokeObjectURL(p.url)); RN = null; });
+  if (isV) paintReelVideo(); else {
+    paintReelPages();
+    const drop = $('#rdrop');
+    ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+    ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+    drop.addEventListener('drop', e => addReelFiles(e.dataTransfer.files));
+  }
+  onCleanup(() => { const S = RN; RN = null; if (!S) return; S.pages.forEach(p => URL.revokeObjectURL(p.url)); if (S.vid) { URL.revokeObjectURL(S.vid.url); S.vid.poster && URL.revokeObjectURL(S.vid.poster.url); } if (S.job && S.job.cancel) S.job.cancel(); });
 }, { auth: true });
 
-document.addEventListener('change', e => { const el = e.target.closest('[data-file="reelpages"]'); if (!el || !el.files.length) return; const fl = Array.from(el.files); el.value = ''; addReelFiles(fl); });
+document.addEventListener('change', e => {
+  let el = e.target.closest('[data-file="reelpages"]'); if (el && el.files.length) { const fl = Array.from(el.files); el.value = ''; return addReelFiles(fl); }
+  el = e.target.closest('[data-file="reelvideo"]'); if (el && el.files.length) { const f = el.files[0]; el.value = ''; return pickReelVideo(f); }
+});
 const rcollator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 async function addReelFiles(files) {
-  const S = RN; if (!S || S.publishing) return;
+  const S = RN; if (!S || S.publishing || S.kind !== 'pages') return;
+  const MAXP = S.lim.pages;
   let fl = Array.from(files).filter(f => /^image\//.test(f.type || '')).sort((a, b) => rcollator.compare(a.name, b.name));
   if (!fl.length) return toast('اختر ملفات صور (JPG أو PNG أو WebP).', 'bad');
-  const room = 5 - S.pages.length - S.work;
-  if (room <= 0) return toast('الحد الأقصى 5 صور. احذف صورة لتضيف غيرها.', 'bad');
-  if (fl.length > room) { toast(`الحد الأقصى 5 صور؛ أُضيف أول ${room} فقط.`, 'bad'); fl = fl.slice(0, room); }
+  const room = MAXP - S.pages.length - S.work;
+  if (room <= 0) return toast(`الحد الأقصى ${MAXP} صورة لحسابك. احذف صورة لتضيف غيرها.`, 'bad');
+  if (fl.length > room) { toast(`الحد الأقصى ${MAXP} صورة؛ أُضيف أول ${room} فقط.`, 'bad'); fl = fl.slice(0, room); }
   S.work += fl.length; paintReelPages();
   for (const f of fl) {
     try {
@@ -1884,11 +2181,11 @@ async function addReelFiles(files) {
   }
 }
 function paintReelPages() {
-  const S = RN, box = $('#rpgs'); if (!S || !box) return; const n = S.pages.length;
+  const S = RN, box = $('#rpgs'); if (!S || !box) return; const n = S.pages.length, MAXP = S.lim.pages;
   box.innerHTML = String(H`${S.pages.map((p, i) => H`<div class="pgt" data-key="${p.key}"><div class="img" style="background-image:url('${p.url}')"></div><span class="no">${i + 1}</span>
     <div class="ctl"><button type="button" data-act="rpUp" aria-label="تقديم" ${i === 0 ? 'disabled' : ''}>${ic('chevR')}</button><button type="button" class="x" data-act="rpDel" aria-label="حذف الصورة">${ic('trash')}</button><button type="button" data-act="rpDown" aria-label="تأخير" ${i === n - 1 ? 'disabled' : ''}>${ic('chevL')}</button></div></div>`)}${S.work > 0 ? H`<div class="pgt"><div class="img">جارٍ التجهيز…</div></div>` : ''}`);
-  const total = n, okN = total >= 4 && total <= 5 && S.work === 0;
-  const c = $('#rcount'); if (c) c.textContent = `(${total} من 5)` + (total < 4 ? ' — أضف ' + (4 - total) + ' على الأقل' : '');
+  const total = n, okN = total >= 4 && total <= MAXP && S.work === 0;
+  const c = $('#rcount'); if (c) c.textContent = `(${total} من ${MAXP})` + (total < 4 ? ' — أضف ' + (4 - total) + ' على الأقل' : '');
   const sub = $('#rsub'), pv = $('#rprev'); if (sub) sub.disabled = !okN || S.publishing; if (pv) pv.disabled = total < 1 || S.work > 0;
 }
 const rpIdx = el => RN.pages.findIndex(p => p.key === el.closest('.pgt').dataset.key);
@@ -1898,30 +2195,98 @@ ACT.rpDel = el => { const i = rpIdx(el); if (i < 0) return; URL.revokeObjectURL(
 ACT.reelPreview = () => {
   if (!RN || !RN.pages.length) return;
   const pv = reelViewerHtml(RN.pages.map(p => ({ src: p.url })), 'pv');
-  modal('معاينة الريل', H`<div class="rv-pv" id="rv-pv">${pv}</div><p class="hint" style="margin-top:8px">هكذا سيراه الأعضاء: اسحب يميناً ويساراً أو اضغط الأسهم.</p>`, [{ label: 'إغلاق', value: undefined }]);
+  modal('معاينة', H`<div class="rv-pv" id="rv-pv">${pv}</div><p class="hint" style="margin-top:8px">هكذا سيراها الأعضاء: اسحب يميناً ويساراً أو اضغط الأسهم.</p>`, [{ label: 'إغلاق', value: undefined }]);
   mountReelViewer($('#rv-pv'), { n: RN.pages.length, inModal: true });
 };
+
+// ----- قسم الفيديو في شاشة النشر -----
+async function pickReelVideo(f) {
+  const S = RN; if (!S || S.publishing || S.kind !== 'video') return;
+  const L = S.lim, capB = L.video_mb * 1e6;
+  if (!/^video\//i.test(f.type || '') && !/\.(mp4|mov|m4v|webm|3gp)$/i.test(f.name || '')) return toast('اختر ملف فيديو (MP4 أو MOV أو WebM).', 'bad');
+  if (f.size > 3e9) return toast('الملف كبير جداً (أكثر من 3 غيغابايت).', 'bad');
+  if (S.vid) { URL.revokeObjectURL(S.vid.url); S.vid.poster && URL.revokeObjectURL(S.vid.poster.url); S.vid = null; }
+  S.work = 1; paintReelVideo();
+  try {
+    const m = await readVideo(f); if (RN !== S) { URL.revokeObjectURL(m.url); return; }
+    const pass = VID_OK.test(f.type || '') && f.size <= capB;
+    const err = m.dur > L.video_sec + 1 ? `مدة الفيديو ${durAr(m.dur)} وأقصى مدة لحسابك ${durAr(L.video_sec)}. قصّه ثم اختره من جديد.` : (!pass && !pickRecMime()) ? `حجم الفيديو ${(f.size / 1e6).toFixed(0)} ميغابايت وأقصى حجم ${L.video_mb}. متصفحك لا يدعم الضغط التلقائي؛ اختر ملفاً أصغر.` : '';
+    S.vid = { file: f, url: m.url, dur: m.dur, w: m.w, h: m.h, poster: m.poster, pass, err, ext: /webm/i.test(f.type) ? 'webm' : 'mp4' };
+  } catch (e) { toast(e.message || 'تعذّر قراءة الفيديو.', 'bad'); }
+  S.work = 0; if (RN === S) paintReelVideo();
+}
+function paintReelVideo() {
+  const S = RN, box = $('#rvbox'); if (!S || !box) return; const V = S.vid, L = S.lim;
+  if (S.work) box.innerHTML = String(H`<div class="drop" style="display:block">جارٍ قراءة الفيديو…</div>`);
+  else if (!V) box.innerHTML = String(H`<label class="drop" for="rvf" style="display:block">اضغط لاختيار فيديو من جهازك<br><span class="hint">حتى ${durAr(L.video_sec)}. الفيديو الأكبر من ${L.video_mb} ميغابايت يُضغط تلقائياً قبل الرفع.</span></label>`);
+  else box.innerHTML = String(H`<div class="vpick"><video src="${V.url}" poster="${V.poster.url}" controls playsinline preload="metadata" muted></video>
+    <div class="vinfo"><b>${V.file.name}</b><div class="muted small">المدة ${fmtClock(V.dur)} · الحجم ${(V.file.size / 1e6).toFixed(1)} ميغابايت · ${V.w}×${V.h}</div>
+      ${V.err ? H`<div class="alert bad small" style="margin-top:6px">${V.err}</div>` : V.pass ? H`<div class="alert info small" style="margin-top:6px">جاهز للرفع كما هو.</div>`
+        : H`<div class="alert warn small" style="margin-top:6px">سيُضغط الفيديو قبل الرفع (يستغرق نحو ${durAr(V.dur)}). أبقِ هذه الصفحة مفتوحة أثناء ذلك ولا تنتقل لتطبيق آخر.</div>`}
+      <div class="row wrap-r" style="margin-top:8px"><label class="btn sm" for="rvf">تغيير الفيديو</label><button type="button" class="btn sm ghost" data-act="rvidDel">إزالة</button></div></div></div>`);
+  const sub = $('#rsub'); if (sub) sub.disabled = !V || !!V.err || !!S.work || S.publishing || S.lim.videos_today >= S.lim.videos_per_day;
+}
+ACT.rvidDel = () => { const S = RN; if (!S || !S.vid || S.publishing) return; URL.revokeObjectURL(S.vid.url); URL.revokeObjectURL(S.vid.poster.url); S.vid = null; paintReelVideo(); };
+ACT.rvidCancel = () => { const S = RN; if (S && S.job && S.job.cancel) S.job.cancel(); };
+
 FORM.reelPub = async (f, v) => {
   const S = RN; if (!S || S.publishing) return;
-  const title = (v.title || '').trim(); if (title.length < 2) throw mkErr('اكتب عنواناً للريل (حرفان على الأقل).', 'BAD_TITLE');
-  if (S.pages.length < 4 || S.pages.length > 5) throw mkErr('الريل يتكوّن من 4 إلى 5 صور.', 'BAD_PAGES');
-  S.publishing = true; paintReelPages();
-  const id = newUuid(), up = [], bar = $('#rprog'), fill = $('#rprog .bar i'), tx = $('#rprogt'); if (bar) bar.hidden = false;
-  try {
-    for (let i = 0; i < S.pages.length; i++) {
-      const p = S.pages[i], path = `${me.id}/${id}-${i + 1}.${p.ext}`;
-      if (tx) tx.textContent = `رفع الصورة ${i + 1} من ${S.pages.length}`;
-      await uploadRetry('reels', path, p.blob, fr => { if (fill) fill.style.width = Math.round(((i + fr) / S.pages.length) * 100) + '%'; });
-      up.push({ path, w: p.w, h: p.h, bytes: p.blob.size });
+  const title = (v.title || '').trim(); if (title.length < 2) throw mkErr('اكتب عنواناً (حرفان على الأقل).', 'BAD_TITLE');
+  const id = newUuid(), bar = $('#rprog'), fill = $('#rprog .bar i'), tx = $('#rprogt'), cbtn = $('#rcancel');
+  const prog = (t, fr) => { if (tx && t != null) tx.textContent = t; if (fill && fr != null) fill.style.width = Math.max(0, Math.min(100, Math.round(fr * 100))) + '%'; };
+  if (S.kind === 'video') {
+    const V = S.vid; if (!V || V.err) throw mkErr('اختر فيديو صالحاً أولاً.', 'BAD_VIDEO');
+    S.publishing = true; paintReelVideo(); if (bar) bar.hidden = false;
+    const upV = [], upI = [];
+    try {
+      let out, factor = 1; const cap = S.lim.video_mb * 1e6;
+      if (V.pass) out = { blob: V.file, ext: V.ext, w: V.w, h: V.h };
+      else {
+        // حتى 3 محاولات: إن خرج الفيديو أكبر من الحد (يحدث مع المحتوى المعقّد) نعيد الضغط بميزانية أقل تلقائياً
+        for (let at = 0; at < 3; at++) {
+          const tag = at ? ` — محاولة ${at + 1}` : '';
+          S.job = {}; if (cbtn) cbtn.hidden = false; prog(`جارٍ ضغط الفيديو… لا تغلق الصفحة (0%)${tag}`, 0);
+          try { out = await transcodeVideo(V.file, { dur: V.dur, maxBytes: cap, factor, early: at < 2, onProgress: fr => prog(`جارٍ ضغط الفيديو… لا تغلق الصفحة (${Math.round(fr * 100)}%)${tag}`, fr * .5) }, S.job); }
+          catch (e) { if (e && e.code === 'OVERSHOOT' && at < 2) { factor *= Math.min(.8, .85 / Math.max(e.ratio || 1, 1)); out = null; continue; } throw e; }
+          if (out.blob.size <= cap || at === 2) break;
+          factor *= Math.min(.8, cap * .85 / out.blob.size); out = null;
+        }
+        if (cbtn) cbtn.hidden = true; S.job = null;
+      }
+      if (!out || out.blob.size > cap) throw mkErr(`الفيديو ما زال أكبر من ${S.lim.video_mb} ميغابايت بعد الضغط. اختر فيديو أقصر.`, 'TOO_BIG');
+      const vmime = out.ext === 'mp4' ? 'video/mp4' : 'video/webm', vblob = new Blob([out.blob], { type: vmime });
+      const ppath = `${me.id}/${id}-poster.${V.poster.ext}`, vpath = `${me.id}/${id}-video.${out.ext}`, base = V.pass ? 0 : .5;
+      prog('جارٍ رفع صورة الغلاف…', base);
+      await uploadRetry('reels', ppath, V.poster.blob); upI.push(ppath);
+      prog('جارٍ رفع الفيديو… (0%)', base);
+      await uploadRetry('reelvideos', vpath, vblob, fr => prog(`جارٍ رفع الفيديو… (${Math.round(fr * 100)}%)`, base + fr * (1 - base)), 2); upV.push(vpath);
+      prog('جارٍ النشر…', 1);
+      await rpc('reel_publish', { p: { id, kind: 'video', title, caption: (v.caption || '').trim(), pages: [{ path: ppath, w: V.poster.w, h: V.poster.h, bytes: V.poster.blob.size }], video: { path: vpath, seconds: Math.round(V.dur), mime: vmime } } });
+    } catch (e) {
+      S.publishing = false; S.job = null; if (bar) bar.hidden = true; if (cbtn) cbtn.hidden = true; if (RN === S) paintReelVideo();
+      storageRemove('reels', upI); storageRemove('reelvideos', upV);
+      if (e && e.code === 'ABORT') toast('أُلغي ضغط الفيديو.');
+      throw e;
     }
-    if (fill) fill.style.width = '100%'; if (tx) tx.textContent = 'جارٍ النشر…';
-    await rpc('reel_publish', { p: { id, title, caption: (v.caption || '').trim(), pages: up } });
-  } catch (e) {
-    S.publishing = false; if (bar) bar.hidden = true; paintReelPages();
-    storageRemove('reels', up.map(x => x.path)); // لا نترك ملفات يتيمة
-    throw e;
+  } else {
+    const MAXP = S.lim.pages; if (S.pages.length < 4 || S.pages.length > MAXP) throw mkErr(`المانجا السريعة من 4 إلى ${MAXP} صورة.`, 'BAD_PAGES');
+    S.publishing = true; paintReelPages(); const up = []; if (bar) bar.hidden = false;
+    try {
+      for (let i = 0; i < S.pages.length; i++) {
+        const p = S.pages[i], path = `${me.id}/${id}-${i + 1}.${p.ext}`;
+        prog(`رفع الصورة ${i + 1} من ${S.pages.length}`);
+        await uploadRetry('reels', path, p.blob, fr => prog(null, (i + fr) / S.pages.length));
+        up.push({ path, w: p.w, h: p.h, bytes: p.blob.size });
+      }
+      prog('جارٍ النشر…', 1);
+      await rpc('reel_publish', { p: { id, kind: 'pages', title, caption: (v.caption || '').trim(), pages: up } });
+    } catch (e) {
+      S.publishing = false; if (bar) bar.hidden = true; paintReelPages();
+      storageRemove('reels', up.map(x => x.path)); // لا نترك ملفات يتيمة
+      throw e;
+    }
   }
-  leaveGuard = null; toast('نُشر الريل', 'ok'); go('#/reel/' + id);
+  leaveGuard = null; toast('تم النشر', 'ok'); go('#/reel/' + id);
 };
 
 // ---------- المشاهدة ----------
@@ -1929,7 +2294,7 @@ FORM.reelPub = async (f, v) => {
 function reelViewerHtml(pages, tag) {
   const N = pages.length;
   return H`<div class="rv-in" data-rv="${tag}"><div class="rv-seg">${pages.map((_, k) => H`<i data-k="${k}"></i>`)}</div>
-    <div class="rv-stage" tabindex="0" aria-roledescription="معرض صور" aria-label="صفحات الريل">${pages.map((p, k) => H`<div class="rv-sl" data-k="${k}" ${k < 2 ? '' : raw('data-lazy="1"')}><img ${k < 2 ? H`src="${p.src}"` : H`data-src="${p.src}"`} alt="الصفحة ${k + 1} من ${N}" draggable="false"></div>`)}<div class="rv-sl rv-end" data-k="${N}"><div class="rv-endbox" id="rv-endbox-${tag}"></div></div></div>
+    <div class="rv-stage" tabindex="0" aria-roledescription="معرض صور" aria-label="صفحات المانجا السريعة">${pages.map((p, k) => H`<div class="rv-sl" data-k="${k}" ${k < 2 ? '' : raw('data-lazy="1"')}><img ${k < 2 ? H`src="${p.src}"` : H`data-src="${p.src}"`} alt="الصفحة ${k + 1} من ${N}" draggable="false"></div>`)}<div class="rv-sl rv-end" data-k="${N}"><div class="rv-endbox" id="rv-endbox-${tag}"></div></div></div>
     <button type="button" class="rv-nav prev" data-act="rvPrev" aria-label="الصفحة السابقة">${ic('chevR')}</button><button type="button" class="rv-nav next" data-act="rvNext" aria-label="الصفحة التالية">${ic('chevL')}</button>
     <div class="rv-pos" aria-live="polite"></div></div>`;
 }
@@ -1943,7 +2308,7 @@ function mountReelViewer(root, { n, onChange, inModal }) {
   const ui = () => {
     segs.forEach((s, k) => s.classList.toggle('on', c > k || c === n));
     $('.rv-nav.prev', rv).disabled = c <= 0; $('.rv-nav.next', rv).disabled = c >= N - 1;
-    const pos = $('.rv-pos', rv); if (pos) pos.textContent = c < n ? `صفحة ${c + 1} من ${n}` : 'نهاية الريل';
+    const pos = $('.rv-pos', rv); if (pos) pos.textContent = c < n ? `صفحة ${c + 1} من ${n}` : 'نهاية المانجا السريعة';
     [c - 1, c, c + 1, c + 2].forEach(load);
     if (onChange) onChange(c, N);
   };
@@ -1981,35 +2346,68 @@ const rvOf = el => { const r = el.closest('.rv-in'); return r; };
 ACT.rvNext = el => { const r = rvOf(el); if (r && r._next) r._next(); };
 ACT.rvPrev = el => { const r = rvOf(el); if (r && r._prev) r._prev(); };
 
+let reelCur = null;
+const reelAuthor = r => H`<a class="row grow rv-au" href="#/user/${r.author.username}" style="min-width:0">${avatar(r.author)}<div style="min-width:0"><b class="rv-an">${r.author.name}</b><div class="rv-ag">${ago(r.at)}</div></div></a>`;
 route('/reel/:id', async ctx => {
   if (!UUID_RE.test(ctx.params.id)) throw mkErr('رابط غير صالح.', 'BAD_ID');
   const r = await rpc('reel_get', { p_id: ctx.params.id });
-  if (!r) return ctx.show(H`<div class="page"><div class="wrap">${empty('الريل غير متاح', 'قد يكون محذوفاً أو مخفياً.', H`<a class="btn primary" href="#/reels">كل الريلز</a>`)}</div></div>`);
+  if (!r) return ctx.show(H`<div class="page"><div class="wrap">${empty('غير متاح', 'قد يكون محذوفاً أو مخفياً.', H`<a class="btn primary" href="#/reels">كل الريلز</a>`)}</div></div>`);
   ctx.title(r.title);
-  const pages = r.pages_list.map(p => ({ src: reelUrl(p.path) })), n = pages.length;
-  const V = { r, liked: !!r.liked, likes: r.likes };
-  document.body.classList.add('reading');
+  const V = { r, liked: !!r.liked, likes: r.likes, comments: r.comments || 0 };
   const hidden = r.status === 'hidden';
+  const tv = setTimeout(() => { if (ctx.live() && !hidden) rpc('reel_view', { p_id: r.id }).catch(() => { }); }, 1500);
+  if (r.kind === 'video' && r.video) return videoPage(ctx, r, V, hidden, tv);
+  const pages = r.pages_list.map(p => ({ src: reelUrl(p.path) })), n = pages.length;
+  document.body.classList.add('reading');
   if (!ctx.show(H`<div class="rv" id="rv-page"><div class="rv-col">${reelViewerHtml(pages, 'pg')}
-    <div class="rv-top"><a class="rv-x" href="#/reels" aria-label="إغلاق">${ic('x')}</a><a class="row grow rv-au" href="#/user/${r.author.username}" style="min-width:0">${avatar(r.author)}<div style="min-width:0"><b class="rv-an">${r.author.name}</b><div class="rv-ag">${ago(r.at)}</div></div></a><button class="rv-x" data-act="reelMenu" aria-label="خيارات الريل">${ic('more')}</button></div>
-    ${hidden ? H`<div class="rv-hid">هذا الريل مخفي عن الزوار.${r.hidden_reason ? ' السبب: ' + r.hidden_reason : ''}</div>` : ''}
+    <div class="rv-top"><a class="rv-x" href="#/reels" aria-label="إغلاق">${ic('x')}</a>${reelAuthor(r)}<button class="rv-x" data-act="reelMenu" aria-label="خيارات">${ic('more')}</button></div>
+    ${hidden ? H`<div class="rv-hid">هذا المحتوى مخفي عن الزوار.${r.hidden_reason ? ' السبب: ' + r.hidden_reason : ''}</div>` : ''}
     <div class="rv-bot"><div class="rv-tt"><b>${r.title}</b>${r.caption ? H`<div class="rv-cp">${r.caption}</div>` : ''}</div>
-      <div class="rv-acts"><button class="rv-like ${V.liked ? 'on' : ''}" data-act="reelLike" aria-pressed="${V.liked}" aria-label="إعجاب">${ic('heart')}<span id="rv-lk">${V.likes}</span></button><span class="rv-st" title="المشاهدات">${ic('eye')} <span id="rv-vw">${r.views}</span></span><span class="sp"></span><button class="rv-x" data-act="reelShare" aria-label="مشاركة الرابط">${ic('link')}</button></div></div>
-  </div></div>`)) return;
+      <div class="rv-acts"><button class="rv-like ${V.liked ? 'on' : ''}" data-act="reelLike" aria-pressed="${V.liked}" aria-label="إعجاب">${ic('heart')}<span id="rv-lk">${V.likes}</span></button><button class="rv-like" data-act="reelComments" aria-label="التعليقات">${ic('chat')}<span class="js-rcm">${V.comments}</span></button><span class="rv-st" title="المشاهدات">${ic('eye')} <span id="rv-vw">${r.views}</span></span><span class="sp"></span><button class="rv-x" data-act="reelShare" aria-label="مشاركة الرابط">${ic('link')}</button></div></div>
+  </div></div>`)) { clearTimeout(tv); return; }
   const root = $('#rv-page'); reelCur = V;
-  const paintEnd = () => { const b = $('#rv-endbox-pg'); if (!b || b.dataset.done) return; b.dataset.done = '1'; b.innerHTML = String(H`<b>انتهى الريل</b><div class="row wrap-r" style="justify-content:center;margin-top:14px"><button class="btn" data-act="rvAgain">إعادة</button><a class="btn primary" href="#/reels">ريلز أخرى</a></div>`); };
+  const paintEnd = () => { const b = $('#rv-endbox-pg'); if (!b || b.dataset.done) return; b.dataset.done = '1'; b.innerHTML = String(H`<b>انتهت المانجا السريعة</b><div class="row wrap-r" style="justify-content:center;margin-top:14px"><button class="btn" data-act="rvAgain">إعادة</button><button class="btn" data-act="reelComments">${ic('chat')} التعليقات</button><a class="btn primary" href="#/reels">المزيد</a></div>`); };
   const api = mountReelViewer(root, { n, onChange: c => { if (c === n) paintEnd(); } });
   ACT.rvAgain = () => api.go(0);
   $('.rv-stage', root).focus({ preventScroll: true });
-  const key = e => { if (e.key === 'Escape' && !modalEl) go('#/reels'); };
+  const key = e => { if (e.key === 'Escape' && !modalEl) { if ($('#rv-sheet')) reelCmClose(); else go('#/reels'); } };
   document.addEventListener('keydown', key);
-  const tv = setTimeout(() => { if (ctx.live() && !hidden) rpc('reel_view', { p_id: r.id }).catch(() => { }); }, 1500);
-  onCleanup(() => { document.removeEventListener('keydown', key); clearTimeout(tv); reelCur = null; });
+  onCleanup(() => { document.removeEventListener('keydown', key); clearTimeout(tv); reelCur = null; reelCmClose(); });
 });
-let reelCur = null;
+function videoPage(ctx, r, V, hidden, tv) {
+  const poster = r.pages_list[0] ? reelUrl(r.pages_list[0].path) : '';
+  const mime = r.video.mime || 'video/mp4';
+  if (!ctx.show(H`<div class="page"><div class="wrap" style="max-width:860px"><a class="muted small" href="#/reels?kind=video">← الفيديوهات</a>
+    ${hidden ? H`<div class="alert bad small" style="margin-top:8px">هذا المحتوى مخفي عن الزوار.${r.hidden_reason ? ' السبب: ' + r.hidden_reason : ''}</div>` : ''}
+    <div class="vp-box"><video id="vp" controls playsinline preload="metadata" poster="${poster}" controlslist="nodownload"><source src="${videoUrl(r.video.path)}" type="${mime}">متصفحك لا يدعم تشغيل الفيديو.</video></div>
+    <h1 class="vp-t">${r.title}</h1>
+    <div class="row wrap-r vp-row">${(() => { const a = r.author; return H`<a class="row grow" href="#/user/${a.username}" style="min-width:0;gap:10px">${avatar(a)}<div style="min-width:0"><b>${a.name}</b><div class="muted small">${ago(r.at)} · ${fmtClock(r.seconds)}</div></div></a>`; })()}
+      <button class="rv-like vp-btn ${V.liked ? 'on' : ''}" data-act="reelLike" aria-pressed="${V.liked}" aria-label="إعجاب">${ic('heart')}<span id="rv-lk">${V.likes}</span></button><span class="vp-btn static" title="المشاهدات">${ic('eye')} <span id="rv-vw">${r.views}</span></span><button class="vp-btn" data-act="reelShare" aria-label="مشاركة">${ic('link')}</button><button class="vp-btn" data-act="reelMenu" aria-label="خيارات">${ic('more')}</button></div>
+    ${r.caption ? H`<p class="vp-cap">${r.caption}</p>` : ''}
+    <div class="sechead" style="margin-top:22px"><h2>التعليقات (<span class="js-rcm">${V.comments}</span>)</h2></div><div id="cm-box" data-cbox></div>
+  </div></div>`)) { clearTimeout(tv); return; }
+  reelCur = V;
+  const box = $('#cm-box'); if (box) reelCmInit(box, r.id);
+  onCleanup(() => { clearTimeout(tv); reelCur = null; const vp = $('#vp'); if (vp) { try { vp.pause(); } catch { } } });
+}
+
+// ----- التعليقات على الريل -----
+const reelCmBump = n => { const V = reelCur; if (!V) return; V.comments = Math.max(0, (V.comments || 0) + n); $$('.js-rcm').forEach(e => { e.textContent = V.comments; }); };
+function reelCmInit(box, id) { box._cm = { reel: id, page: 1, sort: 'new', onAdd: () => reelCmBump(1) }; return commentsLoad(box); }
+let sheetUnbind = null;
+function reelCmClose() { const sh = $('#rv-sheet'); if (sh) sh.remove(); if (sheetUnbind) { sheetUnbind(); sheetUnbind = null; } }
+ACT.reelComments = () => {
+  const V = reelCur; if (!V) return; if ($('#rv-sheet')) return reelCmClose();
+  const sh = document.createElement('div'); sh.id = 'rv-sheet'; sh.className = 'rv-sheet';
+  sh.innerHTML = String(H`<div class="rv-sh-bg" data-act="reelCmClose"></div><div class="rv-sh-box" role="dialog" aria-label="التعليقات"><div class="rv-sh-h"><b>التعليقات (<span class="js-rcm">${V.comments}</span>)</b><button class="rv-sh-x" data-act="reelCmClose" aria-label="إغلاق">${ic('x')}</button></div><div class="rv-sh-b"><div id="cm-box" data-cbox></div></div></div>`);
+  document.body.appendChild(sh); sheetUnbind = bindViewport(sh);
+  reelCmInit($('#cm-box', sh), V.r.id);
+};
+ACT.reelCmClose = () => reelCmClose();
+
 ACT.reelLike = async el => {
   const V = reelCur; if (!V) return; if (!me) return go('#/login?next=' + encodeURIComponent(location.hash));
-  if (V.r.status === 'hidden') return toast('الريل مخفي، لا يمكن الإعجاب به.', 'bad');
+  if (V.r.status === 'hidden') return toast('هذا المحتوى مخفي، لا يمكن الإعجاب به.', 'bad');
   const want = !V.liked; V.liked = want; V.likes += want ? 1 : -1; paintLike(el);
   try { const x = await rpc('reel_like', { p_id: V.r.id, p_like: want }); if (x && typeof x.likes === 'number') { V.likes = x.likes; V.liked = !!x.liked; paintLike($('.rv-like')); } }
   catch (e) { V.liked = !want; V.likes += want ? -1 : 1; paintLike($('.rv-like')); throw e; }
@@ -2018,29 +2416,30 @@ function paintLike(b) { const V = reelCur; if (!V || !b) return; b.classList.tog
 ACT.reelShare = async () => {
   const V = reelCur; if (!V) return; const url = location.href.split('#')[0] + '#/reel/' + V.r.id;
   if (navigator.share) { try { await navigator.share({ title: V.r.title, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
-  try { await navigator.clipboard.writeText(url); toast('نُسخ رابط الريل', 'ok'); } catch { toast(url); }
+  try { await navigator.clipboard.writeText(url); toast('نُسخ الرابط', 'ok'); } catch { toast(url); }
 };
 ACT.reelMenu = () => {
-  const V = reelCur; if (!V) return; const r = V.r, staff = me && (me.role === 'reviewer' || me.role === 'owner'), mine = me && r.mine;
-  modal('خيارات الريل', H`<div class="col">
-    ${!mine ? H`<button class="btn" data-act="reelReport">${ic('flag')} إبلاغ عن الريل</button>` : ''}
-    ${staff ? (r.status === 'hidden' ? H`<button class="btn" data-act="reelUnhide">إظهار الريل</button>` : H`<button class="btn bad" data-act="reelHide">إخفاء الريل</button>`) : ''}
-    ${mine || (me && me.role === 'owner') ? H`<button class="btn bad" data-act="reelDelete">${ic('trash')} حذف الريل نهائياً</button>` : ''}
+  const V = reelCur; if (!V) return; const r = V.r, staff = me && (me.role === 'reviewer' || me.role === 'owner'), mine = me && r.mine, byOwner = r.author && r.author.role === 'owner';
+  modal('خيارات', H`<div class="col">
+    ${!mine && !byOwner ? H`<button class="btn" data-act="reelReport">${ic('flag')} إبلاغ</button>` : ''}
+    ${staff && !byOwner ? (r.status === 'hidden' ? H`<button class="btn" data-act="reelUnhide">إظهار</button>` : H`<button class="btn bad" data-act="reelHide">إخفاء</button>`) : ''}
+    ${mine || (me && me.role === 'owner') ? H`<button class="btn bad" data-act="reelDelete">${ic('trash')} حذف نهائياً</button>` : ''}
     <button class="btn" data-act="reelShare">${ic('link')} نسخ الرابط</button></div>`, [{ label: 'إغلاق', value: undefined }]);
 };
 ACT.reelReport = () => { const V = reelCur; if (!V) return; closeModal(); if (!me) return go('#/login?next=' + encodeURIComponent(location.hash)); return reportDlg('reel', V.r.id, V.r.title); };
 ACT.reelHide = async () => {
   const V = reelCur; if (!V) return; closeModal();
-  const x = await askText('إخفاء الريل', { label: 'سبب الإخفاء (يصل صاحب الريل)', min: 5, ok: 'إخفاء', danger: true }); if (!x) return;
-  await rpc('reel_hide', { p_id: V.r.id, p_reason: x.text }); toast('أُخفي الريل', 'ok'); render();
+  const x = await askText('الإخفاء', { label: 'سبب الإخفاء (يصل صاحب المحتوى)', min: 5, ok: 'إخفاء', danger: true }); if (!x) return;
+  await rpc('reel_hide', { p_id: V.r.id, p_reason: x.text }); toast('تم الإخفاء', 'ok'); render();
 };
-ACT.reelUnhide = async () => { const V = reelCur; if (!V) return; closeModal(); await rpc('reel_unhide', { p_id: V.r.id }); toast('أُعيد إظهار الريل', 'ok'); render(); };
+ACT.reelUnhide = async () => { const V = reelCur; if (!V) return; closeModal(); await rpc('reel_unhide', { p_id: V.r.id }); toast('أُعيد الإظهار', 'ok'); render(); };
 ACT.reelDelete = async () => {
   const V = reelCur; if (!V) return; closeModal();
-  if (!await confirmDlg('سيُحذف الريل وصوره نهائياً ولا يمكن التراجع.', { danger: true, ok: 'حذف الريل', title: 'حذف الريل' })) return;
+  if (!await confirmDlg('سيُحذف نهائياً مع ملفاته وتعليقاته ولا يمكن التراجع.', { danger: true, ok: 'حذف', title: 'حذف نهائي' })) return;
   const out = await rpc('reel_delete', { p_id: V.r.id });
   await storageRemove('reels', (out && out.paths) || []);
-  toast('حُذف الريل', 'ok'); go(V.r.mine ? '#/reels?mine=1' : '#/reels');
+  if (out && out.video) await storageRemove('reelvideos', [out.video]);
+  toast('تم الحذف', 'ok'); go(V.r.mine ? '#/reels?mine=1&kind=' + (V.r.kind === 'video' ? 'video' : 'pages') : '#/reels?kind=' + (V.r.kind === 'video' ? 'video' : 'pages'));
 };
 
 // ---- 40_publisher.js
@@ -2199,7 +2598,8 @@ route('/dash/chapter/:id', async ctx => {
   if (!d) return ctx.show(H`<div class="page"><div class="wrap">${empty('الفصل غير موجود', '', H`<a class="btn primary" href="#/dash">رجوع</a>`)}</div></div>`);
   const ch = d.chapter, m = d.manga;
   const editable = ['draft', 'changes_requested', 'rejected'].includes(ch.status) && m.status !== 'pending' && m.status !== 'archived' || (m.status === 'archived' && false);
-  const urls = d.pages.length ? await signUrls('pages', d.pages.map(p => p.path)).catch(() => ({})) : {};
+  const urls = {}; d.pages.forEach(p => { if (p.url && isExtUrl(p.url)) urls[p.path] = p.url; });
+  const need = d.pages.filter(p => !urls[p.path]).map(p => p.path); if (need.length) Object.assign(urls, await signUrls('pages', need).catch(() => ({})));
   if (!ctx.live()) return;
   CE = { id: ch.id, manga: m, ch, editable, dirty: false, saved: new Set(d.pages.map(p => p.path)), tiles: d.pages.map(p => ({ key: rid(), path: p.path, w: p.w, h: p.h, bytes: p.bytes, hash: p.hash, url: urls[p.path] || '', state: 'ready', name: '' })), busyN: 0 };
   leaveGuard = () => CE && (CE.dirty || CE.tiles.some(t => t.state === 'busy'));
@@ -2678,15 +3078,15 @@ ACT.archPurge = async el => {
 //  لوحة المالك: نظرة عامة، المستخدمون، الدعوات، الناشرون والثقة، الأعمال، الطلبات، الإعدادات، السجل، الصحة
 // ======================================================================
 const OWNER = { role: ['owner'], auth: true };
-const ADMIN_TABS = [['overview', 'نظرة عامة'], ['users', 'المستخدمون'], ['invites', 'الدعوات'], ['requests', 'طلبات النشر'], ['publishers', 'الناشرون والثقة'], ['mangas', 'الأعمال'], ['settings', 'الإعدادات'], ['audit', 'سجل الإدارة'], ['health', 'الصحة']];
-const ACTION_AR = { 'ai.key_set': 'حفظ مفتاح الذكاء الاصطناعي', 'ai.key_clear': 'حذف مفتاح الذكاء الاصطناعي', 'invite.create': 'إنشاء دعوة', 'invite.revoke': 'إلغاء دعوة', 'user.role': 'تغيير رتبة', 'user.suspend': 'إيقاف عضو', 'user.unsuspend': 'إلغاء إيقاف', 'trust.override': 'تعديل ثقة ناشر', 'manga.feature': 'تمييز مانجا', 'manga.unfeature': 'إلغاء تمييز', 'manga.archive': 'أرشفة مانجا', 'manga.purge': 'حذف نهائي', 'chapter.archive': 'أرشفة فصل', 'chapter.restore': 'استعادة فصل للمراجعة', 'pubreq.approve': 'قبول طلب نشر', 'pubreq.reject': 'رفض طلب نشر', 'genre.add': 'إضافة تصنيف', 'genre.remove': 'حذف تصنيف', 'report.confirmed': 'تأكيد بلاغ', 'report.unconfirmed': 'بلاغ غير مؤكد', 'report.closed': 'إغلاق بلاغ', 'report.reviewing': 'بلاغ قيد الفحص', 'comment.hide': 'إخفاء تعليق', 'comment.unhide': 'إظهار تعليق' };
+const ADMIN_TABS = [['overview', 'نظرة عامة'], ['users', 'المستخدمون'], ['invites', 'الدعوات'], ['requests', 'طلبات النشر'], ['publishers', 'الناشرون والثقة'], ['mangas', 'الأعمال'], ['import', 'استيراد مانجا'], ['settings', 'الإعدادات'], ['audit', 'سجل الإدارة'], ['health', 'الصحة']];
+const ACTION_AR = { 'ai.key_set': 'حفظ مفتاح الذكاء الاصطناعي', 'ai.key_clear': 'حذف مفتاح الذكاء الاصطناعي', 'invite.create': 'إنشاء دعوة', 'invite.revoke': 'إلغاء دعوة', 'user.role': 'تغيير رتبة', 'user.suspend': 'إيقاف عضو', 'user.unsuspend': 'إلغاء إيقاف', 'trust.override': 'تعديل ثقة ناشر', 'manga.feature': 'تمييز مانجا', 'manga.unfeature': 'إلغاء تمييز', 'manga.archive': 'أرشفة مانجا', 'manga.purge': 'حذف نهائي', 'chapter.archive': 'أرشفة فصل', 'chapter.restore': 'استعادة فصل للمراجعة', 'pubreq.approve': 'قبول طلب نشر', 'pubreq.reject': 'رفض طلب نشر', 'genre.add': 'إضافة تصنيف', 'genre.remove': 'حذف تصنيف', 'report.confirmed': 'تأكيد بلاغ', 'report.unconfirmed': 'بلاغ غير مؤكد', 'report.closed': 'إغلاق بلاغ', 'report.reviewing': 'بلاغ قيد الفحص', 'manga.import': 'استيراد مانجا بالروابط', 'reel.delete': 'حذف ريل', 'reel.hide': 'إخفاء ريل', 'reel.unhide': 'إظهار ريل', 'comment.hide': 'إخفاء تعليق', 'comment.unhide': 'إظهار تعليق' };
 const actAr = a => ACTION_AR[a] || (a.startsWith('settings.') ? 'تعديل إعداد: ' + a.slice(9) : a);
 const adminTabs = cur => H`<div class="tabs" role="tablist">${ADMIN_TABS.map(([k, t]) => H`<a role="tab" href="#/admin?tab=${k}" aria-selected="${k === cur}">${t}</a>`)}</div>`;
 
 route('/admin', async ctx => {
   const tab = ADMIN_TABS.find(t => t[0] === ctx.q.tab) ? ctx.q.tab : 'overview';
   ctx.title('الإدارة');
-  const body = await ({ overview: tabOverview, users: tabUsers, invites: tabInvites, requests: tabRequests, publishers: tabPublishers, mangas: tabMangas, settings: tabSettings, audit: tabAudit, health: tabHealth })[tab](ctx);
+  const body = await ({ overview: tabOverview, users: tabUsers, invites: tabInvites, requests: tabRequests, publishers: tabPublishers, mangas: tabMangas, import: tabImport, settings: tabSettings, audit: tabAudit, health: tabHealth })[tab](ctx);
   ctx.show(H`<div class="page"><div class="wrap"><h1>لوحة الإدارة</h1>${adminTabs(tab)}${body}</div></div>`);
 }, OWNER);
 const pgq = (el, tab) => { const { q } = parseHash(); q.page = el.dataset.page; go('#/admin' + qs(q)); };
@@ -2807,6 +3207,13 @@ async function tabSettings() {
     ${tog('messages_enabled', 'تفعيل الرسائل الخاصة', 'إيقافه يخفي الرسائل ويمنع الإرسال. لا تُحذف المحادثات.')}${tog('reels_enabled', 'تفعيل الريلز', 'إيقافه يخفي الريلز ويمنع النشر. لا يُحذف شيء.')}
     <div class="field" style="margin-top:12px"><label for="s_reels_who">من يستطيع نشر ريل؟</label><select id="s_reels_who" name="reels_who"><option value="everyone" ${s.reels_who === 'everyone' ? 'selected' : ''}>كل الأعضاء</option><option value="publishers" ${s.reels_who === 'publishers' ? 'selected' : ''}>الناشرون فقط</option></select></div>
     ${num('reels_per_day', 'أقصى عدد ريلز للعضو في اليوم', 'من 1 إلى 50.')}
+    <h3 style="margin:16px 0 8px">حدود الريلز حسب مستوى الحساب</h3>
+    <p class="muted small">المستويات: «عضو» = أي عضو عادي (ولا يملك صلاحية ناشر). «ناشر» = ناشر نشط أو جديد. «الأقوى» = الناشر الأخضر (الموثوق) والمراجعون والمالك. الفيديو: العضو والناشر الأبيض بنفس الحد، والناشر البنفسجي «المتوسط»، والأخضر «الأقوى».</p>
+    <div class="split">${num('reel_pages_user', 'مانجا سريعة: أقصى صفحات للعضو', 'من 4 إلى 50.')}${num('reel_pages_pub', 'مانجا سريعة: أقصى صفحات للناشر', 'من 4 إلى 50.')}${num('reel_pages_top', 'مانجا سريعة: أقصى صفحات للأقوى', 'من 4 إلى 50.')}</div>
+    <div class="split">${num('reel_video_user', 'فيديو: أقصى مدة للعضو (ثواني)', '180 = 3 دقائق.')}${num('reel_video_mid', 'فيديو: أقصى مدة للمتوسط (ثواني)', '300 = 5 دقائق.')}${num('reel_video_top', 'فيديو: أقصى مدة للأقوى (ثواني)', '900 = 15 دقيقة. من 10 إلى 1800.')}</div>
+    <div class="split">${num('reel_video_mb', 'أقصى حجم للفيديو (ميغابايت)', 'من 5 إلى 50. الباقة المجانية في Supabase تسمح بـ 50 كحد أعلى للملف الواحد. يُضغط الفيديو تلقائياً ليناسب هذا الحجم.')}${num('reel_videos_per_day', 'أقصى فيديوهات للعضو في اليوم', 'من 1 إلى 20.')}</div>
+    <h3 style="margin:16px 0 8px">نشر المانجا المستوردة</h3>
+    <div class="field"><label for="s_owner_team_name">اسم «فريق المالك»</label><input id="s_owner_team_name" name="owner_team_name" value="${s.owner_team_name || 'فريق المالك'}" maxlength="40"><div class="hint">يظهر هذا الاسم كناشر للمانجا التي تضيفها بالروابط وتختار لها «فريق المالك».</div></div>
     <h3 style="margin:16px 0 8px">فحص الذكاء الاصطناعي للمانجا</h3>
     <div class="field"><label for="s_ai_review">الفحص الآلي</label><select id="s_ai_review" name="ai_review"><option value="on" ${s.ai_review !== 'off' ? 'selected' : ''}>يعمل</option><option value="off" ${s.ai_review === 'off' ? 'selected' : ''}>متوقف (مراجعة يدوية كاملة)</option></select><div class="hint">لا يعمل الفحص قبل حفظ مفتاح Gemini (في الخانة أسفل هذه الإعدادات). وقبل ذلك تبقى المراجعة يدوية كما هي.</div></div>
     ${tog('ai_autopublish', 'السماح بالنشر التلقائي لما يجتاز الفحص', 'عند الإيقاف يُفحص كل شيء وتصلك الملاحظات، لكن النشر يبقى بقرار المراجعين.')}
@@ -2878,6 +3285,154 @@ async function tabHealth() {
     ${h.ai ? row(!h.ai.on ? null : (h.ai.last_test ? !!h.ai.last_test.ok : null), 'فحص الذكاء الاصطناعي: ' + (h.ai.on ? 'يعمل' : 'متوقف'), 'آخر 24 ساعة: سليم ' + h.ai.today.passed + ' · مشتبه ' + h.ai.today.flagged + ' · لم يُفحص ' + (h.ai.today.skipped + h.ai.today.error) + ' · ' + h.ai.today.pages + ' صفحة من ' + h.ai.daily_limit + ' · بانتظار الفحص ' + h.ai.waiting + ' · ملاحظات مفتوحة ' + h.ai.open_notes + (h.ai.last_test ? '' : ' · لم يُجرَ اختبار اتصال بعد')) : ''}</div>
     <div class="panel"><h2>ملاحظات أمان</h2><ul class="small muted" style="padding-inline-start:18px;line-height:2"><li>الصلاحيات تُفرض في قاعدة البيانات نفسها، لا في الواجهة: إخفاء زر لا يمنح ولا يحجب صلاحية.</li><li>الحماية من تخمين كلمات المرور تعتمد على حدود Supabase المدمجة، إضافةً لقفل مؤقت في المتصفح لا يُعتمد عليه وحده.</li><li>استعادة كلمة المرور بالبريد غير مفعّلة. لإعادة تعيين كلمة مرور عضو: Supabase ← Authentication ← Users.</li><li>لا تشارك مفتاح <span class="kbd">service_role</span> مع أحد ولا تضعه في الموقع أبداً.</li></ul></div>`;
 }
+
+// ---- 61_import.js
+// ======================================================================
+//  استيراد مانجا بالروابط (للمالك فقط): تلصق روابط صور الصفحات من سيرفر خارجي والموقع يعرضها مباشرة.
+//  لا يُرفع شيء ولا تُستهلك مساحة التخزين. استعمل أعمالاً مرخّصة للنشر الحر أو تملك إذنها.
+// ======================================================================
+const IMP_CHUNK_PAGES = 1200; // صفحات في الطلب الواحد (يحمي من حجم الطلب والمهلة)
+const arDigits = s => String(s).replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 1632)).replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 1776));
+// يقرأ نص الفصول. الصيغة:
+//   # فصل 1 — عنوان اختياري     (سطر يبدأ بـ # يبدأ فصلاً)
+//   https://site/p1.jpg           (كل رابط سطر = صفحة)
+//   https://site/{nn}.jpg 1-30    (نمط: {n} أو {nn} أو {nnn} يُستبدل بالأرقام من 1 إلى 30)
+function impParse(text) {
+  const chapters = [], errors = []; let cur = null, last = 0;
+  const lines = arDigits(text || '').split(/\r?\n/).map(l => l.trim());
+  const start = (num, title) => { cur = { number: num, title: title || ('الفصل ' + numStr(num)), pages: [] }; chapters.push(cur); last = num; };
+  lines.forEach((l, i) => {
+    if (!l) return;
+    if (l[0] === '#') {
+      const m = l.match(/^#\s*(?:(?:الفصل|فصل|chapter|ch)\s*\.?\s*)?(\d+(?:\.\d+)?)?\s*(?:[-—–:،]\s*(.*))?$/i);
+      if (!m) { errors.push(`السطر ${i + 1}: عنوان فصل غير مفهوم.`); return; }
+      start(m[1] != null ? +m[1] : Math.floor(last) + 1, (m[2] || '').trim().slice(0, 120)); return;
+    }
+    if (!/^https?:\/\//i.test(l)) { errors.push(`السطر ${i + 1}: ليس رابطاً ولا عنوان فصل (يبدأ العنوان بـ #).`); return; }
+    const t = l.split(/\s+/); if (!cur) start(1);
+    if (t.length === 1) { cur.pages.push(t[0]); return; }
+    const r = t[1].match(/^(\d+)\s*(?:-|\.\.|–)\s*(\d+)$/);
+    if (t.length === 2 && r && /\{n{1,4}\}/.test(t[0])) {
+      const a = +r[1], b = +r[2]; if (b < a || b - a > 999) { errors.push(`السطر ${i + 1}: مدى الأرقام غير صالح.`); return; }
+      for (let k = a; k <= b; k++) cur.pages.push(t[0].replace(/\{(n{1,4})\}/g, (_, nn) => String(k).padStart(nn.length, '0')));
+    } else errors.push(`السطر ${i + 1}: رابط واحد في السطر (أو رابط فيه {n} ثم مدى مثل 1-30).`);
+  });
+  const seen = new Set(); let pages = 0;
+  for (const c of chapters) {
+    if (!(c.number >= 0 && c.number <= 99999)) errors.push(`رقم فصل غير صالح: ${c.number}`);
+    if (seen.has(c.number)) errors.push(`الفصل ${numStr(c.number)} مكرر في القائمة.`); seen.add(c.number);
+    if (!c.pages.length) errors.push(`الفصل ${numStr(c.number)}: بلا صفحات.`);
+    c.pages.forEach((u, k) => { if (!/^https:\/\//i.test(u)) errors.push(`الفصل ${numStr(c.number)} صفحة ${k + 1}: يجب أن يبدأ الرابط بـ https:// (http غير مقبول).`); else if (u.length > 600) errors.push(`الفصل ${numStr(c.number)} صفحة ${k + 1}: الرابط طويل جداً.`); });
+    pages += c.pages.length;
+  }
+  if (!chapters.length && !errors.length) errors.push('ألصق روابط الصفحات أولاً.');
+  return { chapters, errors: errors.slice(0, 8), pages, more: Math.max(0, errors.length - 8) };
+}
+async function tabImport() {
+  const genres = (site && site.genres) || [];
+  return H`<div class="imp"><div class="alert info" style="margin-bottom:14px"><b>إضافة مانجا بالروابط</b><div class="small" style="margin-top:6px">تلصق هنا روابط صور الصفحات من أي سيرفر، والموقع يعرضها للقرّاء مباشرة من ذلك السيرفر، فلا تُرفع ولا تأخذ من مساحتك المجانية. تُنشر فوراً باسمك (أو باسم «فريق المالك»).
+      <br>استعمل فقط أعمالاً <b>مرخّصة للنشر الحر</b> أو تملك إذنها، واكتب المصدر والترخيص في خانة «المصدر». لا تضف أعمالاً محمية بحقوق النشر بدون إذن صاحبها.
+      <br>مثال قانوني ملوّن وله ترجمة عربية: <a href="https://www.peppercarrot.com/ar/" target="_blank" rel="noopener noreferrer"><u>Pepper&amp;Carrot</u></a> (David Revoy، ترخيص CC BY 4.0: يجب ذكر الاسم والترخيص).<div style="margin-top:8px"><button type="button" class="btn sm" data-act="impExample">املأ مثالاً جاهزاً (Pepper&amp;Carrot — الحلقة 7)</button> <span class="faint tiny">يملأ الخانات؛ اضغط «فحص الروابط» ثم «إضافة».</span></div></div></div>
+    <form class="panel" data-form="impSubmit" autocomplete="off"><h2>مانجا جديدة أو فصول جديدة</h2>
+      <div class="field"><label for="imp_mode">ماذا تريد؟</label><select id="imp_mode" name="mode" data-imp="mode"><option value="new">مانجا جديدة</option><option value="add">فصول جديدة لمانجا أضفتها سابقاً</option></select></div>
+      <div id="imp-add" hidden><div class="field"><label for="imp_ref">رابط صفحة المانجا (أو معرّفها)</label><input id="imp_ref" name="manga_ref" class="mono" dir="ltr" placeholder="https://…/#/manga/xxxxxxxx-xxxx-…"><div class="hint">افتح المانجا في الموقع وانسخ الرابط من المتصفح. الفصول الموجودة مسبقاً تُتجاوز ولا تتكرر.</div></div></div>
+      <div id="imp-new">
+        <div class="field"><label for="imp_title">اسم المانجا</label><input id="imp_title" name="title" maxlength="120"></div>
+        <div class="field"><label for="imp_desc">الوصف</label><textarea id="imp_desc" name="description" rows="3" maxlength="3000"></textarea></div>
+        <div class="opt-grid"><div class="field"><label for="imp_author">المؤلف</label><input id="imp_author" name="author" maxlength="80"></div><div class="field"><label for="imp_artist">الرسام</label><input id="imp_artist" name="artist" maxlength="80"></div>
+          <div class="field"><label for="imp_ws">الحالة</label><select id="imp_ws" name="work_status">${Object.entries(WORK).map(([k, v]) => H`<option value="${k}">${v}</option>`)}</select></div>
+          <div class="field"><label for="imp_lang">اللغة</label><select id="imp_lang" name="language">${Object.entries(LANGS).map(([k, v]) => H`<option value="${k}" ${k === 'ar' ? 'selected' : ''}>${v}</option>`)}</select></div></div>
+        <div class="field"><label>التصنيفات (واحد على الأقل)</label><div class="row wrap-r" style="gap:8px">${genres.map(g => H`<label class="chip"><input type="checkbox" data-g="${g}" style="margin-inline-end:4px">${g}</label>`)}</div></div>
+        <div class="field"><label for="imp_cover">رابط صورة الغلاف (اختياري)</label><input id="imp_cover" name="cover_url" class="mono" dir="ltr" placeholder="https://…/cover.jpg"></div>
+        <div class="field"><label for="imp_src">المصدر والترخيص (يظهر للقرّاء)</label><input id="imp_src" name="source" maxlength="200" placeholder="مثال: Pepper&Carrot — David Revoy — CC BY 4.0"><div class="hint">مهم قانونياً: اذكر صاحب العمل والترخيص أو إذن النشر.</div></div>
+        <div class="opt-grid"><div class="field"><label for="imp_credit">تُنشر باسم</label><select id="imp_credit" name="credit" data-imp="credit"><option value="owner">اسمي أنا (المالك) — للأعمال الأفضل</option><option value="team">${(site && site.owner_team_name) || 'فريق المالك'} — للأعمال المتوسطة</option><option value="custom">اسم آخر…</option></select></div>
+          <div class="field" id="imp-team" hidden><label for="imp_team">اسم الفريق</label><input id="imp_team" name="team" maxlength="60"></div></div>
+      </div>
+      <div class="field"><label for="imp_ch">الفصول وروابط الصفحات</label><textarea id="imp_ch" name="chapters" rows="12" class="mono" dir="ltr" data-imp="chapters" placeholder="# 1 - Episode 1&#10;https://example.com/ep1/01.jpg&#10;https://example.com/ep1/02.jpg&#10;&#10;# 2&#10;https://example.com/ep2/{nn}.jpg 1-24"></textarea>
+        <div class="hint">كل سطر يبدأ بـ <b>#</b> يبدأ فصلاً جديداً (رقمه وعنوانه اختياريان). تحته رابط كل صفحة في سطر، بالترتيب. أو رابط فيه <b dir="ltr">{nn}</b> ثم مدى الأرقام مثل <b dir="ltr">1-24</b>، فيُنشئ الروابط كلها بنفسه. الروابط يجب أن تبدأ بـ https://</div></div>
+      <div id="imp-sum" class="alert info small" hidden></div>
+      <div class="row wrap-r" style="gap:8px;margin-top:6px"><button type="button" class="btn" data-act="impCheck">فحص الروابط</button><button class="btn primary" type="submit">إضافة إلى الموقع</button></div>
+      <div id="imp-test" class="lnk-test" aria-live="polite"></div>
+    </form></div>`;
+}
+document.addEventListener('change', e => {
+  const el = e.target.closest && e.target.closest('[data-imp]'); if (!el) return;
+  if (el.dataset.imp === 'mode') { const add = el.value === 'add'; const a = $('#imp-add'), n = $('#imp-new'); if (a) a.hidden = !add; if (n) n.hidden = add; }
+  if (el.dataset.imp === 'credit') { const t = $('#imp-team'); if (t) t.hidden = el.value !== 'custom'; }
+});
+let impTm = 0;
+document.addEventListener('input', e => {
+  const el = e.target.closest && e.target.closest('[data-imp="chapters"]'); if (!el) return;
+  clearTimeout(impTm); impTm = setTimeout(() => {
+    const box = $('#imp-sum'); if (!box) return; const r = impParse(el.value);
+    if (!el.value.trim()) { box.hidden = true; return; }
+    box.hidden = false; box.className = 'alert small ' + (r.errors.length ? 'warn' : 'info');
+    box.innerHTML = String(r.errors.length ? H`<b>يوجد ما يحتاج تصحيحاً:</b><br>${r.errors.map(x => H`${x}<br>`)}${r.more ? '… و ' + r.more + ' أخرى' : ''}` : H`جاهز: <b>${r.chapters.length}</b> فصل، <b>${r.pages}</b> صفحة.`);
+  }, 250);
+});
+function impLoad(u, ms = 15000) {
+  return new Promise(res => { const im = new Image(); let done = false; const end = ok => { if (done) return; done = true; clearTimeout(tm); res(ok ? im : null); }; const tm = setTimeout(() => end(false), ms); im.referrerPolicy = 'no-referrer'; im.onload = () => end(true); im.onerror = () => end(false); im.src = u; });
+}
+ACT.impExample = el => {
+  const f = el.closest('.imp').querySelector('form'), set = (n, val) => { const x = f.querySelector('[name=' + n + ']'); if (x) x.value = val; };
+  const m = f.querySelector('[name=mode]'); if (m) { m.value = 'new'; m.dispatchEvent(new Event('change', { bubbles: true })); }
+  set('title', 'Pepper&Carrot — الحلقة 7: الأُمنية'); set('description', 'حلقة من الويب كوميك الحر «Pepper&Carrot» للفنان David Revoy: الساحرة الصغيرة بيبر وقطها جزرة في مغامرة طريفة. ملوّنة وبترجمة عربية.');
+  set('author', 'David Revoy'); set('artist', 'David Revoy'); set('language', 'ar'); set('work_status', 'completed');
+  set('cover_url', 'https://www.peppercarrot.com/0_sources/ep07_The-Wish/low-res/ar_Pepper-and-Carrot_by-David-Revoy_E07P00.jpg');
+  set('source', 'Pepper&Carrot — David Revoy — ترخيص CC BY 4.0 — peppercarrot.com');
+  f.querySelectorAll('input[data-g]').forEach(c => { c.checked = /فانتازيا|كوميدي/.test(c.dataset.g || c.value || ''); });
+  const ch = f.querySelector('[name=chapters]'); ch.value = '# 7 - الأُمنية\nhttps://www.peppercarrot.com/0_sources/ep07_The-Wish/low-res/ar_Pepper-and-Carrot_by-David-Revoy_E07P{nn}.jpg 1-6'; ch.dispatchEvent(new Event('input', { bubbles: true }));
+  toast('تم ملء المثال. اضغط «فحص الروابط» للتأكد ثم «إضافة إلى الموقع».', 'ok');
+};
+ACT.impCheck = async el => {
+  const f = el.closest('form'), v = formVals(f), r = impParse(v.chapters), box = $('#imp-test');
+  if (r.errors.length) { toast(r.errors[0], 'bad'); return; }
+  const list = []; if (v.cover_url) list.push(['الغلاف', v.cover_url]);
+  r.chapters.slice(0, 5).forEach(c => { list.push(['فصل ' + numStr(c.number) + ' ص1', c.pages[0]]); if (c.pages.length > 1) list.push(['فصل ' + numStr(c.number) + ' آخر ص', c.pages[c.pages.length - 1]]); });
+  box.innerHTML = String(spinner());
+  const res = await Promise.all(list.map(async ([t, u]) => [t, u, await impLoad(u)]));
+  const ok = res.filter(x => x[2]).length;
+  box.innerHTML = String(H`${res.map(([t, u, im]) => H`<div class="center" style="width:70px"><img class="${im ? '' : 'bad'}" src="${im ? u : ''}" alt="${t}" referrerpolicy="no-referrer"><div class="tiny ${im ? 'faint' : ''}" style="${im ? '' : 'color:var(--bad)'}">${t}</div></div>`)}`);
+  toast(ok === res.length ? `سليمة: تحمّلت ${ok} من ${res.length} روابط تجريبية ✅` : `فشل ${res.length - ok} من ${res.length}. تأكد من الروابط (قد يمنع السيرفر العرض من مواقع أخرى).`, ok === res.length ? 'ok' : 'bad');
+};
+FORM.impSubmit = async (f, v) => {
+  const r = impParse(v.chapters); if (r.errors.length) throw mkErr(r.errors[0], 'BAD_INPUT');
+  const add = v.mode === 'add'; let mid = null;
+  if (add) { const m = String(v.manga_ref || '').match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i); if (!m) throw mkErr('الصق رابط صفحة المانجا (أو معرّفها).', 'BAD_INPUT'); mid = m[0].toLowerCase(); }
+  const base = {};
+  if (!add) {
+    const genres = $$('input[data-g]:checked', f).map(x => x.dataset.g);
+    if ((v.title || '').trim().length < 2) throw mkErr('اكتب اسم المانجا.', 'BAD_INPUT');
+    if ((v.description || '').trim().length < 10) throw mkErr('اكتب وصفاً للمانجا (10 أحرف على الأقل).', 'BAD_INPUT');
+    if (!genres.length) throw mkErr('اختر تصنيفاً واحداً على الأقل.', 'BAD_INPUT');
+    if (!(v.source || '').trim()) { if (!await confirmDlg('لم تكتب المصدر والترخيص. يُنصح دائماً بذكر صاحب العمل والترخيص. المتابعة بدونه؟', { ok: 'متابعة', title: 'بدون مصدر' })) throw mkErr('أُلغي.', 'ABORT'); }
+    Object.assign(base, { title: v.title, description: v.description, author: v.author, artist: v.artist, genres, work_status: v.work_status, language: v.language, cover_url: v.cover_url || null, source: v.source || '', credit: v.credit, team: v.team || '' });
+  }
+  const credit = add ? '' : ({ owner: 'باسمك أنت', team: 'باسم «' + ((site && site.owner_team_name) || 'فريق المالك') + '»', custom: 'باسم «' + (v.team || '') + '»' })[v.credit];
+  if (!await confirmDlg(`سيُضاف ${r.chapters.length} فصل (${r.pages} صفحة) ${add ? 'إلى المانجا المحددة' : 'كمانجا جديدة ' + credit} وتظهر للقرّاء فوراً. متابعة؟`, { ok: 'إضافة', title: 'تأكيد الإضافة' })) throw mkErr('أُلغي.', 'ABORT');
+  // تقسيم الفصول إلى طلبات متتالية؛ الأولى تنشئ المانجا والباقي يضيف إليها
+  const chunks = []; let cur = [], n = 0;
+  for (const c of r.chapters) { if (cur.length && n + c.pages.length > IMP_CHUNK_PAGES) { chunks.push(cur); cur = []; n = 0; } cur.push(c); n += c.pages.length; }
+  if (cur.length) chunks.push(cur);
+  let added = 0, pagesAdded = 0, skipped = 0;
+  const btn = $('button[type=submit]', f);
+  for (let i = 0; i < chunks.length; i++) {
+    if (btn) btn.textContent = `جارٍ الإضافة… (${i + 1} من ${chunks.length})`;
+    const p = mid ? { manga_id: mid, chapters: chunks[i] } : { ...base, chapters: chunks[i] };
+    try {
+      const x = await rpc('owner_import_manga', { p });
+      mid = x.manga_id; added += x.chapters_added; pagesAdded += x.pages_added; skipped += (x.skipped || []).length;
+    } catch (e) {
+      if (e && e.code === 'NOTHING_ADDED' && i > 0 || (add && e && e.code === 'NOTHING_ADDED')) { skipped += chunks[i].length; continue; }
+      if (btn) btn.textContent = 'إضافة إلى الموقع';
+      throw mkErr((e.message || 'فشلت الإضافة') + (mid && i > 0 ? ` (أُضيف ${added} فصل قبل الخطأ. أعد المحاولة من «فصول جديدة لمانجا أضفتها سابقاً» بنفس القائمة: الموجود يُتجاوز.)` : ''), e.code, e.status);
+    }
+  }
+  if (btn) btn.textContent = 'إضافة إلى الموقع';
+  site = await rpcAnon('site_info').catch(() => site);
+  toast(`تمت الإضافة: ${added} فصل، ${pagesAdded} صفحة${skipped ? ' (تُجوّز ' + skipped + ' موجود مسبقاً)' : ''}`, 'ok');
+  go('#/manga/' + mid);
+};
 
 // ---- 99_boot.js
 // ======================================================================

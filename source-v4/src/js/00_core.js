@@ -230,7 +230,7 @@ function storageUpload(bucket, path, blob, onProgress) {
     x.open('POST', `${BASE}/storage/v1/object/${bucket}/${path.split('/').map(encodeURIComponent).join('/')}`);
     x.setRequestHeader('apikey', CFG.key); x.setRequestHeader('authorization', 'Bearer ' + token);
     x.setRequestHeader('content-type', blob.type || 'application/octet-stream'); x.setRequestHeader('x-upsert', 'true'); x.setRequestHeader('cache-control', 'max-age=31536000');
-    x.timeout = 120000;
+    x.timeout = Math.max(120000, Math.min(1800000, Math.round(blob.size / 40000) * 1000)); // الملفات الكبيرة (فيديو) تحتاج وقتاً أطول على الشبكات البطيئة
     if (onProgress) x.upload.onprogress = e => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
     x.onload = () => {
       let j = null; try { j = JSON.parse(x.responseText); } catch { }
@@ -252,6 +252,16 @@ async function uploadRetry(bucket, path, blob, onProgress, tries = 3) {
     catch (e) { last = e; if (!['NETWORK', 'TIMEOUT', 'UPLOAD'].includes(e.code)) throw e; await sleep(700 * (i + 1)); }
   }
   throw last;
+}
+
+// ---------- لوحة المفاتيح على الهاتف ----------
+// يثبّت عنصراً (position:fixed) على المنطقة المرئية فعلاً من الشاشة: عند ظهور لوحة المفاتيح يصغر ارتفاعه ويبقى فوقها،
+// فلا تُدفع المحادثة للأعلى ويبقى مربع الكتابة ظاهراً. يرجع دالة لإلغاء الربط.
+function bindViewport(el, onChange) {
+  const vv = window.visualViewport; if (!vv || !el) return () => { };
+  const f = () => { el.style.top = Math.round(vv.offsetTop) + 'px'; el.style.height = Math.round(vv.height) + 'px'; document.documentElement.style.setProperty('--vvh', Math.round(vv.height) + 'px'); if (onChange) onChange(vv); };
+  vv.addEventListener('resize', f); vv.addEventListener('scroll', f); f();
+  return () => { vv.removeEventListener('resize', f); vv.removeEventListener('scroll', f); document.documentElement.style.removeProperty('--vvh'); };
 }
 
 // ---------- معالجة الصور في المتصفح ----------
@@ -301,8 +311,10 @@ function fallbackCover(title) {
   const lines = words.map((w, i) => `<text x="100" y="${140 + i * (fs + 6) - (words.length - 1) * (fs + 6) / 2}" font-size="${fs}" text-anchor="middle" fill="#fff" font-family="Lalezar,Tahoma,sans-serif">${esc(w)}</text>`).join('');
   return `<svg viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><pattern id="d${h}" width="9" height="9" patternUnits="userSpaceOnUse"><circle cx="4.500" cy="4.500" r="1.600" fill="#fff" opacity=".13"/></pattern></defs><rect width="200" height="300" fill="${b}"/><circle cx="${40 + h % 120}" cy="${60 + h % 60}" r="${70 + h % 30}" fill="${a}" opacity=".9"/><rect width="200" height="300" fill="url(#d${h})"/>${lines}</svg>`;
 }
+const isExtUrl = p => /^https:\/\//i.test(String(p || ''));
+const coverSrc = p => isExtUrl(p) ? String(p) : publicUrl('covers', p);
 function cover(m, { print = true, lazy = true } = {}) {
-  const inner = m && m.cover ? `<img src="${esc(publicUrl('covers', m.cover))}" alt="" ${lazy ? 'loading="lazy"' : ''} decoding="async" data-fbt="${esc(m.title || '')}">` : fallbackCover(m && m.title);
+  const inner = m && m.cover ? `<img src="${esc(coverSrc(m.cover))}" alt="" ${lazy ? 'loading="lazy"' : ''} decoding="async" data-fbt="${esc(m.title || '')}"${isExtUrl(m.cover) ? ' referrerpolicy="no-referrer"' : ''}>` : fallbackCover(m && m.title);
   return raw(print ? `<div class="cover print"><div class="in">${inner}</div></div>` : `<div class="cover"><div class="in" style="position:absolute;inset:0">${inner}</div></div>`);
 }
 document.addEventListener('error', e => { const t = e.target; if (t && t.tagName === 'IMG' && t.dataset.fbt !== undefined && !t.dataset.fb) { t.dataset.fb = 1; const w = document.createElement('div'); w.innerHTML = fallbackCover(t.dataset.fbt); t.replaceWith(w.firstChild); } }, true);

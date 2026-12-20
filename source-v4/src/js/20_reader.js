@@ -11,7 +11,8 @@ route('/read/:id', async ctx => {
   const ch = d.chapter, n = d.pages.length;
   if (!n) { ctx.title('بدون صفحات'); return ctx.show(H`<div class="page"><div class="wrap">${empty('هذا الفصل بلا صفحات', '', H`<a class="btn primary" href="#/manga/${d.manga.id}">العودة للمانجا</a>`)}</div></div>`); }
   let urls = {};
-  try { urls = await signUrls('pages', d.pages.map(p => p.path)); } catch (e) { if (e.code === 'NETWORK') throw e; }
+  d.pages.forEach(p => { if (p.url && isExtUrl(p.url)) urls[p.path] = p.url; }); // صفحات المانجا المضافة بالروابط (خادم خارجي): لا تحتاج توقيعاً
+  try { Object.assign(urls, await signUrls('pages', d.pages.filter(p => !urls[p.path]).map(p => p.path))); } catch (e) { if (e.code === 'NETWORK') throw e; }
   if (!ctx.live()) return;
   let start = 0;
   if (ctx.q.p) start = Math.min(n - 1, Math.max(0, (+ctx.q.p || 1) - 1));
@@ -64,6 +65,7 @@ function setImg(img, i, box) {
   const url = rdUrl(i); if (!url) return failImg(img, i, box);
   img.onload = () => { const f = box && $('.fail', box); if (f) f.remove(); };
   img.onerror = () => failImg(img, i, box);
+  if (isExtUrl(url)) img.referrerPolicy = 'no-referrer'; // لا نكشف رابط الموقع للخادم الخارجي
   if (img.getAttribute('src') !== url) img.src = url;
 }
 function failImg(img, i, box) {
@@ -71,8 +73,8 @@ function failImg(img, i, box) {
   f.innerHTML = '<div>تعذّر تحميل الصفحة ' + (i + 1) + '</div><button class="btn sm" data-act="rdRetry" data-i="' + i + '">إعادة المحاولة</button>'; box.appendChild(f);
 }
 ACT.rdRetry = async el => {
-  const i = +el.dataset.i; dropSigned('pages', R.pages[i].path);
-  const u = await signUrls('pages', [R.pages[i].path]); Object.assign(R.urls, u);
+  const i = +el.dataset.i;
+  if (!(R.pages[i].url && isExtUrl(R.pages[i].url))) { dropSigned('pages', R.pages[i].path); const u = await signUrls('pages', [R.pages[i].path]); Object.assign(R.urls, u); }
   const box = el.closest('.pg') || $('#rdp'); const img = $('img', box); const f = $('.fail', box); if (f) f.remove(); img.removeAttribute('src'); setImg(img, i, box);
 };
 

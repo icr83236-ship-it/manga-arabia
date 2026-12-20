@@ -7,6 +7,6 @@ module.exports = [{
     IntersectionObserver: 'readonly', ResizeObserver: 'readonly', matchMedia: 'readonly', confirm: 'readonly', prompt: 'readonly', alert: 'readonly',
     createImageBitmap: 'readonly', requestAnimationFrame: 'readonly', cancelAnimationFrame: 'readonly', OffscreenCanvas: 'readonly', DOMParser: 'readonly',
     getComputedStyle: 'readonly', CSS: 'readonly', Event: 'readonly', CustomEvent: 'readonly', TextEncoder: 'readonly', HTMLElement: 'readonly', screen: 'readonly', Node: 'readonly',
-    performance: 'readonly', requestIdleCallback: 'readonly', queueMicrotask: 'readonly', structuredClone: 'readonly', btoa: 'readonly', atob: 'readonly', DataTransfer: 'readonly' } },
+    performance: 'readonly', requestIdleCallback: 'readonly', queueMicrotask: 'readonly', structuredClone: 'readonly', btoa: 'readonly', atob: 'readonly', DataTransfer: 'readonly', HTMLCanvasElement: 'readonly', MediaRecorder: 'readonly', MediaStream: 'readonly' } },
   rules: { 'no-undef': 'error', 'no-unused-vars': ['warn', { args: 'none', caughtErrors: 'none' }], 'no-redeclare': 'error', 'no-dupe-keys': 'error', 'no-const-assign': 'error', 'no-use-before-define': 'off', 'no-dupe-else-if': 'error', 'no-unreachable': 'warn', 'no-func-assign': 'error', 'no-self-assign': 'warn' }
 }];

@@ -132,8 +132,10 @@ create table if not exists public.chapter_pages(
   path text not null unique,
   width int, height int, bytes int,
   hash text not null,
+  url text,   -- 4.2: صفحة مستضافة على سيرفر خارجي (https). عندها path اسم داخلي فقط ولا ملف في التخزين
   unique (chapter_id, position) deferrable initially deferred
 );
+alter table public.chapter_pages add column if not exists url text;
 create index if not exists chapter_pages_ch on public.chapter_pages(chapter_id, position);
 
 -- ---------- سجل المراجعة (كل القرارات، لا يُحذف) ----------
@@ -168,7 +170,8 @@ create table if not exists public.ratings(
 -- ---------- التعليقات ----------
 create table if not exists public.comments(
   id uuid primary key default gen_random_uuid(),
-  manga_id uuid not null references public.mangas(id) on delete cascade,
+  manga_id uuid references public.mangas(id) on delete cascade,
+  reel_id uuid,   -- 4.2: تعليقات الريلز (يُربط بمفتاح أجنبي في ملف الريلز). تعليق المانجا: manga_id، وتعليق الريل: reel_id
   chapter_id uuid references public.chapters(id) on delete cascade,
   user_id uuid not null references public.profiles(id) on delete cascade,
   parent_id uuid references public.comments(id) on delete cascade,
@@ -184,6 +187,9 @@ create table if not exists public.comments(
   likes_count int not null default 0,
   created_at timestamptz not null default now()
 );
+-- ترقية من 4.1: عمود الريل، والمانجا لم تعد إلزامية (إضافات فقط، لا تمس تعليقاً موجوداً)
+alter table public.comments add column if not exists reel_id uuid;
+alter table public.comments alter column manga_id drop not null;
 create index if not exists comments_target on public.comments(manga_id, chapter_id, created_at desc) where root_id is null;
 create index if not exists comments_root on public.comments(root_id, created_at);
 create index if not exists comments_user on public.comments(user_id, created_at desc);
