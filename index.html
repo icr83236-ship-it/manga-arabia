@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-jK55fgDBGB1NU/CbQOQ0sxfCMbRbllAwK5XBgb8mZbc=' 'sha256-EGRrRtXMXuUCJZpFaRMdWwqWOMTObbWmnqo1XHlkhcc='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https: https://qdtibsevlttwwbqyuqia.supabase.co; media-src 'self' blob: https://qdtibsevlttwwbqyuqia.supabase.co; connect-src https://qdtibsevlttwwbqyuqia.supabase.co; base-uri 'none'; object-src 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-jK55fgDBGB1NU/CbQOQ0sxfCMbRbllAwK5XBgb8mZbc=' 'sha256-FTvzp4CmcA7mBlWz7sSxu0ToKt5Vb48VTPF4UvyeuWA='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https: https://qdtibsevlttwwbqyuqia.supabase.co; media-src 'self' blob: https://qdtibsevlttwwbqyuqia.supabase.co; connect-src https://qdtibsevlttwwbqyuqia.supabase.co; base-uri 'none'; object-src 'none'; form-action 'none'">
 <meta name="theme-color" content="#0d1230">
 <meta name="color-scheme" content="dark light">
 <meta name="referrer" content="strict-origin-when-cross-origin">
@@ -535,6 +535,261 @@ body.reading .rv{position:fixed;inset:0;z-index:70;background:#05071a;display:fl
 
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 @media print{.top,.bottom,.rd-bar,.rd-foot{display:none!important}}
+
+/* ===== 4.3: العلامة المائية (طبقة منفصلة فوق الصور) ===== */
+.wm{position:absolute;z-index:2;pointer-events:none;user-select:none;-webkit-user-select:none;opacity:var(--wm-o,.35)}
+.wm span{display:block;font-weight:700;font-size:calc(var(--wm-s,20) * .9px);line-height:1.3;color:#fff;text-shadow:0 0 3px #000,0 0 6px #000;white-space:nowrap;direction:auto}
+.wm-img{width:calc(var(--wm-s,20) * 1%)}
+.wm-img img,.rd-p .wm-img img,.rd-v .pg .wm-img img{width:100%;height:auto;max-height:none;display:block;filter:drop-shadow(0 0 3px rgba(0,0,0,.6))}
+.wm-br{right:2%;bottom:1.2%} .wm-bl{left:2%;bottom:1.2%} .wm-tr{right:2%;top:1.2%} .wm-tl{left:2%;top:1.2%}
+.wm-c{left:50%;top:50%;transform:translate(-50%,-50%)}
+.wm-tile{inset:0;background-repeat:repeat;background-position:center}
+.rdw{position:relative;max-width:100%;line-height:0}
+.rdw .wm span{line-height:1.3}
+.rd-p.fit-w .rdw{width:100%}
+
+/* ===== 4.3: الفئات العمرية ===== */
+.mcard{position:relative}
+.agebadge{position:absolute;top:8px;inset-inline-end:8px;z-index:4;font-size:.7rem;font-weight:800;padding:1px 7px;border-radius:99px;color:#14081f;background:var(--yellow);direction:ltr}
+.agebadge.a2,.agechip.a2{background:var(--bad);color:#fff}
+.agechip{direction:ltr;font-weight:800;background:var(--yellow);color:#14081f;border-color:transparent}
+.lk-in,.lkp .lk-in{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:30px 20px;min-height:220px;color:#c9cffa;background:#10143a}
+.lk-in .ic,.lk-ic .ic{width:34px;height:34px}
+.lk-in span{font-size:.86rem;opacity:.8}
+.lkp{width:min(100%,520px)}
+.lkp .lk-in{border-radius:var(--r);min-height:320px}
+.lockbox .lk-ic{display:grid;place-items:center;margin-bottom:8px;color:var(--yellow)}
+.lockbox p{max-width:44ch;margin:0 auto 14px}
+.pgt .agebtn{position:absolute;top:5px;inset-inline-end:5px;font-size:.68rem;font-weight:800;border-radius:99px;padding:1px 8px;background:var(--bg);border:1px solid var(--line2);color:var(--muted)}
+.pgt .agebtn.a1{background:var(--yellow);color:#14081f;border-color:transparent} .pgt .agebtn.a2{background:var(--bad);color:#fff;border-color:transparent}
+.wmprev{position:relative;aspect-ratio:2/3;max-width:260px;border-radius:var(--r-sm);overflow:hidden;background:#fff;border:1px solid var(--line)}
+.wmp-bg{position:absolute;inset:0;display:grid;grid-template-rows:1.2fr 1fr .9fr;gap:8px;padding:10px}
+.wmp-bg i{display:block;border:3px solid #222;background:radial-gradient(#999 1.4px,transparent 1.6px) 0 0/9px 9px #eee}
+
+/* ===== 4.4: الرفع السريع ===== */
+.qk .kbd{margin:3px 2px}
+.qk-cov{width:64px;aspect-ratio:2/3;object-fit:cover;border-radius:8px;background:var(--surface2);flex:none}
+.qk-chs{display:flex;flex-direction:column;gap:6px;max-height:260px;overflow:auto}
+.qk-ch{display:flex;align-items:center;gap:8px}
+.qk-ch input[type=number]{width:84px;min-height:36px;padding:4px 8px}
+.qk-ch .icon-btn{width:34px;height:34px;font-size:1.3rem}
+
+/* ===== 4.4: شكل الواجهة حسب الجهاز =====
+   html[data-os] يحدده 01_platform.js. لون الموقع (الوردي) ثابت في كل الأشكال،
+   والذي يتغيّر هو لغة النظام: الخط، الاستدارة، الشريط السفلي، النوافذ، المفاتيح. */
+
+/* إصلاح لآيفون: سفاري يكبّر الصفحة عند لمس حقل خطه أصغر من 16 */
+@supports (-webkit-touch-callout:none){
+  input,select,textarea,.imp textarea.mono,.imp input.mono{font-size:16px}
+}
+
+/* ---- مشترك بين أشكال الهواتف ---- */
+:root[data-os]:not([data-os=classic]){--f-display:var(--f-body);--dot:transparent}
+:root:where([data-os]:not([data-os=classic])) h1,:root:where([data-os]:not([data-os=classic])) h2,:root:where([data-os]:not([data-os=classic])) h3,
+:root:where([data-os]:not([data-os=classic])) .logo,:root:where([data-os]:not([data-os=classic])) .stat b,:root:where([data-os]:not([data-os=classic])) .empty b{font-weight:700}
+:root:where([data-os]:not([data-os=classic])) .logo{font-size:1.2rem}
+:root:where([data-os]:not([data-os=classic])) .cover.print::before,:root:where([data-os]:not([data-os=classic])) .cover.print::after{display:none}
+:root:where([data-os]:not([data-os=classic])) .rthumb{box-shadow:none}
+:root:where([data-os]:not([data-os=classic])) .panel,:root:where([data-os]:not([data-os=classic])) .stat,:root:where([data-os]:not([data-os=classic])) .q-item,
+:root:where([data-os]:not([data-os=classic])) .wcard,:root:where([data-os]:not([data-os=classic])) .upd a,:root:where([data-os]:not([data-os=classic])) .cont a,
+:root:where([data-os]:not([data-os=classic])) .dm-row,:root:where([data-os]:not([data-os=classic])) .ch-list{border-color:transparent}
+:root:where([data-os]:not([data-os=classic])) .empty{border:0;background:var(--surface)}
+:root:where([data-os]:not([data-os=classic])) .btn:not(.primary):not(.bad):not(.ghost):not(.ok){border-color:transparent}
+:root:where([data-os]:not([data-os=classic])) .btn:active{transform:none;opacity:.65}
+/* خانات الإعدادات تصير مفاتيح تشغيل */
+:root:where([data-os]:not([data-os=classic])) .opt-row input[type=checkbox]{appearance:none;-webkit-appearance:none;position:relative;flex:none;width:50px;height:30px;border-radius:15px;background:var(--line2);cursor:pointer;transition:background .15s}
+:root:where([data-os]:not([data-os=classic])) .opt-row input[type=checkbox]::after{content:"";position:absolute;top:2px;inset-inline-start:2px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.3);transition:inset-inline-start .15s}
+:root:where([data-os]:not([data-os=classic])) .opt-row input[type=checkbox]:checked{background:var(--pink)}
+:root:where([data-os]:not([data-os=classic])) .opt-row input[type=checkbox]:checked::after{inset-inline-start:22px}
+@media(max-width:600px){
+  :root:where([data-os]:not([data-os=classic])) .modal-bg{place-items:end center;padding:0}
+  :root:where([data-os]:not([data-os=classic])) .modal{width:100%;max-height:88vh;border:0;padding-bottom:calc(22px + env(safe-area-inset-bottom));animation:sheet .26s cubic-bezier(.2,.8,.2,1)}
+}
+@keyframes sheet{from{transform:translateY(40%);opacity:.3}}
+
+/* ============ آيفون (iOS) ============ */
+:root[data-os=ios]{--bg:#000;--bg2:#0b0b0d;--surface:#1c1c1e;--surface2:#2c2c2e;--line:rgba(84,84,88,.55);--line2:#48484a;--text:#fff;--muted:#a1a1a8;--faint:#8e8e93;--shadow:0 10px 34px rgba(0,0,0,.55);
+  --r:12px;--r-sm:10px;--r-lg:14px;--nav-h:52px;--top-h:52px;
+  --f-body:-apple-system,BlinkMacSystemFont,"SF Arabic","SF Pro Text","Noto Sans Arabic","Segoe UI",Tahoma,sans-serif}
+:root[data-os=ios][data-theme=light]{--bg:#f2f2f7;--bg2:#e9e9ee;--surface:#fff;--surface2:#ececf1;--line:rgba(60,60,67,.2);--line2:#c6c6c8;--text:#000;--muted:#636366;--faint:#8a8a8e;--shadow:0 10px 34px rgba(0,0,0,.16)}
+:root[data-os=ios] body{font-size:16.5px;-webkit-font-smoothing:antialiased}
+:root[data-os=ios] .page>.wrap>h1{font-size:2.1rem;letter-spacing:-.01em;padding-top:4px}
+:root[data-os=ios] h2{font-size:1.35rem} :root[data-os=ios] h3{font-size:1.06rem}
+:root[data-os=ios] .top{background:color-mix(in srgb,var(--bg) 72%,transparent);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom:.5px solid var(--line)}
+:root[data-os=ios] .bottom{background:color-mix(in srgb,var(--surface) 76%,transparent);-webkit-backdrop-filter:saturate(180%) blur(22px);backdrop-filter:saturate(180%) blur(22px);border-top:.5px solid var(--line)}
+:root[data-os=ios] .bottom a{font-size:.64rem;gap:1px;font-weight:500}
+:root[data-os=ios] .bottom a[aria-current]::before{display:none}
+:root[data-os=ios] .btn{border-radius:12px;min-height:44px}
+:root[data-os=ios] .btn.sm{border-radius:99px;min-height:32px}
+:root[data-os=ios] :is(input:not([type]),input[type=text],input[type=email],input[type=password],input[type=search],input[type=number],input[type=url],input[type=date],input[type=tel],select,textarea){border-color:transparent;background-color:var(--surface2)}
+:root[data-os=ios] .panel{border-radius:12px;border:0}
+:root[data-os=ios] .ch-list{border:0}
+:root[data-os=ios] :is(.ch-list a,.ch-list .li){border-bottom-width:.5px}
+:root[data-os=ios] .ch-list a::after{content:"‹";color:var(--faint);font-size:1.45rem;line-height:1;margin-inline-start:auto}
+:root[data-os=ios] :is(.tabs,.rtabs){background:var(--surface2);border:0;border-radius:10px;padding:2px;gap:2px}
+:root[data-os=ios] :is(.tabs button,.tabs a,.rtabs a){border-radius:8px;border:0;padding:6px 14px;min-height:34px;font-size:.9rem;flex:1 0 auto;justify-content:center;text-align:center}
+:root[data-os=ios] :is(.tabs [aria-selected=true],.rtabs a.on){background:#636366;color:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+:root[data-os=ios][data-theme=light] :is(.tabs [aria-selected=true],.rtabs a.on){background:#fff;color:#000}
+:root[data-os=ios] .chip{border-radius:8px;border-color:transparent}
+:root[data-os=ios] .opt-row input[type=checkbox]:checked,:root[data-os=ios] .sw[aria-checked=true]{background:#34c759}
+:root[data-os=ios] .sw{width:50px;height:30px;border-radius:15px} :root[data-os=ios] .sw::after{width:24px;height:24px}
+:root[data-os=ios] .sw[aria-checked=true]::after{inset-inline-start:23px}
+:root[data-os=ios] .toast-box{bottom:auto;top:calc(10px + env(safe-area-inset-top))}
+:root[data-os=ios] .toast{border-radius:18px;background:color-mix(in srgb,var(--surface2) 86%,transparent);color:var(--text);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
+:root[data-os=ios] .toast.bad{background:var(--bad);color:#fff} :root[data-os=ios] .toast.ok{background:#34c759;color:#04240f}
+@media(max-width:600px){
+  :root[data-os=ios] .modal{border-radius:14px 14px 0 0}
+  :root[data-os=ios] .modal::before{content:"";display:block;width:36px;height:5px;border-radius:3px;background:var(--line2);margin:-12px auto 14px}
+  :root[data-os=ios] .modal .acts{flex-direction:column-reverse} :root[data-os=ios] .modal .acts .btn{width:100%}
+}
+
+/* ============ سامسونج (One UI) ============ */
+:root[data-os=samsung]{--bg:#000;--bg2:#0c0c0e;--surface:#17171a;--surface2:#26262a;--line:#2c2c31;--line2:#414148;--text:#fafafa;--muted:#a8a8ad;--faint:#85858c;
+  --r:26px;--r-sm:18px;--r-lg:28px;--nav-h:64px;--top-h:60px;
+  --f-body:"SamsungOne",system-ui,Roboto,"Noto Sans Arabic","Segoe UI",sans-serif}
+:root[data-os=samsung][data-theme=light]{--bg:#f2f2f4;--bg2:#e9e9ec;--surface:#fcfcfe;--surface2:#ececef;--line:#e1e1e5;--line2:#cbcbd1;--text:#000;--muted:#5c5c63;--faint:#7d7d85}
+:root[data-os=samsung] .top{background:var(--bg);border-bottom:0;-webkit-backdrop-filter:none;backdrop-filter:none}
+:root[data-os=samsung] .page>.wrap>h1{font-size:2.35rem;font-weight:400;padding:44px 8px 20px}
+:root[data-os=samsung] .btn{border-radius:99px;min-height:46px}
+:root[data-os=samsung] .btn.sm{min-height:34px}
+:root[data-os=samsung] .panel{border:0;border-radius:26px;padding:20px}
+:root[data-os=samsung] .ch-list{border:0}
+:root[data-os=samsung] :is(input:not([type]),input[type=text],input[type=email],input[type=password],input[type=search],input[type=number],input[type=url],input[type=date],input[type=tel],select,textarea){border-color:transparent;border-radius:18px;background-color:var(--surface2);padding-inline:18px;min-height:48px}
+:root[data-os=samsung] .bottom{background:var(--bg);border-top:1px solid var(--line)}
+:root[data-os=samsung] .bottom a[aria-current]{color:var(--text);font-weight:700}
+:root[data-os=samsung] .bottom a[aria-current] .ic{color:var(--pink)}
+:root[data-os=samsung] .bottom a[aria-current]::before{top:auto;bottom:4px;width:22px;height:3px;border-radius:3px}
+:root[data-os=samsung] .tabs{gap:18px;padding-inline:6px}
+:root[data-os=samsung] :is(.tabs button,.tabs a){border-radius:0;border:0;border-bottom:3px solid transparent;padding:8px 2px;background:none;font-size:1.02rem}
+:root[data-os=samsung] .tabs [aria-selected=true]{background:none;border-bottom-color:var(--text);color:var(--text)}
+:root[data-os=samsung] .rtabs{border:0}
+@media(max-width:600px){
+  :root[data-os=samsung] .modal-bg{padding:0 10px calc(10px + env(safe-area-inset-bottom))}
+  :root[data-os=samsung] .modal{border-radius:28px;padding-bottom:20px}
+  :root[data-os=samsung] .modal .acts .btn{flex:1}
+}
+
+/* ============ شاومي / ريدمي / بوكو (HyperOS) ============ */
+:root[data-os=xiaomi]{--bg:#000;--bg2:#0d0d0d;--surface:#1b1b1b;--surface2:#2a2a2a;--line:#2b2b2b;--line2:#424242;--text:#f2f2f2;--muted:#a3a3a3;--faint:#808080;
+  --r:20px;--r-sm:16px;--r-lg:32px;--nav-h:60px;--top-h:56px;
+  --f-body:"MiSans",system-ui,Roboto,"Noto Sans Arabic","Segoe UI",sans-serif}
+:root[data-os=xiaomi][data-theme=light]{--bg:#f7f7f7;--bg2:#eeeeee;--surface:#fff;--surface2:#eeeef0;--line:#ebebeb;--line2:#d4d4d4;--text:#000;--muted:#666;--faint:#8c8c8c}
+:root[data-os=xiaomi] .top{background:var(--bg);border-bottom:0;-webkit-backdrop-filter:none;backdrop-filter:none}
+:root[data-os=xiaomi] .page>.wrap>h1{font-size:2.1rem;font-weight:600;padding:14px 6px 8px}
+:root[data-os=xiaomi] .btn{border-radius:16px;min-height:48px;font-weight:500}
+:root[data-os=xiaomi] .btn.sm{min-height:34px;border-radius:12px}
+:root[data-os=xiaomi] .panel{border:0;border-radius:20px}
+:root[data-os=xiaomi] .ch-list{border:0}
+:root[data-os=xiaomi] :is(input:not([type]),input[type=text],input[type=email],input[type=password],input[type=search],input[type=number],input[type=url],input[type=date],input[type=tel],select,textarea){border-color:transparent;border-radius:16px;background-color:var(--surface2);min-height:50px}
+:root[data-os=xiaomi] .bottom{background:var(--surface);border-top:0}
+:root[data-os=xiaomi] .bottom a{font-size:.68rem}
+:root[data-os=xiaomi] .bottom a[aria-current]{color:var(--text);font-weight:600}
+:root[data-os=xiaomi] .bottom a[aria-current]::before{display:none}
+:root[data-os=xiaomi] .bottom a[aria-current] .ic{color:var(--pink);fill:color-mix(in srgb,var(--pink) 34%,transparent)}
+:root[data-os=xiaomi] :is(.tabs button,.tabs a){border:0;border-radius:14px}
+:root[data-os=xiaomi] .tabs [aria-selected=true]{background:var(--surface2);font-size:1.05rem}
+:root[data-os=xiaomi] :is(.rtabs){border:0;border-radius:18px} :root[data-os=xiaomi] .rtabs a{border-radius:14px}
+:root[data-os=xiaomi] .chip{border-color:transparent;border-radius:12px}
+:root[data-os=xiaomi] .toast{border-radius:16px;background:#3a3a3a;color:#fff}
+:root[data-os=xiaomi] .toast.bad{background:var(--bad)} :root[data-os=xiaomi] .toast.ok{background:var(--ok);color:#05261b}
+@media(max-width:600px){
+  :root[data-os=xiaomi] .modal-bg{padding:0 8px calc(8px + env(safe-area-inset-bottom))}
+  :root[data-os=xiaomi] .modal{border-radius:32px;padding-bottom:22px}
+  :root[data-os=xiaomi] .modal h2{text-align:center}
+  :root[data-os=xiaomi] .modal .acts .btn{flex:1}
+}
+
+/* ============ أوبو / ريلمي / ون بلس (ColorOS): شريط عائم كبسولة ============ */
+:root[data-os=oppo]{--bg:#08090b;--bg2:#0f1114;--surface:#16181c;--surface2:#23262d;--line:#262a31;--line2:#3a3f49;--text:#f4f5f7;--muted:#a4a9b3;--faint:#7f8591;
+  --r:18px;--r-sm:14px;--r-lg:26px;--nav-h:60px;
+  --f-body:system-ui,Roboto,"Noto Sans Arabic","Segoe UI",sans-serif}
+:root[data-os=oppo][data-theme=light]{--bg:#f4f5f7;--bg2:#eaecf0;--surface:#fff;--surface2:#ebedf1;--line:#e3e6eb;--line2:#ccd1da;--text:#0c0d10;--muted:#5b616d;--faint:#7d8390}
+:root[data-os=oppo] .top{border-bottom:0}
+:root[data-os=oppo] .page>.wrap>h1{font-size:2rem;padding-top:10px}
+:root[data-os=oppo] .btn{border-radius:99px;min-height:46px}
+:root[data-os=oppo] .btn.sm{min-height:34px}
+:root[data-os=oppo] .panel{border:0}
+:root[data-os=oppo] :is(input:not([type]),input[type=text],input[type=email],input[type=password],input[type=search],input[type=number],input[type=url],input[type=date],input[type=tel],select,textarea){border-color:transparent;background-color:var(--surface2)}
+:root[data-os=oppo] .bottom a{isolation:isolate}
+:root[data-os=oppo] .bottom a[aria-current]::before{top:5px;bottom:5px;inset-inline:5px;width:auto;height:auto;border-radius:99px;background:color-mix(in srgb,var(--pink) 17%,transparent);z-index:-1}
+:root[data-os=oppo] :is(.tabs button,.tabs a){border:0}
+@media(max-width:859px){
+  :root[data-os=oppo] .bottom{inset-inline:14px;bottom:calc(10px + env(safe-area-inset-bottom));height:var(--nav-h);padding:0;border:1px solid var(--line);border-radius:99px;overflow:hidden;background:color-mix(in srgb,var(--surface) 82%,transparent);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);box-shadow:var(--shadow)}
+  :root[data-os=oppo] body:not(.reading):not(.chatting){padding-bottom:calc(var(--nav-h) + 24px + env(safe-area-inset-bottom))}
+  :root[data-os=oppo] .toast-box,:root[data-os=oppo] .ai-run{bottom:calc(var(--nav-h) + 24px + env(safe-area-inset-bottom))}
+}
+@media(max-width:600px){:root[data-os=oppo] .modal{border-radius:26px 26px 0 0} :root[data-os=oppo] .modal .acts .btn{flex:1}}
+
+/* ============ فيفو (OriginOS): شريط عائم ببلاطة للمختار ============ */
+:root[data-os=vivo]{--bg:#0a0b10;--bg2:#101219;--surface:#181a23;--surface2:#242734;--line:#272a37;--line2:#3b3f51;--text:#f3f4f8;--muted:#a3a8b8;--faint:#7d8296;
+  --r:22px;--r-sm:16px;--r-lg:30px;--nav-h:62px;
+  --f-body:system-ui,Roboto,"Noto Sans Arabic","Segoe UI",sans-serif}
+:root[data-os=vivo][data-theme=light]{--bg:#f3f4f8;--bg2:#e8eaf1;--surface:#fff;--surface2:#eaecf3;--line:#e2e5ee;--line2:#c9cedc;--text:#0b0d14;--muted:#585e70;--faint:#7b8194}
+:root[data-os=vivo] .top{border-bottom:0}
+:root[data-os=vivo] .page>.wrap>h1{font-size:2.05rem;padding-top:12px}
+:root[data-os=vivo] .btn{border-radius:18px;min-height:46px}
+:root[data-os=vivo] .btn.sm{min-height:34px;border-radius:13px}
+:root[data-os=vivo] .panel{border:0}
+:root[data-os=vivo] :is(input:not([type]),input[type=text],input[type=email],input[type=password],input[type=search],input[type=number],input[type=url],input[type=date],input[type=tel],select,textarea){border-color:transparent;background-color:var(--surface2)}
+:root[data-os=vivo] .bottom a{isolation:isolate}
+:root[data-os=vivo] .bottom a[aria-current]{color:var(--pink-ink)}
+:root[data-os=vivo] .bottom a[aria-current]::before{top:5px;bottom:5px;inset-inline:6px;width:auto;height:auto;border-radius:18px;background:var(--pink);z-index:-1}
+:root[data-os=vivo] .bottom a[aria-current] .badge-n{background:var(--text);color:var(--bg)}
+@media(max-width:859px){
+  :root[data-os=vivo] .bottom{inset-inline:10px;bottom:calc(8px + env(safe-area-inset-bottom));height:var(--nav-h);padding:0;border:0;border-radius:24px;overflow:hidden;box-shadow:var(--shadow)}
+  :root[data-os=vivo] body:not(.reading):not(.chatting){padding-bottom:calc(var(--nav-h) + 20px + env(safe-area-inset-bottom))}
+  :root[data-os=vivo] .toast-box,:root[data-os=vivo] .ai-run{bottom:calc(var(--nav-h) + 20px + env(safe-area-inset-bottom))}
+}
+@media(max-width:600px){:root[data-os=vivo] .modal{border-radius:30px 30px 0 0} :root[data-os=vivo] .modal .acts .btn{flex:1}}
+
+/* ============ هواوي / هونر (HarmonyOS) ============ */
+:root[data-os=huawei]{--bg:#000;--bg2:#0d0e10;--surface:#1a1b1e;--surface2:#292b2f;--line:#2a2c30;--line2:#42454b;--text:#f1f3f5;--muted:#a2a7ae;--faint:#7f848c;
+  --r:16px;--r-sm:12px;--r-lg:24px;--nav-h:58px;
+  --f-body:"HarmonyOS Sans",system-ui,Roboto,"Noto Sans Arabic","Segoe UI",sans-serif}
+:root[data-os=huawei][data-theme=light]{--bg:#f1f3f5;--bg2:#e7eaed;--surface:#fff;--surface2:#e9ebee;--line:#e2e5e9;--line2:#c9cdd3;--text:#181a1c;--muted:#5d636b;--faint:#80868e}
+:root[data-os=huawei] .top{background:var(--bg);border-bottom:0}
+:root[data-os=huawei] .page>.wrap>h1{font-size:1.9rem;padding-top:8px}
+:root[data-os=huawei] .btn{border-radius:99px;min-height:42px}
+:root[data-os=huawei] .panel{border:0;border-radius:24px}
+:root[data-os=huawei] :is(input:not([type]),input[type=text],input[type=email],input[type=password],input[type=search],input[type=number],input[type=url],input[type=date],input[type=tel],select,textarea){border-color:transparent;background-color:var(--surface2);border-radius:20px}
+:root[data-os=huawei] textarea{border-radius:16px}
+:root[data-os=huawei] .bottom{background:var(--bg);border-top:.5px solid var(--line)}
+:root[data-os=huawei] .bottom a[aria-current]::before{top:3px;width:6px;height:6px;border-radius:50%}
+:root[data-os=huawei] :is(.tabs button,.tabs a){border:0;border-radius:99px}
+@media(max-width:600px){
+  :root[data-os=huawei] .modal-bg{padding:0 12px calc(12px + env(safe-area-inset-bottom))}
+  :root[data-os=huawei] .modal{border-radius:24px;padding-bottom:20px}
+  :root[data-os=huawei] .modal .acts .btn{flex:1}
+}
+
+/* ============ أندرويد (Material 3) ============ */
+:root[data-os=material]{--bg:#161215;--bg2:#1c171a;--surface:#231e22;--surface2:#31292e;--line:#3a3237;--line2:#574a51;--text:#ede0e4;--muted:#cfc0c6;--faint:#9d8f95;
+  --r:16px;--r-sm:8px;--r-lg:28px;--nav-h:76px;--top-h:64px;
+  --f-body:Roboto,system-ui,"Noto Sans Arabic","Segoe UI",sans-serif}
+:root[data-os=material][data-theme=light]{--bg:#fff7f9;--bg2:#fbedf1;--surface:#faebef;--surface2:#f2e0e6;--line:#ebd8de;--line2:#d5c0c7;--text:#22191d;--muted:#524348;--faint:#83737a}
+:root[data-os=material] .top{background:var(--bg);border-bottom:0}
+:root[data-os=material] h1,:root[data-os=material] h2,:root[data-os=material] h3{font-weight:500}
+:root[data-os=material] .btn{border-radius:99px;min-height:40px;font-weight:500}
+:root[data-os=material] .panel{border:0}
+:root[data-os=material] :is(input:not([type]),input[type=text],input[type=email],input[type=password],input[type=search],input[type=number],input[type=url],input[type=date],input[type=tel],select,textarea){border:0;border-bottom:1.5px solid var(--muted);border-radius:8px 8px 0 0;background-color:var(--surface2);min-height:52px}
+:root[data-os=material] :is(input:focus,select:focus,textarea:focus){border-bottom:2.5px solid var(--pink);box-shadow:none}
+:root[data-os=material] .bottom{background:var(--surface);border-top:0}
+:root[data-os=material] .bottom a{gap:4px;font-size:.74rem;color:var(--muted)}
+:root[data-os=material] .bottom a .ic{box-sizing:border-box;width:60px;height:30px;padding:4px 19px;border-radius:99px;transition:background .15s}
+:root[data-os=material] .bottom a[aria-current]{color:var(--text);font-weight:700}
+:root[data-os=material] .bottom a[aria-current] .ic{background:color-mix(in srgb,var(--pink) 34%,transparent)}
+:root[data-os=material] .bottom a[aria-current]::before{display:none}
+:root[data-os=material] .bottom .badge-n{top:10px}
+:root[data-os=material] .tabs{gap:0;border-bottom:1px solid var(--line);padding-bottom:0}
+:root[data-os=material] :is(.tabs button,.tabs a){border-radius:0;border:0;border-bottom:3px solid transparent;background:none;font-weight:500}
+:root[data-os=material] .tabs [aria-selected=true]{background:none;border-bottom-color:var(--pink);color:var(--text)}
+:root[data-os=material] .chip{border-radius:8px}
+:root[data-os=material] .toast{border-radius:8px;font-weight:500}
+@media(max-width:600px){
+  :root[data-os=material] .modal-bg{place-items:center;padding:24px}
+  :root[data-os=material] .modal{border-radius:28px;animation:none;padding-bottom:22px}
+  :root[data-os=material] .modal .acts{justify-content:flex-end}
+}
 </style>
 </head>
 <body>
@@ -871,9 +1126,45 @@ document.addEventListener('error', e => { const t = e.target; if (t && t.tagName
 
 // ---------- بطاقات ----------
 function verifiedBadge() { return raw(`<span class="verified" title="ناشر موثوق" aria-label="ناشر موثوق"><svg viewBox="0 0 24 24"><path d="${ICONS.verified}"/></svg></span>`); }
+const AGE_TXT = { 1: '16+', 2: '18+' };
+const AGE_BAND_AR = { unknown: 'غير محدّدة', under16: 'تحت 16', teen: '16 – 17', adult: '18 فما فوق' };
+const ageBadge = a => (+a === 1 || +a === 2) ? raw(`<span class="agebadge a${+a}" title="مناسب لعمر ${AGE_TXT[+a]} فما فوق">${AGE_TXT[+a]}</span>`) : '';
 function mcard(m) {
-  return H`<a class="mcard" href="#/manga/${m.id}">${cover(m)}<h3>${m.title}</h3><div class="sub">${+m.rating > 0 ? raw(`<span class="r">${starSvg(1)}${numStr(+m.rating)}</span>`) : ''}<span>${m.chapters || 0} فصل</span></div></a>`;
+  return H`<a class="mcard" href="#/manga/${m.id}">${ageBadge(m.age)}${cover(m)}<h3>${m.title}</h3><div class="sub">${+m.rating > 0 ? raw(`<span class="r">${starSvg(1)}${numStr(+m.rating)}</span>`) : ''}<span>${m.chapters || 0} فصل</span></div></a>`;
 }
+// ---------- طبقة العلامة المائية (4.3) ----------
+// عنصر منفصل فوق الصورة لا يُدمج في بكسلاتها: يتحكم به إعداد واحد في الموقع (site.wm)، فتغيير الشعار/النص/المكان يسري على كل الفصول فوراً.
+function wmCfg(w0) {
+  const w = w0 || (site && site.wm) || {};
+  const num = (v, d, a, b) => { v = +v; return isFinite(v) && v >= a && v <= b ? v : d; };
+  const pos = ['br', 'bl', 'tr', 'tl', 'c', 'tile'].includes(w.pos) ? w.pos : 'br';
+  const text = String(w.text || '').trim() || String((site && site.name) || 'عالم المانجا');
+  return { on: w.on !== false, scope: w.scope === 'external' ? 'external' : 'all', text, image: isExtUrl(w.image) ? String(w.image) : '', pos, opacity: num(w.opacity, 0.35, 0.05, 1), size: num(w.size, 20, 5, 60) };
+}
+function wmTileBg(c) {
+  if (c.image) return `url("${c.image.replace(/["'\\\s<>]/g, ch => encodeURIComponent(ch))}")`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><text x="160" y="100" transform="rotate(-24 160 100)" text-anchor="middle" font-size="26" font-family="Tahoma,Arial,sans-serif" font-weight="700" fill="#fff" stroke="#000" stroke-width="1.200" paint-order="stroke">${esc(c.text)}</text></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
+// ext: هل الصفحة من خادم خارجي (رابط مباشر)؟ تُستعمل مع النطاق wm_scope=external
+function wmLayer(ext, w0) {
+  const c = wmCfg(w0); if (!c.on || (c.scope === 'external' && !ext)) return '';
+  const st = `--wm-o:${c.opacity};--wm-s:${c.size}`;
+  if (c.pos === 'tile') return raw(`<div class="wm wm-tile" aria-hidden="true" style="${st};background-image:${esc(wmTileBg(c))};background-size:${c.image ? Math.max(8, c.size * 1.600) + '%' : '320px 200px'}"></div>`);
+  const inner = c.image ? `<img src="${esc(c.image)}" alt="" referrerpolicy="no-referrer" draggable="false">` : `<span>${esc(c.text)}</span>`;
+  return raw(`<div class="wm wm-${c.pos} ${c.image ? 'wm-img' : 'wm-txt'}" aria-hidden="true" style="${st}">${inner}</div>`);
+}
+// شاشة القفل: محتوى فوق فئة القارئ العمرية
+function lockInfo(need) {
+  const n = +need === 2 ? 18 : 16;
+  if (!me) return { title: 'هذا العمل مخصّص لعمر ' + n + '+', text: 'تُعرض للزوّار والحسابات غير المؤكَّدة الأعمال المناسبة للجميع فقط. سجّل الدخول وحدّد فئتك العمرية لعرض المزيد.' };
+  return { title: 'هذا العمل مخصّص لعمر ' + n + '+', text: (me.age_band && me.age_band !== 'unknown') ? 'فئتك العمرية الحالية لا تسمح بعرضه.' : 'لم تُحدَّد فئتك العمرية بعد، لذلك تظهر لك الأعمال المناسبة للجميع فقط.' };
+}
+function lockScreen(need, back) {
+  const i = lockInfo(need);
+  return H`<div class="page"><div class="wrap"><div class="empty lockbox"><div class="lk-ic">${ic('lock')}</div><b>${i.title}</b><p>${i.text}</p><div class="row" style="justify-content:center;gap:8px;flex-wrap:wrap">${me ? H`<a class="btn" href="#/me">حسابي</a>` : H`<a class="btn primary" href="#/login?next=${encodeURIComponent(location.hash)}">تسجيل الدخول</a>`}<a class="btn ghost" href="${back || '#/'}">${back ? 'رجوع' : 'الرئيسية'}</a></div></div></div></div>`;
+}
+
 function avatar(u, big) {
   const name = (u && (u.name || u.display_name)) || '?';
   return raw(`<span class="av ${big ? 'lg' : ''}">${u && u.avatar ? `<img src="${esc(publicUrl('avatars', u.avatar))}" alt="" loading="lazy" data-fbt="">` : esc(name.trim().charAt(0) || '?')}</span>`);
@@ -977,6 +1268,61 @@ window.addEventListener('hashchange', () => {
 });
 window.addEventListener('beforeunload', e => { if (leaveGuard && leaveGuard()) { e.preventDefault(); e.returnValue = ''; } });
 
+// ---- 01_platform.js
+// ======================================================================
+//  شكل الواجهة حسب الجهاز (4.4): يأخذ الموقع تصميم نظام الهاتف
+//  آيفون، سامسونج، شاومي/ريدمي، أوبو، فيفو، هواوي، أندرويد عام.
+//  لا يُرسَل أي شيء عن الجهاز إلى الخادم؛ الكشف كله داخل المتصفح.
+// ======================================================================
+const SKINS = [['auto', 'تلقائي (حسب جهازك)'], ['ios', 'آيفون / آيباد'], ['samsung', 'سامسونج'], ['xiaomi', 'شاومي / ريدمي / بوكو'], ['oppo', 'أوبو / ريلمي / ون بلس'], ['vivo', 'فيفو'], ['huawei', 'هواوي / هونر'], ['material', 'أندرويد (بكسل وغيره)'], ['classic', 'تصميم الموقع الأصلي']];
+const SKIN_KEYS = SKINS.map(s => s[0]);
+
+// دالة صافية: تأخذ سلسلة المتصفح وطراز الجهاز وتعيد اسم الشكل
+function detectSkin(ua, model, platform, touch) {
+  ua = String(ua || ''); model = String(model || '').trim();
+  if (/iPhone|iPad|iPod/.test(ua) || (platform === 'MacIntel' && touch > 1)) return 'ios';
+  if (!/Android|HarmonyOS/i.test(ua)) return 'classic';
+  // المتصفحات الحديثة تخفي الطراز من سلسلة المتصفح، فنأخذه من model إن توفّر، وإلا من السلسلة القديمة
+  const m = model || ((ua.match(/Android [\d.]+; (?:[a-z]{2}-[a-z]{2}; )?([^;)]+?)(?: Build|\)|;)/i) || [])[1] || '');
+  if (/SamsungBrowser/i.test(ua) || /^(SM|GT|SC|SCV)-/i.test(m) || /^Galaxy/i.test(m) || /^samsung/i.test(m)) return 'samsung';
+  if (/MiuiBrowser|XiaoMi/i.test(ua) || /^(Redmi|POCO|Mi\b|MIX|Xiaomi|HM )/i.test(m) || /^(M2\d{3}[A-Z]\d{1,3}[A-Z]{0,3}|2[1-9]\d{2}[0-9A-Z]{4,9})$/i.test(m)) return 'xiaomi';
+  if (/HuaweiBrowser|HarmonyOS|HONOR|HUAWEI/i.test(ua) || /^(HUAWEI|HONOR)/i.test(m) || /^[A-Z]{3}-(AL|TL|LX|NX|AN|L\d|W\d)[0-9A-Za-z]*$/.test(m)) return 'huawei';
+  if (/VivoBrowser|\bvivo\b|iQOO/i.test(ua) || /^(vivo|iQOO)/i.test(m) || /^(V2\d{3}[A-Z]?|I2\d{3}[A-Z]?)$/.test(m)) return 'vivo';
+  if (/HeyTapBrowser|OppoBrowser|OPPO|RealmeBrowser|OnePlus/i.test(ua) || /^(OPPO|realme|ONEPLUS)/i.test(m) || /^(CPH\d{4}|RMX\d{4}|P[A-Z]{2}[A-Z]?\d{2,3}|(IN|LE|NE|KB|GM|HD)\d{4})$/.test(m)) return 'oppo';
+  return 'material';
+}
+
+const skinPref = () => { const v = store.get('mw_skin'); return SKIN_KEYS.includes(v) ? v : 'auto'; };
+function skinAuto() {
+  const cached = store.get('mw_skin_det');
+  if (SKIN_KEYS.includes(cached) && cached !== 'auto') return cached;
+  return detectSkin(navigator.userAgent, '', navigator.platform, navigator.maxTouchPoints || 0);
+}
+const THEME_BAR = {
+  classic: ['#0d1230', '#eef0f7'], ios: ['#000000', '#f2f2f7'], samsung: ['#000000', '#f2f2f4'], xiaomi: ['#000000', '#f7f7f7'],
+  oppo: ['#08090b', '#f4f5f7'], vivo: ['#0a0b10', '#f3f4f8'], huawei: ['#000000', '#f1f3f5'], material: ['#161215', '#fff7f9']
+};
+function themeBar() {
+  const m = $('meta[name="theme-color"]'); if (!m) return;
+  const c = THEME_BAR[document.documentElement.dataset.os] || THEME_BAR.classic;
+  m.content = c[document.documentElement.dataset.theme === 'light' ? 1 : 0];
+}
+function applySkin() {
+  const p = skinPref(); document.documentElement.dataset.os = p === 'auto' ? skinAuto() : p; themeBar();
+}
+// كروم وأندرويد يخفيان طراز الجهاز؛ نطلبه من Client Hints (داخل المتصفح فقط) ونحفظ النتيجة محلياً
+function refineSkin() {
+  const d = navigator.userAgentData;
+  if (!d || !d.getHighEntropyValues || !/Android/i.test(navigator.userAgent)) return;
+  d.getHighEntropyValues(['model']).then(h => {
+    const k = detectSkin(navigator.userAgent, h && h.model, navigator.platform, navigator.maxTouchPoints || 0);
+    if (k !== store.get('mw_skin_det')) { store.set('mw_skin_det', k); applySkin(); }
+  }).catch(() => { });
+}
+const skinPicker = () => H`<div class="panel" id="skinbox" style="margin-top:14px;text-align:start"><div class="field" style="margin:0"><label for="skinsel">شكل الواجهة</label><select id="skinsel" data-skin-pick>${SKINS.map(([k, v]) => H`<option value="${k}" ${skinPref() === k ? 'selected' : ''}>${v}</option>`)}</select><div class="hint">«تلقائي» يأخذ شكل نظام هاتفك. تستطيع اختيار أي شكل آخر، ويُحفظ على هذا الجهاز فقط.</div></div></div>`;
+document.addEventListener('change', e => { const el = e.target.closest && e.target.closest('[data-skin-pick]'); if (!el) return; store.set('mw_skin', el.value); applySkin(); });
+applySkin(); refineSkin();
+
 // ---- 10_public.js
 // ======================================================================
 //  الصفحات العامة: الرئيسية، التصفح، صفحة المانجا، التعليقات، الناشر، العضو
@@ -1069,6 +1415,7 @@ route('/manga/:id', async ctx => {
   if (!UUID_RE.test(ctx.params.id)) throw mkErr('رابط غير صالح.', 'BAD_ID');
   const d = await rpc('get_manga', { p_id: ctx.params.id });
   if (!d) { ctx.title('غير موجودة'); return ctx.show(H`<div class="page"><div class="wrap">${empty('المانجا غير متاحة', 'قد تكون غير منشورة أو أُزيلت.', H`<a class="btn primary" href="#/browse">تصفح الأعمال</a>`)}</div></div>`); }
+  if (d.locked) { ctx.title('محتوى مقيّد'); return ctx.show(lockScreen(d.need, '#/browse')); }
   paintManga(ctx, d);
 });
 function paintManga(ctx, d) {
@@ -1087,7 +1434,8 @@ function paintManga(ctx, d) {
     <div class="mhead">${cover(m, { lazy: false })}<div>
       <h1>${m.title}</h1>${(m.alt_titles || []).length ? H`<div class="alt">${m.alt_titles.join(' · ')}</div>` : ''}
       <div class="row wrap-r" style="gap:8px;margin-bottom:10px">${stars(m.rating)}<b>${+m.rating > 0 ? numStr(+m.rating) : '—'}</b><span class="muted small">(${m.votes} تقييم)</span><span class="muted small">· ${fmtN(m.views)} مشاهدة</span></div>
-      <div class="row wrap-r" style="gap:6px;margin-bottom:12px">${(m.genres || []).map(g => H`<a class="chip" href="#/browse?g=${encodeURIComponent(g)}">${g}</a>`)}</div>
+      <div class="row wrap-r" style="gap:6px;margin-bottom:12px">${+m.age ? H`<span class="chip agechip a${+m.age}" title="الفئة العمرية">${AGE_TXT[+m.age]}</span>` : ''}${(m.genres || []).map(g => H`<a class="chip" href="#/browse?g=${encodeURIComponent(g)}">${g}</a>`)}</div>
+      ${d.is_staff ? H`<div class="row wrap-r small" style="gap:8px;margin:-4px 0 10px"><label for="mrate" class="muted">الفئة العمرية (للمراجعين):</label><select id="mrate" data-change="mangaRating" style="width:auto;min-height:36px">${[[0, 'للجميع'], [1, 'من 16'], [2, 'من 18']].map(([k, v]) => H`<option value="${k}" ${+m.age === k ? 'selected' : ''}>${v}</option>`)}</select></div>` : ''}
       <div class="row" style="margin-bottom:10px"><a class="row" href="#/publisher/${d.publisher.username}">${avatar(d.publisher)}<b>${m.team || d.publisher.team || d.publisher.name}</b></a>${d.publisher.verified ? verifiedBadge() : ''}</div>
       ${ex.source ? H`<div class="muted small" style="margin:-4px 0 10px">المصدر والترخيص: ${ex.source}</div>` : ''}
       <div class="row wrap-r" style="gap:8px;margin:14px 0">
@@ -1122,6 +1470,7 @@ ACT.libFav = async () => { const c = curManga(); const lib = (c.mangaData.me || 
 document.addEventListener('change', e => {
   const el = e.target.closest('[data-change]'); if (!el) return; const c = curManga(); if (!c) return;
   if (el.dataset.change === 'libShelf') busy(el, async () => { await rpc('lib_set', { p_manga: c.params.id, p_patch: { status: el.value || null } }); await refreshManga(); toast('حُفظ في مكتبتك', 'ok'); });
+  if (el.dataset.change === 'mangaRating') busy(el, async () => { await rpc('manga_set_rating', { p_id: c.params.id, p_rating: +el.value }); await refreshManga(); toast('حُدّثت الفئة العمرية', 'ok'); });
   if (el.dataset.change === 'libNotify') busy(el, async () => { await rpc('lib_set', { p_manga: c.params.id, p_patch: { notify: el.checked } }); toast(el.checked ? 'سيصلك تنبيه بالفصول الجديدة' : 'أُوقفت التنبيهات لهذه المانجا', 'ok'); });
 });
 ACT.rate = async el => { const c = curManga(); await rpc('rate_manga', { p_manga: c.params.id, p_stars: +el.dataset.n }); toast('شكراً لتقييمك', 'ok'); await refreshManga(); };
@@ -1227,11 +1576,12 @@ route('/read/:id', async ctx => {
   if (!UUID_RE.test(ctx.params.id)) throw mkErr('رابط غير صالح.', 'BAD_ID');
   const d = await rpc('get_chapter', { p_id: ctx.params.id });
   if (!d) { ctx.title('غير متاح'); return ctx.show(H`<div class="page"><div class="wrap">${empty('هذا الفصل غير متاح', 'قد يكون غير منشور أو أُزيل.', H`<a class="btn primary" href="#/">الرئيسية</a>`)}</div></div>`); }
+  if (d.locked) { ctx.title('محتوى مقيّد'); return ctx.show(lockScreen(d.need)); }
   const ch = d.chapter, n = d.pages.length;
   if (!n) { ctx.title('بدون صفحات'); return ctx.show(H`<div class="page"><div class="wrap">${empty('هذا الفصل بلا صفحات', '', H`<a class="btn primary" href="#/manga/${d.manga.id}">العودة للمانجا</a>`)}</div></div>`); }
   let urls = {};
   d.pages.forEach(p => { if (p.url && isExtUrl(p.url)) urls[p.path] = p.url; }); // صفحات المانجا المضافة بالروابط (خادم خارجي): لا تحتاج توقيعاً
-  try { Object.assign(urls, await signUrls('pages', d.pages.filter(p => !urls[p.path]).map(p => p.path))); } catch (e) { if (e.code === 'NETWORK') throw e; }
+  try { Object.assign(urls, await signUrls('pages', d.pages.filter(p => !p.locked && !urls[p.path]).map(p => p.path))); } catch (e) { if (e.code === 'NETWORK') throw e; }
   if (!ctx.live()) return;
   let start = 0;
   if (ctx.q.p) start = Math.min(n - 1, Math.max(0, (+ctx.q.p || 1) - 1));
@@ -1249,13 +1599,15 @@ function paintReader(first) {
   const { d, n, prefs } = R; const m = d.manga, ch = d.chapter;
   const sib = d.siblings || []; const idx = sib.findIndex(s => s.id === ch.id); R.prev = sib[idx - 1]; R.next = sib[idx + 1];
   const paged = prefs.mode === 'p';
-  const pgs = R.pages.map((p, i) => H`<div class="pg" data-i="${i}" style="${(+p.w && +p.h) ? 'aspect-ratio:' + (+p.w) + '/' + (+p.h) + ';' : 'min-height:420px;'}${prefs.fit === 'o' && +p.w ? 'max-width:' + (+p.w) + 'px' : ''}"><img alt="صفحة ${i + 1}" decoding="async" draggable="false"></div>`);
+  const pgs = R.pages.map((p, i) => p.locked
+    ? H`<div class="pg lk" data-i="${i}">${lockTile(p, i)}</div>`
+    : H`<div class="pg" data-i="${i}" style="${(+p.w && +p.h) ? 'aspect-ratio:' + (+p.w) + '/' + (+p.h) + ';' : 'min-height:420px;'}${prefs.fit === 'o' && +p.w ? 'max-width:' + (+p.w) + 'px' : ''}"><img alt="صفحة ${i + 1}" decoding="async" draggable="false">${wmLayer(isExtUrl(p.url))}</div>`);
   const html = H`
     <div class="rd-bar" id="rdbar"><a class="icon-btn" href="#/manga/${m.id}" aria-label="العودة لصفحة المانجا" style="color:#eef0ff">${ic('chevR')}</a>
       <div class="ttl"><b>${m.title}</b><span class="small" style="opacity:.75">فصل ${numStr(ch.number)}${ch.title && ch.title !== 'الفصل ' + numStr(ch.number) ? ' — ' + ch.title : ''}${R.preview ? ' · معاينة (' + (STATUS_AR[ch.status] || '') + ')' : ''}</span></div>
       <select id="rdsel" aria-label="اختيار الفصل" style="width:auto;max-width:36%;min-height:38px;background:#10143a;color:#eef0ff;border-color:#2d3873">${[...sib].reverse().map(s => H`<option value="${s.id}" ${s.id === ch.id ? 'selected' : ''}>فصل ${numStr(s.number)}</option>`)}</select>
       <button class="icon-btn" data-act="rdSettings" aria-label="إعدادات القراءة" style="color:#eef0ff">${ic('gear')}</button></div>
-    ${paged ? H`<div class="rd-p" id="rdp"><img id="rdimg" alt="" draggable="false"><div class="fail" id="rdfail" hidden></div></div>` : H`<div class="rd-v ${prefs.fit === 'w' ? 'fit-w' : 'fit-o'} ${prefs.gap ? 'gap' : ''}" id="rdv">${pgs}</div>`}
+    ${paged ? H`<div class="rd-p" id="rdp"><div class="rdw" id="rdw"><img id="rdimg" alt="" draggable="false"></div><div class="lkp" id="rdlk" hidden></div><div class="fail" id="rdfail" hidden></div></div>` : H`<div class="rd-v ${prefs.fit === 'w' ? 'fit-w' : 'fit-o'} ${prefs.gap ? 'gap' : ''}" id="rdv">${pgs}</div>`}
     <div class="rd-end" id="rdend" ${paged ? 'hidden' : ''}><h2>${R.next ? 'انتهى الفصل ' + numStr(ch.number) : 'وصلت لآخر فصل منشور'}</h2><p class="muted">${R.next ? '' : 'سنُعلمك عند صدور فصل جديد إن أضفت المانجا لمكتبتك.'}</p>
       <div class="acts">${R.next ? H`<a class="btn primary" href="#/read/${R.next.id}">الفصل التالي ←</a>` : ''}<a class="btn" href="#/manga/${m.id}">صفحة المانجا</a>${R.prev ? H`<a class="btn ghost" href="#/read/${R.prev.id}">الفصل السابق</a>` : ''}</div>
       ${R.preview ? '' : H`<button class="btn ghost sm" data-act="reportTarget" data-type="chapter" data-id="${ch.id}" data-label="${m.title} — فصل ${numStr(ch.number)}">${ic('flag')} إبلاغ عن مشكلة في هذا الفصل</button>`}</div>
@@ -1279,8 +1631,11 @@ function paintReader(first) {
   updateCount();
 }
 const rdUrl = i => R.urls[R.pages[i].path];
+// صفحة مقيّدة بفئة عمرية: لا رابط ولا صورة، فقط بطاقة توضّح السبب
+function lockTile(p, i) { const n = +p.need === 2 ? 18 : 16; return H`<div class="lk-in">${ic('lock')}<b>الصفحة ${i + 1} مخصّصة لعمر ${n}+</b><span>${me ? ((me.age_band && me.age_band !== 'unknown') ? 'فئتك العمرية الحالية لا تسمح بعرضها.' : 'لم تُحدَّد فئتك العمرية بعد.') : 'سجّل الدخول وحدّد فئتك العمرية لعرضها.'}</span></div>`; }
 function updateCount() { const c = $('#rdcnt'); if (c && R) { c.textContent = (R.cur >= R.n ? R.n : R.cur + 1) + ' / ' + R.n; const r = $('#rdrange'); if (r) r.value = Math.min(R.cur + 1, R.n); } }
 function setImg(img, i, box) {
+  if (!img || (R.pages[i] && R.pages[i].locked)) return;
   const url = rdUrl(i); if (!url) return failImg(img, i, box);
   img.onload = () => { const f = box && $('.fail', box); if (f) f.remove(); };
   img.onerror = () => failImg(img, i, box);
@@ -1328,7 +1683,15 @@ function initPaged() {
   const show = () => {
     const atEnd = R.cur >= R.n;
     box.hidden = atEnd; end.hidden = !atEnd; if (cm) { cm.hidden = !atEnd; if (atEnd) { const b = $('#cm-box'); if (b && !b.dataset.loaded) { b.dataset.loaded = 1; commentsLoad(b); } } }
-    if (!atEnd) { const f = $('.fail', box); if (f) f.remove(); setImg(img, R.cur, box); for (const k of [R.cur + 1, R.cur + 2]) if (k < R.n) { const u = rdUrl(k); if (u) { const pi = new Image(); pi.src = u; } } box.scrollTop = 0; }
+    if (!atEnd) {
+      const f = $('.fail', box); if (f) f.remove();
+      const pg = R.pages[R.cur], lk = !!pg.locked, wrap = $('#rdw'), lkEl = $('#rdlk');
+      img.hidden = lk; lkEl.hidden = !lk; $$('.wm', wrap).forEach(w => w.remove());
+      if (lk) { img.removeAttribute('src'); lkEl.innerHTML = lockTile(pg, R.cur).s; }
+      else { wrap.insertAdjacentHTML('beforeend', String(wmLayer(isExtUrl(pg.url)))); setImg(img, R.cur, box); }
+      for (const k of [R.cur + 1, R.cur + 2]) if (k < R.n && !R.pages[k].locked) { const u = rdUrl(k); if (u) { const pi = new Image(); if (isExtUrl(u)) pi.referrerPolicy = 'no-referrer'; pi.src = u; } }
+      box.scrollTop = 0;
+    }
     window.scrollTo(0, 0); updateCount();
     if (R.cur >= R.n - 1) R.done = true; R.dirty = true; scheduleSave();
   };
@@ -1549,11 +1912,13 @@ FORM.join = async (f, v) => {
 // ---------- مركز الحساب ----------
 route('/me', async ctx => {
   ctx.title('حسابي');
-  if (!me) return ctx.show(H`<div class="page"><div class="wrap"><div class="panel authbox center"><h1>مرحباً بك</h1><p class="muted">سجّل الدخول لحفظ مكتبتك ومتابعة القراءة من أي جهاز.</p><div class="col" style="margin-top:16px"><a class="btn primary" href="#/login">تسجيل الدخول</a><a class="btn" href="#/join">${site && site.open_signup ? 'إنشاء حساب جديد' : 'لديّ رمز دعوة'}</a><button class="btn ghost" data-act="theme">${ic('moon')} تبديل المظهر</button></div></div></div></div>`);
+  if (!me) return ctx.show(H`<div class="page"><div class="wrap"><div class="panel authbox center"><h1>مرحباً بك</h1><p class="muted">سجّل الدخول لحفظ مكتبتك ومتابعة القراءة من أي جهاز.</p><div class="col" style="margin-top:16px"><a class="btn primary" href="#/login">تسجيل الدخول</a><a class="btn" href="#/join">${site && site.open_signup ? 'إنشاء حساب جديد' : 'لديّ رمز دعوة'}</a><button class="btn ghost" data-act="theme">${ic('moon')} تبديل المظهر</button></div>${skinPicker()}</div></div></div>`);
   const link = (href, icon, title, sub, n) => H`<a class="q-item" href="${href}" style="margin:0 0 10px"><span class="icon-btn" style="background:var(--surface2)">${ic(icon)}</span><div class="grow"><b>${title}</b><div class="muted small">${sub}</div></div>${n ? H`<span class="badge-n" style="position:static">${n}</span>` : ''}</a>`;
   ctx.show(H`<div class="page"><div class="wrap" style="max-width:640px">
     <div class="row" style="gap:14px;margin-bottom:18px">${avatar(me, true)}<div class="grow"><h1 style="font-size:1.8rem">${me.name}</h1><div class="muted">@${me.username} · <span class="chip">${ROLE_AR[me.role]}</span></div></div></div>
     ${me.suspended ? H`<div class="alert bad" style="margin-bottom:14px">حسابك موقوف ${suspUntilTxt(me.suspended_until)}. السبب: ${me.suspend_reason || '—'}</div>` : ''}
+    ${site && site.age_gate && !['owner', 'reviewer'].includes(me.role) ? H`<div class="panel" id="agecard" style="margin-bottom:14px"><div class="row wrap-r" style="gap:8px"><b>الفئة العمرية:</b><span class="chip">${AGE_BAND_AR[me.age_band] || AGE_BAND_AR.unknown}</span></div>
+      <div class="muted small" style="margin-top:6px">${+me.age_level >= 2 ? 'تظهر لك كل الأعمال.' : +me.age_level === 1 ? 'تظهر لك الأعمال المناسبة للجميع وحتى فئة 16.' : 'تظهر لك الأعمال المناسبة للجميع فقط، وتُغطّى الشتائم في التعليقات والرسائل بالأسود.'}${me.age_band && me.age_band !== 'unknown' ? '' : ' لم تُحدَّد فئتك العمرية بعد.'} تحدّد الإدارة الفئة العمرية للحسابات، ولا تُحفظ أي صور.</div></div>` : ''}
     ${link('#/user/' + me.username, 'user', 'ملفي الشخصي', 'كما يراه الآخرون')}
     ${link('#/library', 'book', 'مكتبتي', 'المفضلة وما تقرأه')}
     ${link('#/notifications', 'bell', 'الإشعارات', 'فصول جديدة وردود وقرارات', me.unread)}
@@ -1561,8 +1926,10 @@ route('/me', async ctx => {
     ${me.role === 'publisher' || me.role === 'owner' ? link('#/dash', 'upload', 'لوحة الناشر', 'أعمالك وفصولك وحالة المراجعة') : ''}
     ${me.role === 'user' ? link('#/become-publisher', 'upload', 'أريد النشر', me.publisher_request === 'pending' ? 'طلبك قيد المراجعة' : 'اطلب أن تصبح ناشراً') : ''}
     ${me.role === 'reviewer' || me.role === 'owner' ? link('#/review', 'shield', 'لوحة المراجعة', 'الأعمال بانتظار قرارك', me.pending_reviews) : ''}
+    ${me.role === 'owner' ? link('#/quick', 'upload', 'رفع سريع للمانجا', 'ملفات ZIP أو صور، وينشرها دفعة واحدة') : ''}
     ${me.role === 'owner' ? link('#/admin', 'key', 'لوحة الإدارة', 'المستخدمون والدعوات والإعدادات') : ''}
     <div class="row" style="margin-top:14px"><button class="btn" data-act="theme">${ic('moon')} تبديل المظهر</button><button class="btn bad" data-act="logout">${ic('logout')} تسجيل الخروج</button></div>
+    ${skinPicker()}
   </div></div>`);
 });
 ACT.logout = () => doLogout();
@@ -2513,6 +2880,7 @@ async function mangaEditor(ctx, id) {
       <div class="row wrap-r" style="gap:12px"><div class="field grow" style="min-width:150px"><label for="mw">حالة العمل</label><select id="mw" name="work_status">${Object.entries(WORK).map(([k, v]) => H`<option value="${k}" ${m.work_status === k ? 'selected' : ''}>${v}</option>`)}</select></div>
         <div class="field grow" style="min-width:150px"><label for="ml">لغة الفصول</label><select id="ml" name="language">${Object.entries(LANGS).map(([k, v]) => H`<option value="${k}" ${m.language === k ? 'selected' : ''}>${v}</option>`)}</select></div></div>
       <div class="field"><label for="mtm">اسم الفريق (اختياري)</label><input id="mtm" name="team" value="${m.team || me.team || ''}" maxlength="60"></div>
+      <div class="field"><label for="mage">الفئة العمرية للعمل</label><select id="mage" name="age_rating">${[[0, 'للجميع (نظيف تماماً)'], [1, 'من 16 فما فوق (مشاهد عادية بلا صراحة)'], [2, 'من 18 فما فوق (عنف أو ألفاظ قوية أو مواضيع ناضجة)']].map(([k, v]) => H`<option value="${k}" ${+(m.age || 0) === k ? 'selected' : ''} ${(st === 'approved' && me.role !== 'owner' && k < +(m.age || 0)) ? 'disabled' : ''}>${v}</option>`)}</select><div class="hint">اختر بصدق. القارئ الأصغر لا يرى العمل ولا صفحاته. ${st === 'approved' && me.role !== 'owner' ? 'بعد النشر يمكنك رفع الفئة فقط.' : 'بعد النشر يمكن رفع الفئة فقط. تخفيضها من صلاحية الإدارة.'} ممنوع المحتوى الجنسي الصريح في الموقع.</div></div>
       <details style="margin-bottom:14px"><summary class="muted small" style="cursor:pointer">معلومات إضافية</summary><div style="margin-top:10px">
         <div class="field"><label for="x1">الاسم الأصلي</label><input id="x1" name="original_title" value="${ex.original_title || ''}" maxlength="200"></div>
         <div class="row wrap-r" style="gap:12px"><div class="field grow"><label for="x2">سنة الإصدار</label><input id="x2" name="year" value="${ex.year || ''}" maxlength="10"></div><div class="field grow"><label for="x3">المصدر</label><input id="x3" name="source" value="${ex.source || ''}" maxlength="200"></div></div>
@@ -2549,7 +2917,7 @@ document.addEventListener('change', e => {
 });
 FORM.saveManga = async (f, v) => {
   const genres = $$('input[name=genre]:checked', f).map(i => i.value);
-  const p = { title: v.title, alt_titles: v.alts.split('\n').map(s => s.trim()).filter(Boolean), description: v.description, author: v.author, artist: v.artist, genres, work_status: v.work_status, language: v.language, team: v.team, extra: { original_title: v.original_title, year: v.year, source: v.source, notes: v.notes } };
+  const p = { title: v.title, alt_titles: v.alts.split('\n').map(s => s.trim()).filter(Boolean), description: v.description, author: v.author, artist: v.artist, genres, work_status: v.work_status, language: v.language, team: v.team, age_rating: +v.age_rating || 0, extra: { original_title: v.original_title, year: v.year, source: v.source, notes: v.notes } };
   if (ME.id) p.id = ME.id;
   let saved = await rpc('pub_save_manga', { p });
   const id = saved.id;
@@ -2601,7 +2969,7 @@ route('/dash/chapter/:id', async ctx => {
   const urls = {}; d.pages.forEach(p => { if (p.url && isExtUrl(p.url)) urls[p.path] = p.url; });
   const need = d.pages.filter(p => !urls[p.path]).map(p => p.path); if (need.length) Object.assign(urls, await signUrls('pages', need).catch(() => ({})));
   if (!ctx.live()) return;
-  CE = { id: ch.id, manga: m, ch, editable, dirty: false, saved: new Set(d.pages.map(p => p.path)), tiles: d.pages.map(p => ({ key: rid(), path: p.path, w: p.w, h: p.h, bytes: p.bytes, hash: p.hash, url: urls[p.path] || '', state: 'ready', name: '' })), busyN: 0 };
+  CE = { id: ch.id, manga: m, ch, editable, dirty: false, saved: new Set(d.pages.map(p => p.path)), tiles: d.pages.map(p => ({ key: rid(), path: p.path, w: p.w, h: p.h, bytes: p.bytes, hash: p.hash, age: +p.age || 0, url: urls[p.path] || '', state: 'ready', name: '' })), busyN: 0 };
   leaveGuard = () => CE && (CE.dirty || CE.tiles.some(t => t.state === 'busy'));
   onCleanup(() => { CE && CE.tiles.forEach(t => t.blobUrl && URL.revokeObjectURL(t.blobUrl)); CE = null; });
   ctx.title('فصل ' + numStr(ch.number));
@@ -2637,13 +3005,14 @@ function paintPages() {
   if (!CE) return; const box = $('#pgs'); if (!box) return;
   const ed = CE.editable; const n = CE.tiles.length;
   box.innerHTML = n ? CE.tiles.map((t, i) => H`<div class="pgt ${t.state === 'error' ? 'err' : ''}" data-key="${t.key}"><div class="img" style="${t.url ? "background-image:url('" + t.url + "')" : ''}">${t.state === 'busy' ? 'جارٍ الرفع…' : t.state === 'error' ? t.err : (t.url ? '' : (CE.ch.status === 'archived' ? 'مخفية (الفصل مؤرشف)' : 'لا معاينة'))}</div>
-      <button class="no" ${ed ? '' : 'disabled'} data-act="pgMoveTo" title="نقل لرقم آخر">${i + 1}</button>${t.state === 'busy' ? H`<div class="prog"><i style="width:${Math.round((t.prog || 0) * 100)}%"></i></div>` : ''}
+      <button class="no" ${ed ? '' : 'disabled'} data-act="pgMoveTo" title="نقل لرقم آخر">${i + 1}</button>${(ed || t.age) ? H`<button class="agebtn a${t.age || 0}" ${ed && t.state === 'ready' ? '' : 'disabled'} data-act="pgAge" title="الفئة العمرية لهذه الصفحة (اضغط للتبديل)">${t.age ? AGE_TXT[t.age] : 'للجميع'}</button>` : ''}${t.state === 'busy' ? H`<div class="prog"><i style="width:${Math.round((t.prog || 0) * 100)}%"></i></div>` : ''}
       ${ed ? H`<div class="ctl"><button data-act="pgUp" aria-label="للأمام" ${i === 0 ? 'disabled' : ''}>${ic('chevR')}</button><button class="x" data-act="pgDel" aria-label="حذف الصفحة">${ic('trash')}</button><button data-act="pgDown" aria-label="للخلف" ${i === n - 1 ? 'disabled' : ''}>${ic('chevL')}</button></div>` : ''}</div>`).join('')
     : '<div class="empty" style="grid-column:1/-1"><b>لا توجد صفحات بعد</b>ارفع صور الفصل بالترتيب.</div>';
   const cnt = $('#pgcount'); if (cnt) cnt.textContent = '(' + n + ')';
   const acts = $('#pgacts'); if (acts && ed) acts.innerHTML = H`<button class="btn primary sm" data-act="savePages" ${CE.tiles.some(t => t.state !== 'ready') ? 'disabled' : ''}>حفظ ترتيب الصفحات</button>${CE.dirty ? H`<span class="chip" style="color:var(--warn)">تغييرات غير محفوظة</span>` : ''}`;
 }
 const tileOf = el => CE.tiles.findIndex(t => t.key === el.closest('.pgt').dataset.key);
+ACT.pgAge = el => { const i = tileOf(el); const t = CE.tiles[i]; if (!t) return; t.age = ((t.age || 0) + 1) % 3; CE.dirty = true; paintPages(); };
 ACT.pgUp = el => { const i = tileOf(el); if (i > 0) { [CE.tiles[i - 1], CE.tiles[i]] = [CE.tiles[i], CE.tiles[i - 1]]; CE.dirty = true; paintPages(); } };
 ACT.pgDown = el => { const i = tileOf(el); if (i < CE.tiles.length - 1) { [CE.tiles[i + 1], CE.tiles[i]] = [CE.tiles[i], CE.tiles[i + 1]]; CE.dirty = true; paintPages(); } };
 ACT.pgDel = async el => {
@@ -2694,7 +3063,7 @@ async function processTile(t, st) {
 async function savePagesNow() {
   if (CE.tiles.some(t => t.state === 'busy')) throw mkErr('انتظر اكتمال الرفع.', 'BUSY');
   const bad = CE.tiles.filter(t => t.state === 'error'); if (bad.length) throw mkErr('احذف الصفحات الحمراء أو أعد رفعها قبل الحفظ.', 'BAD_TILES');
-  const pages = CE.tiles.map(t => ({ path: t.path, w: t.w, h: t.h, bytes: t.bytes, hash: t.hash }));
+  const pages = CE.tiles.map(t => ({ path: t.path, w: t.w, h: t.h, bytes: t.bytes, hash: t.hash, age: t.age || 0 }));
   const r = await rpc('pub_set_pages', { p_chapter: CE.id, p_pages: pages });
   if (r.orphans && r.orphans.length) storageRemove('pages', r.orphans);
   CE.saved = new Set(pages.map(p => p.path)); CE.dirty = false; paintPages(); return r;
@@ -3079,15 +3448,16 @@ ACT.archPurge = async el => {
 // ======================================================================
 const OWNER = { role: ['owner'], auth: true };
 const ADMIN_TABS = [['overview', 'نظرة عامة'], ['users', 'المستخدمون'], ['invites', 'الدعوات'], ['requests', 'طلبات النشر'], ['publishers', 'الناشرون والثقة'], ['mangas', 'الأعمال'], ['import', 'استيراد مانجا'], ['settings', 'الإعدادات'], ['audit', 'سجل الإدارة'], ['health', 'الصحة']];
-const ACTION_AR = { 'ai.key_set': 'حفظ مفتاح الذكاء الاصطناعي', 'ai.key_clear': 'حذف مفتاح الذكاء الاصطناعي', 'invite.create': 'إنشاء دعوة', 'invite.revoke': 'إلغاء دعوة', 'user.role': 'تغيير رتبة', 'user.suspend': 'إيقاف عضو', 'user.unsuspend': 'إلغاء إيقاف', 'trust.override': 'تعديل ثقة ناشر', 'manga.feature': 'تمييز مانجا', 'manga.unfeature': 'إلغاء تمييز', 'manga.archive': 'أرشفة مانجا', 'manga.purge': 'حذف نهائي', 'chapter.archive': 'أرشفة فصل', 'chapter.restore': 'استعادة فصل للمراجعة', 'pubreq.approve': 'قبول طلب نشر', 'pubreq.reject': 'رفض طلب نشر', 'genre.add': 'إضافة تصنيف', 'genre.remove': 'حذف تصنيف', 'report.confirmed': 'تأكيد بلاغ', 'report.unconfirmed': 'بلاغ غير مؤكد', 'report.closed': 'إغلاق بلاغ', 'report.reviewing': 'بلاغ قيد الفحص', 'manga.import': 'استيراد مانجا بالروابط', 'reel.delete': 'حذف ريل', 'reel.hide': 'إخفاء ريل', 'reel.unhide': 'إظهار ريل', 'comment.hide': 'إخفاء تعليق', 'comment.unhide': 'إظهار تعليق' };
+const ACTION_AR = { 'ai.key_set': 'حفظ مفتاح الذكاء الاصطناعي', 'ai.key_clear': 'حذف مفتاح الذكاء الاصطناعي', 'invite.create': 'إنشاء دعوة', 'invite.revoke': 'إلغاء دعوة', 'user.role': 'تغيير رتبة', 'user.suspend': 'إيقاف عضو', 'user.unsuspend': 'إلغاء إيقاف', 'trust.override': 'تعديل ثقة ناشر', 'manga.feature': 'تمييز مانجا', 'manga.unfeature': 'إلغاء تمييز', 'manga.archive': 'أرشفة مانجا', 'manga.purge': 'حذف نهائي', 'chapter.archive': 'أرشفة فصل', 'chapter.restore': 'استعادة فصل للمراجعة', 'pubreq.approve': 'قبول طلب نشر', 'pubreq.reject': 'رفض طلب نشر', 'genre.add': 'إضافة تصنيف', 'genre.remove': 'حذف تصنيف', 'report.confirmed': 'تأكيد بلاغ', 'report.unconfirmed': 'بلاغ غير مؤكد', 'report.closed': 'إغلاق بلاغ', 'report.reviewing': 'بلاغ قيد الفحص', 'manga.import': 'استيراد مانجا بالروابط', 'manga.quick': 'رفع سريع', 'reel.delete': 'حذف ريل', 'reel.hide': 'إخفاء ريل', 'reel.unhide': 'إظهار ريل', 'comment.hide': 'إخفاء تعليق', 'comment.unhide': 'إظهار تعليق', 'user.age': 'تحديد فئة عمرية لعضو', 'manga.rating': 'تغيير الفئة العمرية لمانجا' };
 const actAr = a => ACTION_AR[a] || (a.startsWith('settings.') ? 'تعديل إعداد: ' + a.slice(9) : a);
-const adminTabs = cur => H`<div class="tabs" role="tablist">${ADMIN_TABS.map(([k, t]) => H`<a role="tab" href="#/admin?tab=${k}" aria-selected="${k === cur}">${t}</a>`)}</div>`;
+const adminTabs = cur => H`<a class="btn primary" href="#/quick" id="quickbtn" style="width:100%;margin-top:8px">${ic('upload')} رفع سريع للمانجا من الهاتف</a><div class="tabs" role="tablist">${ADMIN_TABS.map(([k, t]) => H`<a role="tab" href="#/admin?tab=${k}" aria-selected="${k === cur}">${t}</a>`)}</div>`;
 
 route('/admin', async ctx => {
   const tab = ADMIN_TABS.find(t => t[0] === ctx.q.tab) ? ctx.q.tab : 'overview';
   ctx.title('الإدارة');
   const body = await ({ overview: tabOverview, users: tabUsers, invites: tabInvites, requests: tabRequests, publishers: tabPublishers, mangas: tabMangas, import: tabImport, settings: tabSettings, audit: tabAudit, health: tabHealth })[tab](ctx);
   ctx.show(H`<div class="page"><div class="wrap"><h1>لوحة الإدارة</h1>${adminTabs(tab)}${body}</div></div>`);
+  if (tab === 'settings') wmPrevPaint();
 }, OWNER);
 const pgq = (el, tab) => { const { q } = parseHash(); q.page = el.dataset.page; go('#/admin' + qs(q)); };
 ACT.admPage = el => pgq(el);
@@ -3107,11 +3477,17 @@ async function tabUsers(ctx) {
   const q = ctx.q.q || '', role = ctx.q.role || 'all', page = Math.max(1, +ctx.q.page || 1);
   const d = await rpc('admin_users', { p_q: q, p_role: role, p_page: page });
   return H`<form class="row wrap-r" data-form="admFilter" data-tab="users" style="margin-bottom:12px"><input type="search" name="q" value="${q}" placeholder="بحث بالاسم أو البريد" style="flex:1;min-width:180px"><select name="role" style="width:auto"><option value="all">كل الرتب</option>${Object.entries(ROLE_AR).map(([k, v]) => H`<option value="${k}" ${role === k ? 'selected' : ''}>${v}</option>`)}</select><button class="btn">بحث</button></form>
-    <div class="tscroll"><table class="t"><thead><tr><th>العضو</th><th>الرتبة</th><th>آخر ظهور</th><th>الحالة</th><th></th></tr></thead><tbody>${d.items.map(u => H`<tr data-uid="${u.id}" data-uname="${u.name}"><td><a href="#/user/${u.username}"><b>${u.name}</b></a><div class="faint tiny" dir="ltr" style="text-align:start">${u.email}</div></td><td><span class="chip">${ROLE_AR[u.role]}</span></td><td class="faint small">${u.last_seen ? ago(u.last_seen) : '—'}</td>
+    <div class="tscroll"><table class="t"><thead><tr><th>العضو</th><th>الرتبة</th><th>الفئة العمرية</th><th>آخر ظهور</th><th>الحالة</th><th></th></tr></thead><tbody>${d.items.map(u => H`<tr data-uid="${u.id}" data-uname="${u.name}"><td><a href="#/user/${u.username}"><b>${u.name}</b></a><div class="faint tiny" dir="ltr" style="text-align:start">${u.email}</div></td><td><span class="chip">${ROLE_AR[u.role]}</span></td><td>${u.role === 'owner' ? H`<span class="muted small">يرى كل شيء</span>` : H`<button class="btn sm ${u.age_band && u.age_band !== 'unknown' ? '' : 'ghost'}" data-act="admAge" data-band="${u.age_band || 'unknown'}" title="تغيير الفئة العمرية">${AGE_BAND_AR[u.age_band] || AGE_BAND_AR.unknown}</button>`}</td><td class="faint small">${u.last_seen ? ago(u.last_seen) : '—'}</td>
       <td>${u.suspended ? H`<span class="chip" style="color:var(--bad)">موقوف</span><div class="faint tiny">${u.suspend_reason || ''}</div>` : H`<span class="muted small">نشط</span>`}</td>
       <td>${u.role === 'owner' ? '' : H`<div class="row wrap-r" style="gap:6px"><button class="btn sm" data-act="admRole" data-role="${u.role}">الرتبة</button>${u.suspended ? H`<button class="btn sm" data-act="admUnsuspend">رفع الإيقاف</button>` : H`<button class="btn sm bad" data-act="admSuspend">إيقاف</button>`}</div>`}</td></tr>`)}</tbody></table></div>
     ${pager(page, d.total, 30, 'admPage')}`;
 }
+ACT.admAge = async el => {
+  const tr = el.closest('tr'); const cur = el.dataset.band;
+  const r = await modal('الفئة العمرية لـ ' + tr.dataset.uname, H`<div class="field"><label for="ag">الفئة</label><select id="ag">${Object.entries(AGE_BAND_AR).map(([k, v]) => H`<option value="${k}" ${k === cur ? 'selected' : ''}>${v}${k === 'unknown' ? ' (للجميع فقط)' : k === 'under16' ? ' (للجميع فقط + تغطية الشتائم)' : k === 'teen' ? ' (حتى فئة 16)' : ' (كل شيء)'}</option>`)}</select></div><div class="field"><label for="agr">السبب (يُسجَّل)</label><input id="agr" maxlength="200"></div><p class="hint">لا تُحفظ أي صورة للوجه. يُسجَّل فقط أنك حددت الفئة.</p>`,
+    [{ label: 'إلغاء', value: undefined }, { label: 'حفظ', cls: 'primary', collect: bg => ({ band: $('#ag', bg).value, reason: $('#agr', bg).value.trim() }) }]);
+  if (!r || r.band === cur) return; await rpc('admin_set_age', { p_user: tr.dataset.uid, p_band: r.band, p_reason: r.reason || null }); toast('حُدّثت الفئة العمرية', 'ok'); render();
+};
 FORM.admFilter = (f, v) => go('#/admin' + qs({ tab: f.dataset.tab, q: v.q, role: v.role === 'all' ? '' : v.role, trust: v.trust === 'all' ? '' : v.trust, status: v.status === 'all' ? '' : v.status }));
 ACT.admRole = async el => {
   const tr = el.closest('tr'); const cur = el.dataset.role;
@@ -3212,6 +3588,20 @@ async function tabSettings() {
     <div class="split">${num('reel_pages_user', 'مانجا سريعة: أقصى صفحات للعضو', 'من 4 إلى 50.')}${num('reel_pages_pub', 'مانجا سريعة: أقصى صفحات للناشر', 'من 4 إلى 50.')}${num('reel_pages_top', 'مانجا سريعة: أقصى صفحات للأقوى', 'من 4 إلى 50.')}</div>
     <div class="split">${num('reel_video_user', 'فيديو: أقصى مدة للعضو (ثواني)', '180 = 3 دقائق.')}${num('reel_video_mid', 'فيديو: أقصى مدة للمتوسط (ثواني)', '300 = 5 دقائق.')}${num('reel_video_top', 'فيديو: أقصى مدة للأقوى (ثواني)', '900 = 15 دقيقة. من 10 إلى 1800.')}</div>
     <div class="split">${num('reel_video_mb', 'أقصى حجم للفيديو (ميغابايت)', 'من 5 إلى 50. الباقة المجانية في Supabase تسمح بـ 50 كحد أعلى للملف الواحد. يُضغط الفيديو تلقائياً ليناسب هذا الحجم.')}${num('reel_videos_per_day', 'أقصى فيديوهات للعضو في اليوم', 'من 1 إلى 20.')}</div>
+    <h3 style="margin:16px 0 8px">الفئات العمرية وحماية القرّاء</h3>
+    ${tog('age_gate_on', 'تفعيل نظام الفئات العمرية', 'عند الإيقاف يرى الجميع كل شيء. عند التفعيل: للجميع / من 16 / من 18، ويُحجب ما فوق فئة القارئ (العمل والصفحات والصور نفسها).')}
+    <div class="field" style="margin-top:12px"><label for="s_age_unverified_level">ما الذي يراه الزائر أو من لم تُحدَّد فئته؟</label><select id="s_age_unverified_level" name="age_unverified_level"><option value="0" ${+s.age_unverified_level === 0 ? 'selected' : ''}>الأعمال المناسبة للجميع فقط (الأكثر أماناً)</option><option value="1" ${+s.age_unverified_level === 1 ? 'selected' : ''}>حتى فئة 16</option></select><div class="hint">المالك والمراجعون يرون كل شيء دائماً. فئة العضو تحددها أنت من تبويب «الأعضاء».</div></div>
+    <div class="field"><label for="s_profanity_words">كلمات الشتائم التي تُغطّى بالأسود لمن هم تحت 16</label><textarea id="s_profanity_words" name="profanity_words" rows="5" style="min-height:110px">${(s.profanity_words || []).join('\n')}</textarea><div class="hint">كلمة في كل سطر (أو افصل بفاصلة). تُغطّى أيضاً مع التشكيل والتطويل والحروف المكررة وبادئات مثل «و»، «ال»، «ب». يبقى النص الأصلي محفوظاً كما كتبه صاحبه، والتغطية للعرض فقط.</div></div>
+    <h3 style="margin:16px 0 8px">العلامة المائية (طبقة واحدة لكل الصفحات)</h3>
+    <p class="muted small">تُرسم فوق الصفحات كطبقة منفصلة ولا تُدمج في الصور نفسها، لذلك تغييرها هنا يغيّر كل الفصول فوراً، وتبقى الصور الأصلية سليمة.</p>
+    <div class="split"><div>
+      ${tog('wm_on', 'إظهار العلامة المائية', 'إيقافها يخفيها من كل الصفحات.')}
+      <div class="field"><label for="s_wm_scope">أين تظهر؟</label><select id="s_wm_scope" name="wm_scope"><option value="all" ${s.wm_scope !== 'external' ? 'selected' : ''}>على كل الصفحات</option><option value="external" ${s.wm_scope === 'external' ? 'selected' : ''}>فقط على الصفحات المضافة بالروابط (الخارجية)</option></select></div>
+      <div class="field"><label for="s_wm_text">نص العلامة (فارغ = اسم الموقع)</label><input id="s_wm_text" name="wm_text" value="${s.wm_text || ''}" maxlength="40"></div>
+      <div class="field"><label for="s_wm_image">أو رابط صورة الشعار (https، اختياري)</label><input id="s_wm_image" name="wm_image" value="${s.wm_image || ''}" dir="ltr" placeholder="https://…/logo.png"><div class="hint">إن وُجد رابط صورة تُعرض الصورة بدل النص.</div></div>
+      <div class="field"><label for="s_wm_pos">المكان</label><select id="s_wm_pos" name="wm_pos">${[['br', 'أسفل اليمين'], ['bl', 'أسفل اليسار'], ['tr', 'أعلى اليمين'], ['tl', 'أعلى اليسار'], ['c', 'الوسط'], ['tile', 'مكرّرة على كامل الصفحة']].map(([k, v]) => H`<option value="${k}" ${s.wm_pos === k ? 'selected' : ''}>${v}</option>`)}</select></div>
+      ${num('wm_opacity', 'الشفافية (0.05 خفيفة جداً إلى 1 كاملة)', '', 0.05)}${num('wm_size', 'الحجم (من 5 إلى 60)', '')}
+    </div><div><div class="lbl">معاينة مباشرة</div><div class="wmprev" id="wmprev" aria-hidden="true"></div></div></div>
     <h3 style="margin:16px 0 8px">نشر المانجا المستوردة</h3>
     <div class="field"><label for="s_owner_team_name">اسم «فريق المالك»</label><input id="s_owner_team_name" name="owner_team_name" value="${s.owner_team_name || 'فريق المالك'}" maxlength="40"><div class="hint">يظهر هذا الاسم كناشر للمانجا التي تضيفها بالروابط وتختار لها «فريق المالك».</div></div>
     <h3 style="margin:16px 0 8px">فحص الذكاء الاصطناعي للمانجا</h3>
@@ -3230,6 +3620,13 @@ async function tabSettings() {
     <div class="panel"><h2>التصنيفات</h2><div class="row wrap-r" style="gap:8px;margin-bottom:12px">${((site && site.genres) || []).map(g => H`<span class="chip">${g} <button data-act="genreDel" data-g="${g}" aria-label="حذف ${g}" style="color:var(--bad)">×</button></span>`)}</div>
     <form class="row" data-form="genreAdd"><input name="name" placeholder="تصنيف جديد" maxlength="30" required><button class="btn">إضافة</button></form></div>`;
 }
+function wmPrevPaint() {
+  const f = $('form[data-form=saveSettings]'), box = $('#wmprev'); if (!f || !box) return;
+  const v = formVals(f);
+  box.innerHTML = '<div class="wmp-bg"><i></i><i></i><i></i></div>' + String(wmLayer(true, { on: !!v.wm_on, scope: 'all', text: v.wm_text, image: v.wm_image, pos: v.wm_pos, opacity: v.wm_opacity, size: v.wm_size }));
+}
+document.addEventListener('input', e => { if (e.target.closest && e.target.closest('form[data-form=saveSettings]')) wmPrevPaint(); });
+document.addEventListener('change', e => { if (e.target.closest && e.target.closest('form[data-form=saveSettings]')) wmPrevPaint(); });
 async function aiPingNow() {
   const token = await authToken(); const r = await rawFetch('POST', AI_URL, { body: { action: 'ping' }, token, timeout: 60000 });
   if (r.status === 404) return { ok: false, message: 'الدالة ai-check غير منشورة بعد على Supabase.' };
@@ -3250,6 +3647,7 @@ FORM.saveSettings = async (f, v) => {
   const cur = await rpc('settings_get'); let n = 0;
   for (const k of Object.keys(cur)) {
     if (!(k in v)) continue; let nv = v[k]; if (typeof cur[k] === 'number') nv = +nv; if (typeof cur[k] === 'boolean') nv = !!nv;
+    if (k === 'profanity_words') nv = [...new Set(String(nv).split(/[\n,،]+/).map(x => x.trim()).filter(Boolean))];
     if (JSON.stringify(nv) !== JSON.stringify(cur[k])) { await rpc('settings_set', { p_key: k, p_value: nv }); n++; }
   }
   site = await rpcAnon('site_info'); chrome(); toast(n ? 'حُفظت الإعدادات (' + n + ')' : 'لا تغييرات', 'ok');
@@ -3347,6 +3745,7 @@ async function tabImport() {
         <div class="field"><label for="imp_src">المصدر والترخيص (يظهر للقرّاء)</label><input id="imp_src" name="source" maxlength="200" placeholder="مثال: Pepper&Carrot — David Revoy — CC BY 4.0"><div class="hint">مهم قانونياً: اذكر صاحب العمل والترخيص أو إذن النشر.</div></div>
         <div class="opt-grid"><div class="field"><label for="imp_credit">تُنشر باسم</label><select id="imp_credit" name="credit" data-imp="credit"><option value="owner">اسمي أنا (المالك) — للأعمال الأفضل</option><option value="team">${(site && site.owner_team_name) || 'فريق المالك'} — للأعمال المتوسطة</option><option value="custom">اسم آخر…</option></select></div>
           <div class="field" id="imp-team" hidden><label for="imp_team">اسم الفريق</label><input id="imp_team" name="team" maxlength="60"></div></div>
+        <div class="field"><label for="imp_age">الفئة العمرية</label><select id="imp_age" name="age_rating"><option value="0">للجميع (نظيف تماماً)</option><option value="1">من 16 فما فوق</option><option value="2">من 18 فما فوق</option></select><div class="hint">القارئ الأصغر لا يرى العمل. ممنوع المحتوى الجنسي الصريح.</div></div>
       </div>
       <div class="field"><label for="imp_ch">الفصول وروابط الصفحات</label><textarea id="imp_ch" name="chapters" rows="12" class="mono" dir="ltr" data-imp="chapters" placeholder="# 1 - Episode 1&#10;https://example.com/ep1/01.jpg&#10;https://example.com/ep1/02.jpg&#10;&#10;# 2&#10;https://example.com/ep2/{nn}.jpg 1-24"></textarea>
         <div class="hint">كل سطر يبدأ بـ <b>#</b> يبدأ فصلاً جديداً (رقمه وعنوانه اختياريان). تحته رابط كل صفحة في سطر، بالترتيب. أو رابط فيه <b dir="ltr">{nn}</b> ثم مدى الأرقام مثل <b dir="ltr">1-24</b>، فيُنشئ الروابط كلها بنفسه. الروابط يجب أن تبدأ بـ https://</div></div>
@@ -3406,7 +3805,7 @@ FORM.impSubmit = async (f, v) => {
     if ((v.description || '').trim().length < 10) throw mkErr('اكتب وصفاً للمانجا (10 أحرف على الأقل).', 'BAD_INPUT');
     if (!genres.length) throw mkErr('اختر تصنيفاً واحداً على الأقل.', 'BAD_INPUT');
     if (!(v.source || '').trim()) { if (!await confirmDlg('لم تكتب المصدر والترخيص. يُنصح دائماً بذكر صاحب العمل والترخيص. المتابعة بدونه؟', { ok: 'متابعة', title: 'بدون مصدر' })) throw mkErr('أُلغي.', 'ABORT'); }
-    Object.assign(base, { title: v.title, description: v.description, author: v.author, artist: v.artist, genres, work_status: v.work_status, language: v.language, cover_url: v.cover_url || null, source: v.source || '', credit: v.credit, team: v.team || '' });
+    Object.assign(base, { title: v.title, description: v.description, author: v.author, artist: v.artist, genres, work_status: v.work_status, language: v.language, cover_url: v.cover_url || null, source: v.source || '', credit: v.credit, team: v.team || '', age_rating: +v.age_rating || 0 });
   }
   const credit = add ? '' : ({ owner: 'باسمك أنت', team: 'باسم «' + ((site && site.owner_team_name) || 'فريق المالك') + '»', custom: 'باسم «' + (v.team || '') + '»' })[v.credit];
   if (!await confirmDlg(`سيُضاف ${r.chapters.length} فصل (${r.pages} صفحة) ${add ? 'إلى المانجا المحددة' : 'كمانجا جديدة ' + credit} وتظهر للقرّاء فوراً. متابعة؟`, { ok: 'إضافة', title: 'تأكيد الإضافة' })) throw mkErr('أُلغي.', 'ABORT');
@@ -3434,6 +3833,307 @@ FORM.impSubmit = async (f, v) => {
   go('#/manga/' + mid);
 };
 
+// ---- 62_quick.js
+// ======================================================================
+//  الرفع السريع (4.4، للمالك): من ملفات الهاتف إلى موقع منشور
+//  ZIP / CBZ أو صور → يُرتَّب تلقائياً (عمل ← فصل ← صفحات) → يُضغط ويُرفع ويُنشر دفعة واحدة.
+//  قابل للإكمال: إن انقطع، أعد اختيار نفس الملفات وسيُكمل ما لم يُنشر.
+// ======================================================================
+
+// ---------- قراءة ملفات ZIP داخل المتصفح (بلا مكتبات) ----------
+const QK_IMG = /\.(jpe?g|png|webp|gif|bmp)$/i;
+const qkMime = n => ({ png: 'image/png', webp: 'image/webp', gif: 'image/gif', bmp: 'image/bmp' })[n.split('.').pop().toLowerCase()] || 'image/jpeg';
+const qkHidden = parts => parts.some(p => p.startsWith('.') || p === '__MACOSX');
+function qkDecodeName(bytes, utf) {
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { if (utf) return new TextDecoder().decode(bytes); }
+  try { return new TextDecoder('windows-1256').decode(bytes); } catch { return new TextDecoder().decode(bytes); }
+}
+async function qkZipList(file) {
+  const bad = () => mkErr(`«${file.name}» ليس ملف ZIP/CBZ سليماً.`, 'BAD_ZIP');
+  const tail = new DataView(await file.slice(Math.max(0, file.size - 65557)).arrayBuffer());
+  let e = -1;
+  for (let i = tail.byteLength - 22; i >= 0; i--) if (tail.getUint32(i, true) === 0x06054b50) { e = i; break; }
+  if (e < 0) throw bad();
+  const count = tail.getUint16(e + 10, true), size = tail.getUint32(e + 12, true), off = tail.getUint32(e + 16, true);
+  if (count === 0xffff || size === 0xffffffff || off === 0xffffffff) throw mkErr(`«${file.name}» أكبر من المدعوم. قسّمه إلى ملفات أصغر.`, 'ZIP64');
+  const buf = await file.slice(off, off + size).arrayBuffer(), v = new DataView(buf), out = [];
+  let p = 0;
+  for (let k = 0; k < count; k++) {
+    if (p + 46 > v.byteLength || v.getUint32(p, true) !== 0x02014b50) throw bad();
+    const flags = v.getUint16(p + 8, true), method = v.getUint16(p + 10, true), csize = v.getUint32(p + 20, true), usize = v.getUint32(p + 24, true);
+    const nl = v.getUint16(p + 28, true), xl = v.getUint16(p + 30, true), cl = v.getUint16(p + 32, true), lo = v.getUint32(p + 42, true);
+    const name = qkDecodeName(new Uint8Array(buf, p + 46, nl), flags & 0x800);
+    p += 46 + nl + xl + cl;
+    const parts = name.split('/').filter(Boolean);
+    if (name.endsWith('/') || !parts.length || qkHidden(parts) || !QK_IMG.test(name)) continue;
+    if (flags & 1) throw mkErr(`«${file.name}» محمي بكلمة مرور. فك الحماية ثم أعد المحاولة.`, 'ZIP_LOCKED');
+    if (method !== 0 && method !== 8) throw mkErr(`«${file.name}» مضغوط بطريقة غير مدعومة. أعد ضغطه بصيغة ZIP العادية.`, 'ZIP_METHOD');
+    out.push({
+      parts, size: usize,
+      get: async () => {
+        const h = new DataView(await file.slice(lo, lo + 30).arrayBuffer());
+        const start = lo + 30 + h.getUint16(26, true) + h.getUint16(28, true);
+        let data = file.slice(start, start + csize);
+        if (method === 8) {
+          if (typeof DecompressionStream !== 'function') throw mkErr('متصفحك قديم ولا يفك ZIP. حدّث الهاتف أو اختر الصور مباشرة.', 'NO_UNZIP');
+          data = await new Response(data.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
+        }
+        const n = parts[parts.length - 1];
+        return new File([data], n, { type: qkMime(n) });
+      }
+    });
+  }
+  return out;
+}
+
+// ---------- فهم أسماء الملفات والمجلدات ----------
+const qkClean = s => String(s).replace(/\[[^\]]*\]|\([^)]*\)|\{[^}]*\}/g, ' ').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').replace(/^[\s\-–—.:،#]+|[\s\-–—.:،#]+$/g, '').trim();
+// «One Title - Chapter 05» → { title: 'One Title', num: 5 } ، «ch 3» → { title: '', num: 3 }
+function qkParseName(seg) {
+  const s = qkClean(arDigits(seg));
+  let m = s.match(/^(.*?)[\s\-–—.#]*(?:chapter|chap|ch|episode|ep|الفصل|فصل|الحلقة|حلقة|vol|v|c|#)[\s\-–—.#]*(\d{1,4}(?:\.\d{1,2})?)$/i);
+  // الكلمة المختصرة (c, v, ch…) لا تُحتسب إن كانت جزءاً من كلمة أطول
+  if (m && m[1] && /[A-Za-z]$/.test(s.slice(0, m[1].length)) && /^[A-Za-z]/.test(s.slice(m[1].length))) m = null;
+  if (!m) m = s.match(/^(.*?)[\s\-–—.#]*(\d{1,4}(?:\.\d{1,2})?)$/);
+  if (!m) return { title: s, num: null };
+  return { title: qkClean(m[1]), num: +m[2] };
+}
+// dirs: أسماء الأرشيف ثم المجلدات من الأعلى للأسفل
+function qkClassify(dirs) {
+  const d = dirs.filter((x, i) => i === 0 || qkClean(x) !== qkClean(dirs[i - 1]));
+  if (!d.length) return { title: '', num: 1 };
+  const last = qkParseName(d[d.length - 1]);
+  if (last.num == null) return { title: last.title, num: 1 };
+  if (last.title) return { title: last.title, num: last.num };
+  // اسم المجلد رقم فقط: اسم العمل من المجلد الأعلى
+  const up = d.length > 1 ? qkParseName(d[d.length - 2]) : null;
+  return { title: up ? (up.num != null && up.title ? up.title : qkClean(arDigits(d[d.length - 2]))) : '', num: last.num };
+}
+const qkCollator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
+const qkKey = t => qkClean(t).toLowerCase();
+// items: [{ parts: [...مجلدات, اسم الملف], size, get }]
+function qkGroup(items) {
+  const map = new Map();
+  const grp = title => { const k = qkKey(title); if (!map.has(k)) map.set(k, { key: rid(), title, chapters: new Map(), cover: null }); return map.get(k); };
+  const sorted = [...items].sort((a, b) => qkCollator.compare(a.parts.join('/'), b.parts.join('/')));
+  for (const it of sorted) {
+    const name = it.parts[it.parts.length - 1], dirs = it.parts.slice(0, -1);
+    const isCover = /^(cover|غلاف|الغلاف)\b/i.test(name.replace(/\.[^.]+$/, ''));
+    if (isCover) { const p = dirs.length ? qkParseName(dirs[dirs.length - 1]) : { title: '' }; grp(p.title).cover = it; continue; }
+    const c = qkClassify(dirs), g = grp(c.title);
+    if (!g.chapters.has(c.num)) g.chapters.set(c.num, []);
+    g.chapters.get(c.num).push(it);
+  }
+  return [...map.values()].filter(g => g.chapters.size).map(g => ({ ...g, chapters: [...g.chapters.entries()].sort((a, b) => a[0] - b[0]).map(([number, pages]) => ({ key: rid(), number, pages })) }));
+}
+
+// ---------- الواجهة ----------
+let QK = null;
+const qkFmtMB = b => (b / 1048576).toFixed(b < 10485760 ? 1 : 0) + ' م.ب';
+route('/quick', async ctx => {
+  ctx.title('رفع سريع');
+  QK = { items: [], groups: [], urls: [], running: false, stop: false, log: [] };
+  leaveGuard = () => !!QK && QK.running;
+  onCleanup(() => { if (QK) { QK.stop = true; QK.urls.forEach(u => URL.revokeObjectURL(u)); QK = null; } });
+  const genres = (site && site.genres) || [];
+  ctx.show(H`<div class="page"><div class="wrap qk" style="max-width:820px">
+    <a class="muted small" href="#/admin">← لوحة الإدارة</a>
+    <h1>رفع سريع</h1>
+    <p class="muted">اختر ملفات ZIP أو CBZ أو صوراً من هاتفك. يرتّب الموقع الأعمال والفصول والصفحات، ثم يرفعها وينشرها دفعة واحدة. تقدر تختار عشرات الملفات مرة واحدة.</p>
+    <div class="panel" style="margin-top:12px"><label class="btn primary" for="qkf" id="qkpick" style="width:100%">${ic('upload')} اختيار الملفات</label><input type="file" id="qkf" multiple class="sr">
+      <details class="small muted" style="margin-top:10px"><summary>كيف أسمّي الملفات حتى يرتّبها صح؟</summary>
+        <div style="margin-top:8px">كل ملف مضغوط باسم العمل ورقم الفصل، مثل:<br><span class="kbd">اسم العمل - 1.zip</span> <span class="kbd">اسم العمل - 2.zip</span><br>أو ملف واحد فيه مجلد لكل عمل، وداخله مجلد لكل فصل:<br><span class="kbd">اسم العمل/1/001.jpg</span><br>صورة باسم <span class="kbd">cover</span> تصير الغلاف. إن لم توجد، تصير أول صفحة هي الغلاف.</div></details></div>
+    <div id="qklist" style="margin-top:14px"></div>
+    <form class="panel" data-form="quickGo" id="qkform" hidden style="margin-top:14px">
+      <h2>إعدادات الدفعة</h2>
+      <div class="field"><label>التصنيفات (للأعمال الجديدة)</label><div class="row wrap-r" style="gap:8px">${genres.map(g => H`<label class="chip"><input type="checkbox" data-qg="${g}" style="margin-inline-end:4px">${g}</label>`)}</div></div>
+      <div class="split"><div class="field"><label for="qk_age">الفئة العمرية</label><select id="qk_age" name="age_rating"><option value="0">للجميع (نظيف تماماً)</option><option value="1">من 16 فما فوق</option><option value="2">من 18 فما فوق</option></select></div>
+        <div class="field"><label for="qk_ws">حالة الأعمال</label><select id="qk_ws" name="work_status"><option value="ongoing">مستمرة</option><option value="completed">مكتملة</option><option value="hiatus">متوقفة</option></select></div></div>
+      <div class="split"><div class="field"><label for="qk_credit">تُنشر باسم</label><select id="qk_credit" name="credit"><option value="owner">اسمي أنا (المالك)</option><option value="team">${(site && site.owner_team_name) || 'فريق المالك'}</option></select></div>
+        <div class="field"><label for="qk_src">المصدر / الترخيص (يظهر للقرّاء)</label><input id="qk_src" name="source" maxlength="200" placeholder="مثال: عملي الخاص، أو CC BY 4.0"></div></div>
+      <label class="check" style="margin-bottom:12px"><input type="checkbox" name="rights"><span>أملك حق نشر هذه الأعمال (من تأليفي، أو بترخيص، أو بإذن صاحبها).</span></label>
+      <div class="row wrap-r" style="gap:8px"><button class="btn primary" type="submit" style="flex:1">ارفع وانشر</button><button class="btn ghost" type="button" data-act="qkClear">مسح الاختيار</button></div>
+    </form>
+    <div class="panel" id="qkprog" hidden style="margin-top:14px"><div class="row"><b class="grow" id="qkstat">…</b><button class="btn sm bad" type="button" data-act="qkStop" id="qkstop">إيقاف</button></div>
+      <div class="bar" style="margin:10px 0"><i id="qkbar" style="width:0"></i></div><div class="small muted">اترك هذه الصفحة مفتوحة والشاشة شغّالة حتى يكتمل الرفع.</div><div id="qklog" class="hist" style="margin-top:10px"></div></div>
+  </div></div>`);
+  $('#qkf').addEventListener('change', e => { const fl = Array.from(e.target.files || []); e.target.value = ''; qkAdd(fl); });
+}, OWNER);
+
+async function qkAdd(files) {
+  if (!QK || QK.running || !files.length) return;
+  const mine = QK, errors = [];
+  for (const f of files) {
+    try {
+      if (/\.(zip|cbz)$/i.test(f.name) || /zip|comicbook/i.test(f.type)) {
+        const base = f.name.replace(/\.(zip|cbz)$/i, '');
+        const list = await qkZipList(f);
+        if (!list.length) errors.push(`«${f.name}»: لا توجد صور بداخله.`);
+        list.forEach(it => mine.items.push({ ...it, parts: [base, ...it.parts] }));
+      } else if (QK_IMG.test(f.name) || /^image\//.test(f.type)) mine.items.push({ parts: [f.name], size: f.size, get: async () => (f.type ? f : new File([f], f.name, { type: qkMime(f.name) })) });
+      else errors.push(`«${f.name}»: صيغة غير مدعومة (استعمل ZIP أو CBZ أو صوراً؛ ملفات RAR/CBR و PDF لا تُقرأ).`);
+    } catch (e) { errors.push(e.message); }
+  }
+  if (QK !== mine) return;
+  // نحافظ على الأسماء التي عدّلها المالك
+  const old = new Map(mine.groups.map(g => [g.auto, g.title]));
+  mine.groups = qkGroup(mine.items).map(g => ({ ...g, auto: qkKey(g.title), title: old.has(qkKey(g.title)) ? old.get(qkKey(g.title)) : g.title }));
+  qkPaint();
+  if (errors.length) toast(errors.slice(0, 3).join(' — '), 'bad');
+}
+function qkPaint() {
+  const box = $('#qklist'), form = $('#qkform'); if (!box || !QK) return;
+  QK.urls.forEach(u => URL.revokeObjectURL(u)); QK.urls = [];
+  const gs = QK.groups, pages = gs.reduce((a, g) => a + g.chapters.reduce((b, c) => b + c.pages.length, 0), 0), bytes = QK.items.reduce((a, i) => a + i.size, 0);
+  form.hidden = !gs.length;
+  box.innerHTML = gs.length ? String(H`<div class="small muted" style="margin-bottom:8px">${gs.length} عمل · ${gs.reduce((a, g) => a + g.chapters.length, 0)} فصل · ${pages} صفحة · ${qkFmtMB(bytes)} قبل الضغط</div>
+    ${gs.map(g => H`<div class="panel qk-g" data-g="${g.key}" style="margin-bottom:10px"><div class="row" style="align-items:flex-start;gap:12px">
+      <img class="qk-cov" alt="" data-cov="${g.key}">
+      <div class="grow"><div class="field" style="margin:0 0 8px"><label>اسم العمل</label><input data-qt="${g.key}" value="${g.title}" maxlength="120" placeholder="اكتب اسم العمل"></div>
+      <div class="qk-chs">${g.chapters.map(c => H`<div class="qk-ch" data-c="${c.key}"><span>الفصل</span><input type="number" step="any" min="0" inputmode="decimal" data-qn="${c.key}" value="${c.number}" aria-label="رقم الفصل"><span class="muted small grow">${c.pages.length} صفحة</span><button type="button" class="icon-btn" data-act="qkDrop" aria-label="إزالة الفصل">×</button></div>`)}</div></div></div></div>`)}`) : '';
+  gs.forEach(async g => {
+    const it = g.cover || (g.chapters[0] && g.chapters[0].pages[0]); if (!it) return;
+    try { const f = await it.get(); const img = $(`[data-cov="${g.key}"]`); if (!QK || !img) return; const u = URL.createObjectURL(f); QK.urls.push(u); img.src = u; } catch { }
+  });
+}
+document.addEventListener('input', e => {
+  if (!QK || !e.target.dataset) return;
+  const t = e.target.dataset.qt, n = e.target.dataset.qn;
+  if (t) { const g = QK.groups.find(x => x.key === t); if (g) g.title = e.target.value; }
+  if (n) for (const g of QK.groups) { const c = g.chapters.find(x => x.key === n); if (c) c.number = e.target.value === '' ? NaN : +e.target.value; }
+});
+ACT.qkDrop = el => {
+  const key = el.closest('[data-c]').dataset.c;
+  for (const g of QK.groups) g.chapters = g.chapters.filter(c => { if (c.key !== key) return true; const gone = new Set(c.pages); QK.items = QK.items.filter(i => !gone.has(i)); return false; });
+  QK.groups = QK.groups.filter(g => g.chapters.length); qkPaint();
+};
+ACT.qkClear = () => { if (!QK || QK.running) return; QK.items = []; QK.groups = []; qkPaint(); };
+ACT.qkStop = () => { if (QK) { QK.stop = true; const b = $('#qkstop'); if (b) b.disabled = true; } };
+
+function qkCheck(groups, maxPages) {
+  const titles = new Set();
+  for (const g of groups) {
+    const t = g.title.trim();
+    if (t.length < 2) throw mkErr('اكتب اسماً لكل عمل (حرفان على الأقل).', 'BAD_TITLE');
+    if (titles.has(qkKey(t))) throw mkErr(`الاسم «${t}» مكرر. وحّدهما أو غيّر أحدهما.`, 'DUP_TITLE');
+    titles.add(qkKey(t));
+    const nums = new Set();
+    for (const c of g.chapters) {
+      if (!(c.number >= 0 && c.number <= 99999)) throw mkErr(`«${t}»: رقم فصل غير صالح.`, 'BAD_NUMBER');
+      if (nums.has(c.number)) throw mkErr(`«${t}»: رقم الفصل ${numStr(c.number)} مكرر.`, 'DUP_NUMBER');
+      nums.add(c.number);
+      if (c.pages.length > maxPages) throw mkErr(`«${t}» الفصل ${numStr(c.number)}: فيه ${c.pages.length} صفحة والحد ${maxPages}. قسّمه إلى فصلين.`, 'TOO_MANY');
+    }
+  }
+}
+
+FORM.quickGo = async (f, v) => {
+  if (!QK || QK.running) return;
+  if (!v.rights) throw mkErr('أكّد أنك تملك حق النشر أولاً.', 'RIGHTS');
+  const genres = $$('[data-qg]', f).filter(x => x.checked).map(x => x.dataset.qg);
+  if (!genres.length) throw mkErr('اختر تصنيفاً واحداً على الأقل.', 'NO_GENRE');
+  if (genres.length > 6) throw mkErr('ستة تصنيفات كحد أقصى.', 'BAD_GENRE');
+  qkCheck(QK.groups, (site && +site.max_pages) || 250);
+  const base = { genres, age_rating: +v.age_rating || 0, work_status: v.work_status, credit: v.credit, source: v.source || '', language: 'ar' };
+  await qkRun(base);
+};
+
+async function qkRun(base) {
+  const mine = QK; mine.running = true; mine.stop = false;
+  const form = $('#qkform'), prog = $('#qkprog'), log = $('#qklog');
+  form.hidden = true; $('#qklist').hidden = true; $('#qkpick').hidden = true; prog.hidden = false; log.innerHTML = ''; $('#qkstop').disabled = false;
+  let lock = null; const keepAwake = async () => { try { lock = await navigator.wakeLock.request('screen'); } catch { } };
+  const onVis = () => { if (!document.hidden) keepAwake(); };
+  await keepAwake(); document.addEventListener('visibilitychange', onVis);
+  const total = mine.groups.reduce((a, g) => a + g.chapters.reduce((b, c) => b + c.pages.length, 0), 0);
+  let done = 0, okWorks = 0, okCh = 0, failed = 0, used = 0;
+  const say = t => { const s = $('#qkstat'); if (s) s.textContent = t; };
+  const bar = () => { const b = $('#qkbar'); if (b) b.style.width = Math.round(done / Math.max(1, total) * 100) + '%'; };
+  const note = (cls, t, href) => { log.insertAdjacentHTML('beforeend', String(H`<div class="h ${cls}">${t}${href ? H` <a href="${href}"><u>فتح</u></a>` : ''}</div>`)); };
+  try {
+    for (const g of mine.groups) {
+      if (mine.stop || QK !== mine) break;
+      const title = g.title.trim();
+      try {
+        say(`${title}: تجهيز…`);
+        const st = await rpc('owner_quick_start', { p: { ...base, title, chapters: g.chapters.map(c => ({ number: c.number })) } });
+        used = +st.used_bytes || used;
+        const byNum = new Map(st.chapters.map(c => [+c.number, c]));
+        const ready = [];
+        for (const c of g.chapters) {
+          if (mine.stop || QK !== mine) break;
+          const sv = byNum.get(+c.number);
+          if (!sv || sv.state !== 'new') { done += c.pages.length; bar(); note('changes_requested', `${title} — الفصل ${numStr(c.number)} منشور سابقاً، تُرك كما هو.`); continue; }
+          try {
+            const r = await qkUploadChapter(mine, sv.id, c, () => { done++; bar(); say(`${title} — الفصل ${numStr(c.number)} · ${done} / ${total} صفحة`); });
+            if (mine.stop) break;
+            await rpc('pub_set_pages', { p_chapter: sv.id, p_pages: r.pages });
+            ready.push(sv.id);
+            if (r.skipped) note('changes_requested', `${title} — الفصل ${numStr(c.number)}: تُركت ${r.skipped} صورة (تالفة أو مكررة).`);
+          } catch (e) { failed++; note('rejected', `${title} — الفصل ${numStr(c.number)}: ${e.message || 'فشل'}`); }
+        }
+        let cover = null;
+        if (!st.has_cover && ready.length) cover = await qkCover(st.manga_id, g).catch(() => null);
+        if (ready.length) {
+          const fin = await rpc('owner_quick_finish', { p_manga: st.manga_id, p_chapters: ready, p_cover: cover });
+          okWorks++; okCh += fin.published; note('approved', `${title}: نُشر ${fin.published} فصل ✓`, '#/manga/' + st.manga_id);
+        }
+      } catch (e) { failed++; note('rejected', `${title}: ${e.message || 'فشل'}`); }
+    }
+  } finally {
+    document.removeEventListener('visibilitychange', onVis);
+    try { if (lock) lock.release(); } catch { }
+    mine.running = false;
+    if (QK === mine) {
+      const stopped = mine.stop;
+      say((stopped ? 'أُوقف الرفع. ' : 'اكتمل. ') + `نُشر ${okCh} فصل في ${okWorks} عمل` + (failed ? ` · تعذّر ${failed}` : '') + (used ? ` · المساحة المستعملة قبل هذه الدفعة ${qkFmtMB(used)} من 1024` : ''));
+      $('#qkstop').hidden = true;
+      $('#qkprog').insertAdjacentHTML('beforeend', String(H`<div class="row wrap-r" style="gap:8px;margin-top:12px"><a class="btn primary" href="#/browse">عرض الأعمال</a><button class="btn" type="button" data-act="qkAgain">${failed || stopped ? 'إعادة المحاولة' : 'رفع دفعة أخرى'}</button></div>`));
+      mine.failed = failed || stopped;
+    }
+  }
+}
+ACT.qkAgain = () => {
+  if (!QK || QK.running) return;
+  if (!QK.failed) { render(); return; }
+  // نفس الملفات ما زالت مختارة: الفصول المنشورة تُتخطّى تلقائياً
+  $('#qkprog').hidden = true; $('#qkform').hidden = false; $('#qklist').hidden = false; $('#qkpick').hidden = false; $('#qkstop').hidden = false;
+  const extra = $('#qkprog > .row:last-child'); if (extra) extra.remove();
+};
+
+async function qkUploadChapter(st, chapterId, c, tick) {
+  const out = new Array(c.pages.length), seen = new Set(); let next = 0, skipped = 0, fatal = null;
+  const worker = async () => {
+    while (next < c.pages.length && !fatal && !st.stop) {
+      const i = next++;
+      let img;
+      try { img = await processImage(await c.pages[i].get(), { maxW: 1600, quality: .84, maxBytes: 1.4e6 }); }
+      catch (e) { if (e.code === 'NO_UNZIP') { fatal = e; return; } skipped++; tick(); continue; }
+      try {
+        const hash = await sha256(img.blob);
+        if (seen.has(hash)) { skipped++; tick(); continue; }
+        seen.add(hash);
+        const path = `${chapterId}/${rid()}.${img.ext}`;
+        await uploadRetry('pages', path, img.blob, null, 4);
+        out[i] = { path, w: img.w, h: img.h, bytes: img.blob.size, hash, age: 0 };
+        tick();
+      } catch (e) { fatal = e; }
+    }
+  };
+  await Promise.all([worker(), worker(), worker()]);
+  if (fatal) throw fatal;
+  const pages = out.filter(Boolean);
+  if (!pages.length && !st.stop) throw mkErr('لا توجد صور صالحة في هذا الفصل.', 'EMPTY');
+  return { pages, skipped };
+}
+async function qkCover(mangaId, g) {
+  const it = g.cover || g.chapters[0].pages[0];
+  const img = await processImage(await it.get(), { maxW: 600, quality: .86, cropRatio: 2 / 3, maxBytes: 4e5 });
+  const path = `${mangaId}/${rid()}.${img.ext}`;
+  await uploadRetry('covers', path, img.blob, null, 3);
+  return path;
+}
+
 // ---- 99_boot.js
 // ======================================================================
 //  الهيكل العام (الشريط العلوي والسفلي)، المظهر، شاشات الإعداد والأخطاء، الإقلاع
@@ -3442,7 +4142,7 @@ FORM.impSubmit = async (f, v) => {
 // ---------- المظهر ----------
 function applyTheme(t) {
   document.documentElement.dataset.theme = t;
-  const m = $('meta[name="theme-color"]'); if (m) m.content = t === 'light' ? '#eef0f7' : '#0d1230';
+  themeBar();
 }
 ACT.theme = () => { const t = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'; store.set('mw_theme', t); applyTheme(t); };
 ACT.skip = () => { const v = $('#view'); if (v) { v.focus(); v.scrollIntoView(); } };
