@@ -51,6 +51,51 @@ language sql stable security definer set search_path = public, extensions, pg_te
   select coalesce(public._role() in ('owner', 'reviewer'), false)
 $$;
 
+-- 4.3: مستوى القارئ للمحتوى: 0 نظيف فقط، 1 حتى 16+، 2 كل شيء. الطاقم يرى كل شيء. غير الموثّق يأخذ age_unverified_level.
+create or replace function public._viewer_level() returns int
+language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
+declare p public.profiles; v_def int := least(greatest(public._setting_int('age_unverified_level', 0), 0), 1);
+begin
+  if not public._setting_bool('age_gate_on', true) then return 2; end if;
+  select * into p from public.profiles where id = auth.uid() and (suspended_until is null or suspended_until <= now());
+  if found then
+    if p.role in ('owner', 'reviewer') or p.age_band = 'adult' then return 2; end if;
+    if p.age_band = 'teen' then return 1; end if;
+    if p.age_band = 'under16' then return 0; end if;
+  end if;
+  return v_def;
+end $$;
+
+-- 4.3: تغطية الشتائم بالأسود (للقارئ دون 16 أو غير الموثّق). القائمة من إعداد profanity_words ويعدّلها المالك.
+create or replace function public._pf_norm(t text) returns text
+language sql immutable as $$
+  select regexp_replace(lower(regexp_replace(translate(coalesce(t, ''), 'أإآٱىةؤئ', 'اااايهوي'), '[\u064B-\u065F\u0670\u0640]', '', 'g')), '(.)\1+', '\1', 'g')
+$$;
+create or replace function public._mask_text(p_text text, p_lvl int) returns text
+language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
+declare words text[]; v_out text := ''; r record; n text; bad boolean; i int;
+begin
+  if p_text is null or p_text = '' or coalesce(p_lvl, 0) >= 1 then return p_text; end if;
+  select coalesce(array_agg(public._pf_norm(btrim(w))), '{}') into words
+    from jsonb_array_elements_text(case when jsonb_typeof(public._setting('profanity_words')) = 'array' then public._setting('profanity_words') else '[]'::jsonb end) w
+   where btrim(w) <> '';
+  if cardinality(words) = 0 then return p_text; end if;
+  for r in select m[1] as piece from regexp_matches(p_text, '([A-Za-z0-9\u0600-\u06FF]+|[^A-Za-z0-9\u0600-\u06FF]+)', 'g') as m loop
+    n := public._pf_norm(r.piece); bad := false; i := 0;
+    -- نجرّب الكلمة كما هي ثم بعد نزع السوابق (و، ف، ب، ل، ك، ال) حتى 3 مرات
+    loop
+      if n = any(words) then bad := true; exit; end if;
+      exit when i >= 3 or char_length(n) <= 2;
+      if left(n, 2) = 'ال' then n := substr(n, 3);
+      elsif left(n, 1) in ('و', 'ف', 'ب', 'ل', 'ك') then n := substr(n, 2);
+      else exit; end if;
+      i := i + 1;
+    end loop;
+    v_out := v_out || case when bad then repeat('█', char_length(r.piece)) else r.piece end;
+  end loop;
+  return v_out;
+end $$;
+
 -- يتأكد أن المستخدم مسجّل وحسابه فعّال وغير موقوف
 create or replace function public._need_user() returns uuid
 language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
@@ -151,7 +196,7 @@ language sql stable security definer set search_path = public, extensions, pg_te
     'work_status', m.work_status, 'chapters', m.chapters_count, 'rating', m.rating_avg, 'votes', m.rating_count,
     'views', m.views, 'last_at', m.last_chapter_at, 'publisher_id', m.publisher_id,
     'publisher', (select display_name from public.profiles where id = m.publisher_id),
-    'team', m.team_name, 'language', m.language, 'featured', m.featured)
+    'team', m.team_name, 'language', m.language, 'featured', m.featured, 'age', m.age_rating)
 $$;
 
 -- نفس البطاقة لكن من المعرّف (للاستعلامات التي تضيف أعمدة إضافية)

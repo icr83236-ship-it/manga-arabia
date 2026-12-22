@@ -15,14 +15,16 @@ on conflict (id) do update set public = excluded.public, file_size_limit = exclu
 -- وللطاقم، وللناشر صاحب العمل.
 create or replace function public._st_can_read(p_bucket text, p_name text) returns boolean
 language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
-declare seg text; v_chapter uuid; ok boolean := false;
+declare seg text; v_chapter uuid; ok boolean := false; v_lvl int := public._viewer_level();
 begin
   if p_bucket in ('covers', 'avatars', 'reels', 'reelvideos') then return true; end if;
   if p_bucket <> 'pages' then return false; end if;
   seg := (storage.foldername(p_name))[1];
   begin v_chapter := seg::uuid; exception when others then return false; end;
   select true into ok from public.chapters c join public.mangas m on m.id = c.manga_id
-   where c.id = v_chapter and c.status = 'published' and m.status = 'approved';
+   where c.id = v_chapter and c.status = 'published' and m.status = 'approved' and m.age_rating <= v_lvl
+     -- 4.3: صفحة بفئة عمرية أعلى من فئة القارئ لا تُقرأ حتى لو عُرف مسارها
+     and not exists (select 1 from public.chapter_pages cp where cp.chapter_id = c.id and cp.path = p_name and cp.age_rating > v_lvl);
   if ok then return true; end if;
   if public._is_staff() then return true; end if;
   select true into ok from public.chapters c join public.mangas m on m.id = c.manga_id

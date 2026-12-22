@@ -321,9 +321,45 @@ document.addEventListener('error', e => { const t = e.target; if (t && t.tagName
 
 // ---------- بطاقات ----------
 function verifiedBadge() { return raw(`<span class="verified" title="ناشر موثوق" aria-label="ناشر موثوق"><svg viewBox="0 0 24 24"><path d="${ICONS.verified}"/></svg></span>`); }
+const AGE_TXT = { 1: '16+', 2: '18+' };
+const AGE_BAND_AR = { unknown: 'غير محدّدة', under16: 'تحت 16', teen: '16 – 17', adult: '18 فما فوق' };
+const ageBadge = a => (+a === 1 || +a === 2) ? raw(`<span class="agebadge a${+a}" title="مناسب لعمر ${AGE_TXT[+a]} فما فوق">${AGE_TXT[+a]}</span>`) : '';
 function mcard(m) {
-  return H`<a class="mcard" href="#/manga/${m.id}">${cover(m)}<h3>${m.title}</h3><div class="sub">${+m.rating > 0 ? raw(`<span class="r">${starSvg(1)}${numStr(+m.rating)}</span>`) : ''}<span>${m.chapters || 0} فصل</span></div></a>`;
+  return H`<a class="mcard" href="#/manga/${m.id}">${ageBadge(m.age)}${cover(m)}<h3>${m.title}</h3><div class="sub">${+m.rating > 0 ? raw(`<span class="r">${starSvg(1)}${numStr(+m.rating)}</span>`) : ''}<span>${m.chapters || 0} فصل</span></div></a>`;
 }
+// ---------- طبقة العلامة المائية (4.3) ----------
+// عنصر منفصل فوق الصورة لا يُدمج في بكسلاتها: يتحكم به إعداد واحد في الموقع (site.wm)، فتغيير الشعار/النص/المكان يسري على كل الفصول فوراً.
+function wmCfg(w0) {
+  const w = w0 || (site && site.wm) || {};
+  const num = (v, d, a, b) => { v = +v; return isFinite(v) && v >= a && v <= b ? v : d; };
+  const pos = ['br', 'bl', 'tr', 'tl', 'c', 'tile'].includes(w.pos) ? w.pos : 'br';
+  const text = String(w.text || '').trim() || String((site && site.name) || 'عالم المانجا');
+  return { on: w.on !== false, scope: w.scope === 'external' ? 'external' : 'all', text, image: isExtUrl(w.image) ? String(w.image) : '', pos, opacity: num(w.opacity, 0.35, 0.05, 1), size: num(w.size, 20, 5, 60) };
+}
+function wmTileBg(c) {
+  if (c.image) return `url("${c.image.replace(/["'\\\s<>]/g, ch => encodeURIComponent(ch))}")`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><text x="160" y="100" transform="rotate(-24 160 100)" text-anchor="middle" font-size="26" font-family="Tahoma,Arial,sans-serif" font-weight="700" fill="#fff" stroke="#000" stroke-width="1.200" paint-order="stroke">${esc(c.text)}</text></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
+// ext: هل الصفحة من خادم خارجي (رابط مباشر)؟ تُستعمل مع النطاق wm_scope=external
+function wmLayer(ext, w0) {
+  const c = wmCfg(w0); if (!c.on || (c.scope === 'external' && !ext)) return '';
+  const st = `--wm-o:${c.opacity};--wm-s:${c.size}`;
+  if (c.pos === 'tile') return raw(`<div class="wm wm-tile" aria-hidden="true" style="${st};background-image:${esc(wmTileBg(c))};background-size:${c.image ? Math.max(8, c.size * 1.600) + '%' : '320px 200px'}"></div>`);
+  const inner = c.image ? `<img src="${esc(c.image)}" alt="" referrerpolicy="no-referrer" draggable="false">` : `<span>${esc(c.text)}</span>`;
+  return raw(`<div class="wm wm-${c.pos} ${c.image ? 'wm-img' : 'wm-txt'}" aria-hidden="true" style="${st}">${inner}</div>`);
+}
+// شاشة القفل: محتوى فوق فئة القارئ العمرية
+function lockInfo(need) {
+  const n = +need === 2 ? 18 : 16;
+  if (!me) return { title: 'هذا العمل مخصّص لعمر ' + n + '+', text: 'تُعرض للزوّار والحسابات غير المؤكَّدة الأعمال المناسبة للجميع فقط. سجّل الدخول وحدّد فئتك العمرية لعرض المزيد.' };
+  return { title: 'هذا العمل مخصّص لعمر ' + n + '+', text: (me.age_band && me.age_band !== 'unknown') ? 'فئتك العمرية الحالية لا تسمح بعرضه.' : 'لم تُحدَّد فئتك العمرية بعد، لذلك تظهر لك الأعمال المناسبة للجميع فقط.' };
+}
+function lockScreen(need, back) {
+  const i = lockInfo(need);
+  return H`<div class="page"><div class="wrap"><div class="empty lockbox"><div class="lk-ic">${ic('lock')}</div><b>${i.title}</b><p>${i.text}</p><div class="row" style="justify-content:center;gap:8px;flex-wrap:wrap">${me ? H`<a class="btn" href="#/me">حسابي</a>` : H`<a class="btn primary" href="#/login?next=${encodeURIComponent(location.hash)}">تسجيل الدخول</a>`}<a class="btn ghost" href="${back || '#/'}">${back ? 'رجوع' : 'الرئيسية'}</a></div></div></div></div>`;
+}
+
 function avatar(u, big) {
   const name = (u && (u.name || u.display_name)) || '?';
   return raw(`<span class="av ${big ? 'lg' : ''}">${u && u.avatar ? `<img src="${esc(publicUrl('avatars', u.avatar))}" alt="" loading="lazy" data-fbt="">` : esc(name.trim().charAt(0) || '?')}</span>`);

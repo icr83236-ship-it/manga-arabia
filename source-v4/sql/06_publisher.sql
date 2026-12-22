@@ -85,7 +85,7 @@ create or replace function public.pub_save_manga(p jsonb) returns jsonb
 language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   uid uuid := public._need_role('publisher', 'owner'); m public.mangas; v_id uuid; v_title text; v_genres text[]; v_alt text[]; v_extra jsonb := '{}';
-  v_cover text; k text; v_new boolean := false; v_ws text; v_lang text; bad text;
+  v_cover text; k text; v_new boolean := false; v_ws text; v_lang text; bad text; v_age smallint;
 begin
   if p ? 'id' and nullif(p ->> 'id', '') is not null then
     m := public._own_manga((p ->> 'id')::uuid, uid);
@@ -97,6 +97,10 @@ begin
   end if;
   v_title := btrim(coalesce(p ->> 'title', m.title, ''));
   if char_length(v_title) < 2 or char_length(v_title) > 120 then perform public._fail('BAD_TITLE', 'اسم المانجا من 2 إلى 120 حرفاً.'); end if;
+  begin v_age := coalesce(nullif(p ->> 'age_rating', '')::smallint, m.age_rating, 0); exception when others then v_age := -1; end;
+  if v_age not between 0 and 2 then perform public._fail('BAD_RATING', 'الفئة العمرية غير صالحة.'); end if;
+  -- بعد النشر لا يخفّض الناشر الفئة العمرية (يرفعها فقط)؛ تخفيضها للطاقم
+  if not v_new and m.status = 'approved' and v_age < m.age_rating and public._role() <> 'owner' then perform public._fail('RATING_LOCKED', 'لا يمكن تخفيض الفئة العمرية بعد النشر. اطلب ذلك من الإدارة.'); end if;
   if p ? 'genres' then v_genres := public._clean_text_array(p -> 'genres', 6, 40); else v_genres := coalesce(m.genres, '{}'); end if;
   select g into bad from unnest(v_genres) g where g not in (select name from public.genres) limit 1;
   if bad is not null then perform public._fail('BAD_GENRE', 'تصنيف غير معروف: ' || bad); end if;
@@ -116,16 +120,16 @@ begin
     end loop;
   end if;
   if v_new then
-    insert into public.mangas(publisher_id, title, alt_titles, description, author, artist, genres, work_status, language, team_name, extra)
+    insert into public.mangas(publisher_id, title, alt_titles, description, author, artist, genres, work_status, language, team_name, extra, age_rating)
     values (uid, v_title, v_alt, btrim(coalesce(p ->> 'description', '')), left(btrim(coalesce(p ->> 'author', '')), 80), left(btrim(coalesce(p ->> 'artist', '')), 80),
             v_genres, v_ws, v_lang,
-            left(btrim(coalesce(p ->> 'team', (select team_name from public.profiles where id = uid), '')), 60), v_extra)
+            left(btrim(coalesce(p ->> 'team', (select team_name from public.profiles where id = uid), '')), 60), v_extra, v_age)
     returning * into m;
   else
     update public.mangas set title = v_title, alt_titles = v_alt,
       description = btrim(coalesce(p ->> 'description', description)), author = left(btrim(coalesce(p ->> 'author', author)), 80),
       artist = left(btrim(coalesce(p ->> 'artist', artist)), 80), genres = v_genres, work_status = v_ws, language = v_lang,
-      team_name = left(btrim(coalesce(p ->> 'team', team_name)), 60), extra = v_extra
+      team_name = left(btrim(coalesce(p ->> 'team', team_name)), 60), extra = v_extra, age_rating = v_age
      where id = m.id returning * into m;
   end if;
   if p ? 'cover' then
@@ -266,7 +270,7 @@ begin
       'status', c.status, 'reason', c.reject_reason, 'pages', c.pages_count, 'updated_at', c.updated_at,
       'ai_busy', public._ai_state('chapter', c.id) in ('queued', 'checking')),
     'manga', public._mcard(m) || jsonb_build_object('status', m.status),
-    'pages', coalesce((select jsonb_agg(jsonb_build_object('path', path, 'w', width, 'h', height, 'bytes', bytes, 'hash', hash, 'url', url) order by position) from public.chapter_pages where chapter_id = c.id), '[]'),
+    'pages', coalesce((select jsonb_agg(jsonb_build_object('path', path, 'w', width, 'h', height, 'bytes', bytes, 'hash', hash, 'url', url, 'age', age_rating) order by position) from public.chapter_pages where chapter_id = c.id), '[]'),
     'history', coalesce((select jsonb_agg(jsonb_build_object('event', l.event, 'reason', l.reason, 'category', l.category, 'at', l.created_at) order by l.id desc)
                            from public.review_log l where l.target_type = 'chapter' and l.target_id = c.id), '[]'));
 end $$;
@@ -294,8 +298,9 @@ begin
   delete from public.chapter_pages where chapter_id = c.id;
   for e in select * from jsonb_array_elements(p_pages) loop
     i := i + 1;
-    insert into public.chapter_pages(chapter_id, position, path, width, height, bytes, hash)
-    values (c.id, i, e ->> 'path', nullif(e ->> 'w', '')::int, nullif(e ->> 'h', '')::int, nullif(e ->> 'bytes', '')::int, lower(e ->> 'hash'));
+    insert into public.chapter_pages(chapter_id, position, path, width, height, bytes, hash, age_rating)
+    values (c.id, i, e ->> 'path', nullif(e ->> 'w', '')::int, nullif(e ->> 'h', '')::int, nullif(e ->> 'bytes', '')::int, lower(e ->> 'hash'),
+            case when (e ->> 'age') in ('1', '2') then (e ->> 'age')::smallint else 0 end);
   end loop;
   update public.chapters set pages_count = n, pages_digest = case when n = 0 then null else md5(array_to_string(v_hashes, ',')) end where id = c.id;
   return jsonb_build_object('pages', n, 'orphans', to_jsonb(array(select x from unnest(v_old) x where x <> all(v_new))));

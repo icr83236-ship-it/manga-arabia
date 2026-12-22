@@ -13,6 +13,7 @@ begin
   select coalesce(jsonb_agg(jsonb_build_object(
       'id', x.id, 'username', x.username, 'name', x.display_name, 'email', x.email, 'role', x.role, 'created_at', x.created_at, 'last_seen', x.last_seen,
       'suspended', x.suspended_until is not null and x.suspended_until > now(), 'suspended_until', x.suspended_until, 'suspend_reason', x.suspend_reason,
+      'age_band', x.age_band, 'age_method', x.age_method,
       'mangas', (select count(*) from public.mangas where publisher_id = x.id),
       'comments', (select count(*) from public.comments where user_id = x.id)) order by x.created_at desc), '[]') into items from (
     select p.*, u.email from public.profiles p join auth.users u on u.id = p.id
@@ -130,10 +131,11 @@ begin
   if p_key not in ('site_name', 'open_signup', 'review_chapters', 'required_approvals', 'min_pages', 'max_pages', 'comments_enabled',
                    'trust_purple_min', 'trust_green_min', 'trust_purple_rate', 'trust_green_rate', 'trust_red_strikes',
                    'messages_enabled', 'reels_enabled', 'reels_who', 'reels_per_day', 'ai_review', 'ai_autopublish', 'ai_daily_pages',
-                   'reel_pages_user', 'reel_pages_pub', 'reel_pages_top', 'reel_video_user', 'reel_video_mid', 'reel_video_top', 'reel_video_mb', 'reel_videos_per_day', 'owner_team_name') then
+                   'reel_pages_user', 'reel_pages_pub', 'reel_pages_top', 'reel_video_user', 'reel_video_mid', 'reel_video_top', 'reel_video_mb', 'reel_videos_per_day', 'owner_team_name',
+                   'age_gate_on', 'age_unverified_level', 'wm_on', 'wm_scope', 'wm_text', 'wm_image', 'wm_pos', 'wm_opacity', 'wm_size', 'profanity_words') then
     perform public._fail('BAD_KEY', 'إعداد غير معروف.');
   end if;
-  if p_key in ('open_signup', 'comments_enabled', 'messages_enabled', 'reels_enabled', 'ai_autopublish') and jsonb_typeof(v) <> 'boolean' then perform public._fail('BAD_VALUE', 'القيمة يجب أن تكون تشغيل أو إيقاف.'); end if;
+  if p_key in ('open_signup', 'comments_enabled', 'messages_enabled', 'reels_enabled', 'ai_autopublish', 'age_gate_on', 'wm_on') and jsonb_typeof(v) <> 'boolean' then perform public._fail('BAD_VALUE', 'القيمة يجب أن تكون تشغيل أو إيقاف.'); end if;
   if p_key = 'review_chapters' and (v #>> '{}') not in ('all', 'new_only') then perform public._fail('BAD_VALUE', 'قيمة غير صالحة.'); end if;
   if p_key = 'reels_who' and (jsonb_typeof(v) <> 'string' or (v #>> '{}') not in ('everyone', 'publishers')) then perform public._fail('BAD_VALUE', 'قيمة غير صالحة.'); end if;
   if p_key = 'ai_review' and (jsonb_typeof(v) <> 'string' or (v #>> '{}') not in ('on', 'off')) then perform public._fail('BAD_VALUE', 'قيمة غير صالحة.'); end if;
@@ -150,6 +152,17 @@ begin
   if p_key in ('max_pages') and (jsonb_typeof(v) <> 'number' or (v #>> '{}')::numeric not between 5 and 500) then perform public._fail('BAD_VALUE', 'من 5 إلى 500.'); end if;
   if p_key in ('trust_purple_min', 'trust_green_min', 'trust_red_strikes') and (jsonb_typeof(v) <> 'number' or (v #>> '{}')::numeric not between 1 and 500) then perform public._fail('BAD_VALUE', 'قيمة رقمية من 1 إلى 500.'); end if;
   if p_key in ('trust_purple_rate', 'trust_green_rate') and (jsonb_typeof(v) <> 'number' or (v #>> '{}')::numeric not between 0.1 and 1) then perform public._fail('BAD_VALUE', 'نسبة من 0.1 إلى 1.'); end if;
+  if p_key = 'age_unverified_level' and (jsonb_typeof(v) <> 'number' or (v #>> '{}')::numeric not in (0, 1)) then perform public._fail('BAD_VALUE', 'القيمة 0 (نظيف فقط) أو 1 (حتى 16+).'); end if;
+  if p_key = 'wm_scope' and (jsonb_typeof(v) <> 'string' or (v #>> '{}') not in ('all', 'external')) then perform public._fail('BAD_VALUE', 'قيمة غير صالحة.'); end if;
+  if p_key = 'wm_pos' and (jsonb_typeof(v) <> 'string' or (v #>> '{}') not in ('br', 'bl', 'tr', 'tl', 'c', 'tile')) then perform public._fail('BAD_VALUE', 'موضع غير صالح.'); end if;
+  if p_key = 'wm_text' and (jsonb_typeof(v) <> 'string' or char_length(v #>> '{}') > 40) then perform public._fail('BAD_VALUE', 'نص العلامة 40 حرفاً كحد أقصى.'); end if;
+  if p_key = 'wm_image' and (jsonb_typeof(v) <> 'string' or ((v #>> '{}') <> '' and not public._ext_url_ok(v #>> '{}'))) then perform public._fail('BAD_VALUE', 'رابط الشعار يجب أن يبدأ بـ https:// (أو اتركه فارغاً).'); end if;
+  if p_key = 'wm_opacity' and (jsonb_typeof(v) <> 'number' or (v #>> '{}')::numeric not between 0.05 and 1) then perform public._fail('BAD_VALUE', 'الشفافية من 0.05 إلى 1.'); end if;
+  if p_key = 'wm_size' and (jsonb_typeof(v) <> 'number' or (v #>> '{}')::numeric not between 5 and 60) then perform public._fail('BAD_VALUE', 'الحجم من 5 إلى 60.'); end if;
+  if p_key = 'profanity_words' and (jsonb_typeof(v) <> 'array' or jsonb_array_length(v) > 500
+      or exists (select 1 from jsonb_array_elements(v) e where jsonb_typeof(e) <> 'string' or char_length(e #>> '{}') not between 2 and 30)) then
+    perform public._fail('BAD_VALUE', 'قائمة كلمات (حتى 500 كلمة، كل كلمة من 2 إلى 30 حرفاً).');
+  end if;
   select value into old from public.site_settings where key = p_key;
   insert into public.site_settings(key, value, updated_by) values (p_key, v, uid)
   on conflict (key) do update set value = excluded.value, updated_at = now(), updated_by = uid;

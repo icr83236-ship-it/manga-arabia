@@ -1,0 +1,216 @@
+/* ===== 4.4: شكل الواجهة حسب الجهاز =====
+   html[data-os] يحدده 01_platform.js. لون الموقع (الوردي) ثابت في كل الأشكال،
+   والذي يتغيّر هو لغة النظام: الخط، الاستدارة، الشريط السفلي، النوافذ، المفاتيح. */
+
+/* إصلاح لآيفون: سفاري يكبّر الصفحة عند لمس حقل خطه أصغر من 16 */
+@supports (-webkit-touch-callout:none){
+  input,select,textarea,.imp textarea.mono,.imp input.mono{font-size:16px}
+}
+
+/* ---- مشترك بين أشكال الهواتف ---- */
+:root[data-os]:not([data-os=classic]){--f-display:var(--f-body);--dot:transparent}
+:root:where([data-os]:not([data-os=classic])) h1,:root:where([data-os]:not([data-os=classic])) h2,:root:where([data-os]:not([data-os=classic])) h3,
+:root:where([data-os]:not([data-os=classic])) .logo,:root:where([data-os]:not([data-os=classic])) .stat b,:root:where([data-os]:not([data-os=classic])) .empty b{font-weight:700}
+:root:where([data-os]:not([data-os=classic])) .logo{font-size:1.2rem}
+:root:where([data-os]:not([data-os=classic])) .cover.print::before,:root:where([data-os]:not([data-os=classic])) .cover.print::after{display:none}
+:root:where([data-os]:not([data-os=classic])) .rthumb{box-shadow:none}
+:root:where([data-os]:not([data-os=classic])) .panel,:root:where([data-os]:not([data-os=classic])) .stat,:root:where([data-os]:not([data-os=classic])) .q-item,
+:root:where([data-os]:not([data-os=classic])) .wcard,:root:where([data-os]:not([data-os=classic])) .upd a,:root:where([data-os]:not([data-os=classic])) .cont a,
+:root:where([data-os]:not([data-os=classic])) .dm-row,:root:where([data-os]:not([data-os=classic])) .ch-list{border-color:transparent}
+:root:where([data-os]:not([data-os=classic])) .empty{border:0;background:var(--surface)}
+:root:where([data-os]:not([data-os=classic])) .btn:not(.primary):not(.bad):not(.ghost):not(.ok){border-color:transparent}
+:root:where([data-os]:not([data-os=classic])) .btn:active{transform:none;opacity:.65}
+/* خانات الإعدادات تصير مفاتيح تشغيل */
+:root:where([data-os]:not([data-os=classic])) .opt-row input[type=checkbox]{appearance:none;-webkit-appearance:none;position:relative;flex:none;width:50px;height:30px;border-radius:15px;background:var(--line2);cursor:pointer;transition:background .15s}
+:root:where([data-os]:not([data-os=classic])) .opt-row input[type=checkbox]::after{content:"";position:absolute;top:2px;inset-inline-start:2px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.3);transition:inset-inline-start .15s}
+:root:where([data-os]:not([data-os=classic])) .opt-row input[type=checkbox]:checked{background:var(--pink)}
+:root:where([data-os]:not([data-os=classic])) .opt-row input[type=checkbox]:checked::after{inset-inline-start:22px}
+@media(max-width:600px){
+  :root:where([data-os]:not([data-os=classic])) .modal-bg{place-items:end center;padding:0}
+  :root:where([data-os]:not([data-os=classic])) .modal{width:100%;max-height:88vh;border:0;padding-bottom:calc(22px + env(safe-area-inset-bottom));animation:sheet .26s cubic-bezier(.2,.8,.2,1)}
+}
+@keyframes sheet{from{transform:translateY(40%);opacity:.3}}
+
+/* ============ آيفون (iOS) ============ */
+:root[data-os=ios]{--bg:#000;--bg2:#0b0b0d;--surface:#1c1c1e;--surface2:#2c2c2e;--line:rgba(84,84,88,.55);--line2:#48484a;--text:#fff;--muted:#a1a1a8;--faint:#8e8e93;--shadow:0 10px 34px rgba(0,0,0,.55);
+  --r:12px;--r-sm:10px;--r-lg:14px;--nav-h:52px;--top-h:52px;
+  --f-body:-apple-system,BlinkMacSystemFont,"SF Arabic","SF Pro Text","Noto Sans Arabic","Segoe UI",Tahoma,sans-serif}
+:root[data-os=ios][data-theme=light]{--bg:#f2f2f7;--bg2:#e9e9ee;--surface:#fff;--surface2:#ececf1;--line:rgba(60,60,67,.2);--line2:#c6c6c8;--text:#000;--muted:#636366;--faint:#8a8a8e;--shadow:0 10px 34px rgba(0,0,0,.16)}
+:root[data-os=ios] body{font-size:16.5px;-webkit-font-smoothing:antialiased}
+:root[data-os=ios] .page>.wrap>h1{font-size:2.1rem;letter-spacing:-.01em;padding-top:4px}
+:root[data-os=ios] h2{font-size:1.35rem} :root[data-os=ios] h3{font-size:1.06rem}
+:root[data-os=ios] .top{background:color-mix(in srgb,var(--bg) 72%,transparent);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom:.5px solid var(--line)}
+:root[data-os=ios] .bottom{background:color-mix(in srgb,var(--surface) 76%,transparent);-webkit-backdrop-filter:saturate(180%) blur(22px);backdrop-filter:saturate(180%) blur(22px);border-top:.5px solid var(--line)}
+:root[data-os=ios] .bottom a{font-size:.64rem;gap:1px;font-weight:500}
+:root[data-os=ios] .bottom a[aria-current]::before{display:none}
+:root[data-os=ios] .btn{border-radius:12px;min-height:44px}
+:root[data-os=ios] .btn.sm{border-radius:99px;min-height:32px}
+:root[data-os=ios] :is(input:not([type]),input[type=text],input[type=email],input[type=password],input[type=search],input[type=number],input[type=url],input[type=date],input[type=tel],select,textarea){border-color:transparent;background-color:var(--surface2)}
+:root[data-os=ios] .panel{border-radius:12px;border:0}
+:root[data-os=ios] .ch-list{border:0}
+:root[data-os=ios] :is(.ch-list a,.ch-list .li){border-bottom-width:.5px}
+:root[data-os=ios] .ch-list a::after{content:"‹";color:var(--faint);font-size:1.45rem;line-height:1;margin-inline-start:auto}
+:root[data-os=ios] :is(.tabs,.rtabs){background:var(--surface2);border:0;border-radius:10px;padding:2px;gap:2px}
+:root[data-os=ios] :is(.tabs button,.tabs a,.rtabs a){border-radius:8px;border:0;padding:6px 14px;min-height:34px;font-size:.9rem;flex:1 0 auto;justify-content:center;text-align:center}
+:root[data-os=ios] :is(.tabs [aria-selected=true],.rtabs a.on){background:#636366;color:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+:root[data-os=ios][data-theme=light] :is(.tabs [aria-selected=true],.rtabs a.on){background:#fff;color:#000}
+:root[data-os=ios] .chip{border-radius:8px;border-color:transparent}
+:root[data-os=ios] .opt-row input[type=checkbox]:checked,:root[data-os=ios] .sw[aria-checked=true]{background:#34c759}
+:root[data-os=ios] .sw{width:50px;height:30px;border-radius:15px} :root[data-os=ios] .sw::after{width:24px;height:24px}
+:root[data-os=ios] .sw[aria-checked=true]::after{inset-inline-start:23px}
+:root[data-os=ios] .toast-box{bottom:auto;top:calc(10px + env(safe-area-inset-top))}
+:root[data-os=ios] .toast{border-radius:18px;background:color-mix(in srgb,var(--surface2) 86%,transparent);color:var(--text);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
+:root[data-os=ios] .toast.bad{background:var(--bad);color:#fff} :root[data-os=ios] .toast.ok{background:#34c759;color:#04240f}
+@media(max-width:600px){
+  :root[data-os=ios] .modal{border-radius:14px 14px 0 0}
+  :root[data-os=ios] .modal::before{content:"";display:block;width:36px;height:5px;border-radius:3px;background:var(--line2);margin:-12px auto 14px}
+  :root[data-os=ios] .modal .acts{flex-direction:column-reverse} :root[data-os=ios] .modal .acts .btn{width:100%}
+}
+
+/* ============ سامسونج (One UI) ============ */
+:root[data-os=samsung]{--bg:#000;--bg2:#0c0c0e;--surface:#17171a;--surface2:#26262a;--line:#2c2c31;--line2:#414148;--text:#fafafa;--muted:#a8a8ad;--faint:#85858c;
+  --r:26px;--r-sm:18px;--r-lg:28px;--nav-h:64px;--top-h:60px;
+  --f-body:"SamsungOne",system-ui,Roboto,"Noto Sans Arabic","Segoe UI",sans-serif}
+:root[data-os=samsung][data-theme=light]{--bg:#f2f2f4;--bg2:#e9e9ec;--surface:#fcfcfe;--surface2:#ececef;--line:#e1e1e5;--line2:#cbcbd1;--text:#000;--muted:#5c5c63;--faint:#7d7d85}
+:root[data-os=samsung] .top{background:var(--bg);border-bottom:0;-webkit-backdrop-filter:none;backdrop-filter:none}
+:root[data-os=samsung] .page>.wrap>h1{font-size:2.35rem;font-weight:400;padding:44px 8px 20px}
+:root[data-os=samsung] .btn{border-radius:99px;min-height:46px}
+:root[data-os=samsung] .btn.sm{min-height:34px}
+:root[data-os=samsung] .panel{border:0;border-radius:26px;padding:20px}
+:root[data-os=samsung] .ch-list{border:0}
+:root[data-os=samsung] :is(input:not([type]),input[type=text],input[type=email],input[type=password],input[type=search],input[type=number],input[type=url],input[type=date],input[type=tel],select,textarea){border-color:transparent;border-radius:18px;background-color:var(--surface2);padding-inline:18px;min-height:48px}
+:root[data-os=samsung] .bottom{background:var(--bg);border-top:1px solid var(--line)}
+:root[data-os=samsung] .bottom a[aria-current]{color:var(--text);font-weight:700}
+:root[data-os=samsung] .bottom a[aria-current] .ic{color:var(--pink)}
+:root[data-os=samsung] .bottom a[aria-current]::before{top:auto;bottom:4px;width:22px;height:3px;border-radius:3px}
+:root[data-os=samsung] .tabs{gap:18px;padding-inline:6px}
+:root[data-os=samsung] :is(.tabs button,.tabs a){border-radius:0;border:0;border-bottom:3px solid transparent;padding:8px 2px;background:none;font-size:1.02rem}
+:root[data-os=samsung] .tabs [aria-selected=true]{background:none;border-bottom-color:var(--text);color:var(--text)}
+:root[data-os=samsung] .rtabs{border:0}
+@media(max-width:600px){
+  :root[data-os=samsung] .modal-bg{padding:0 10px calc(10px + env(safe-area-inset-bottom))}
+  :root[data-os=samsung] .modal{border-radius:28px;padding-bottom:20px}
+  :root[data-os=samsung] .modal .acts .btn{flex:1}
+}
+
+/* ============ شاومي / ريدمي / بوكو (HyperOS) ============ */
+:root[data-os=xiaomi]{--bg:#000;--bg2:#0d0d0d;--surface:#1b1b1b;--surface2:#2a2a2a;--line:#2b2b2b;--line2:#424242;--text:#f2f2f2;--muted:#a3a3a3;--faint:#808080;
+  --r:20px;--r-sm:16px;--r-lg:32px;--nav-h:60px;--top-h:56px;
+  --f-body:"MiSans",system-ui,Roboto,"Noto Sans Arabic","Segoe UI",sans-serif}
+:root[data-os=xiaomi][data-theme=light]{--bg:#f7f7f7;--bg2:#eeeeee;--surface:#fff;--surface2:#eeeef0;--line:#ebebeb;--line2:#d4d4d4;--text:#000;--muted:#666;--faint:#8c8c8c}
+:root[data-os=xiaomi] .top{background:var(--bg);border-bottom:0;-webkit-backdrop-filter:none;backdrop-filter:none}
+:root[data-os=xiaomi] .page>.wrap>h1{font-size:2.1rem;font-weight:600;padding:14px 6px 8px}
+:root[data-os=xiaomi] .btn{border-radius:16px;min-height:48px;font-weight:500}
+:root[data-os=xiaomi] .btn.sm{min-height:34px;border-radius:12px}
+:root[data-os=xiaomi] .panel{border:0;border-radius:20px}
+:root[data-os=xiaomi] .ch-list{border:0}
+:root[data-os=xiaomi] :is(input:not([type]),input[type=text],input[type=email],input[type=password],input[type=search],input[type=number],input[type=url],input[type=date],input[type=tel],select,textarea){border-color:transparent;border-radius:16px;background-color:var(--surface2);min-height:50px}
+:root[data-os=xiaomi] .bottom{background:var(--surface);border-top:0}
+:root[data-os=xiaomi] .bottom a{font-size:.68rem}
+:root[data-os=xiaomi] .bottom a[aria-current]{color:var(--text);font-weight:600}
+:root[data-os=xiaomi] .bottom a[aria-current]::before{display:none}
+:root[data-os=xiaomi] .bottom a[aria-current] .ic{color:var(--pink);fill:color-mix(in srgb,var(--pink) 34%,transparent)}
+:root[data-os=xiaomi] :is(.tabs button,.tabs a){border:0;border-radius:14px}
+:root[data-os=xiaomi] .tabs [aria-selected=true]{background:var(--surface2);font-size:1.05rem}
+:root[data-os=xiaomi] :is(.rtabs){border:0;border-radius:18px} :root[data-os=xiaomi] .rtabs a{border-radius:14px}
+:root[data-os=xiaomi] .chip{border-color:transparent;border-radius:12px}
+:root[data-os=xiaomi] .toast{border-radius:16px;background:#3a3a3a;color:#fff}
+:root[data-os=xiaomi] .toast.bad{background:var(--bad)} :root[data-os=xiaomi] .toast.ok{background:var(--ok);color:#05261b}
+@media(max-width:600px){
+  :root[data-os=xiaomi] .modal-bg{padding:0 8px calc(8px + env(safe-area-inset-bottom))}
+  :root[data-os=xiaomi] .modal{border-radius:32px;padding-bottom:22px}
+  :root[data-os=xiaomi] .modal h2{text-align:center}
+  :root[data-os=xiaomi] .modal .acts .btn{flex:1}
+}
+
+/* ============ أوبو / ريلمي / ون بلس (ColorOS): شريط عائم كبسولة ============ */
+:root[data-os=oppo]{--bg:#08090b;--bg2:#0f1114;--surface:#16181c;--surface2:#23262d;--line:#262a31;--line2:#3a3f49;--text:#f4f5f7;--muted:#a4a9b3;--faint:#7f8591;
+  --r:18px;--r-sm:14px;--r-lg:26px;--nav-h:60px;
+  --f-body:system-ui,Roboto,"Noto Sans Arabic","Segoe UI",sans-serif}
+:root[data-os=oppo][data-theme=light]{--bg:#f4f5f7;--bg2:#eaecf0;--surface:#fff;--surface2:#ebedf1;--line:#e3e6eb;--line2:#ccd1da;--text:#0c0d10;--muted:#5b616d;--faint:#7d8390}
+:root[data-os=oppo] .top{border-bottom:0}
+:root[data-os=oppo] .page>.wrap>h1{font-size:2rem;padding-top:10px}
+:root[data-os=oppo] .btn{border-radius:99px;min-height:46px}
+:root[data-os=oppo] .btn.sm{min-height:34px}
+:root[data-os=oppo] .panel{border:0}
+:root[data-os=oppo] :is(input:not([type]),input[type=text],input[type=email],input[type=password],input[type=search],input[type=number],input[type=url],input[type=date],input[type=tel],select,textarea){border-color:transparent;background-color:var(--surface2)}
+:root[data-os=oppo] .bottom a{isolation:isolate}
+:root[data-os=oppo] .bottom a[aria-current]::before{top:5px;bottom:5px;inset-inline:5px;width:auto;height:auto;border-radius:99px;background:color-mix(in srgb,var(--pink) 17%,transparent);z-index:-1}
+:root[data-os=oppo] :is(.tabs button,.tabs a){border:0}
+@media(max-width:859px){
+  :root[data-os=oppo] .bottom{inset-inline:14px;bottom:calc(10px + env(safe-area-inset-bottom));height:var(--nav-h);padding:0;border:1px solid var(--line);border-radius:99px;overflow:hidden;background:color-mix(in srgb,var(--surface) 82%,transparent);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);box-shadow:var(--shadow)}
+  :root[data-os=oppo] body:not(.reading):not(.chatting){padding-bottom:calc(var(--nav-h) + 24px + env(safe-area-inset-bottom))}
+  :root[data-os=oppo] .toast-box,:root[data-os=oppo] .ai-run{bottom:calc(var(--nav-h) + 24px + env(safe-area-inset-bottom))}
+}
+@media(max-width:600px){:root[data-os=oppo] .modal{border-radius:26px 26px 0 0} :root[data-os=oppo] .modal .acts .btn{flex:1}}
+
+/* ============ فيفو (OriginOS): شريط عائم ببلاطة للمختار ============ */
+:root[data-os=vivo]{--bg:#0a0b10;--bg2:#101219;--surface:#181a23;--surface2:#242734;--line:#272a37;--line2:#3b3f51;--text:#f3f4f8;--muted:#a3a8b8;--faint:#7d8296;
+  --r:22px;--r-sm:16px;--r-lg:30px;--nav-h:62px;
+  --f-body:system-ui,Roboto,"Noto Sans Arabic","Segoe UI",sans-serif}
+:root[data-os=vivo][data-theme=light]{--bg:#f3f4f8;--bg2:#e8eaf1;--surface:#fff;--surface2:#eaecf3;--line:#e2e5ee;--line2:#c9cedc;--text:#0b0d14;--muted:#585e70;--faint:#7b8194}
+:root[data-os=vivo] .top{border-bottom:0}
+:root[data-os=vivo] .page>.wrap>h1{font-size:2.05rem;padding-top:12px}
+:root[data-os=vivo] .btn{border-radius:18px;min-height:46px}
+:root[data-os=vivo] .btn.sm{min-height:34px;border-radius:13px}
+:root[data-os=vivo] .panel{border:0}
+:root[data-os=vivo] :is(input:not([type]),input[type=text],input[type=email],input[type=password],input[type=search],input[type=number],input[type=url],input[type=date],input[type=tel],select,textarea){border-color:transparent;background-color:var(--surface2)}
+:root[data-os=vivo] .bottom a{isolation:isolate}
+:root[data-os=vivo] .bottom a[aria-current]{color:var(--pink-ink)}
+:root[data-os=vivo] .bottom a[aria-current]::before{top:5px;bottom:5px;inset-inline:6px;width:auto;height:auto;border-radius:18px;background:var(--pink);z-index:-1}
+:root[data-os=vivo] .bottom a[aria-current] .badge-n{background:var(--text);color:var(--bg)}
+@media(max-width:859px){
+  :root[data-os=vivo] .bottom{inset-inline:10px;bottom:calc(8px + env(safe-area-inset-bottom));height:var(--nav-h);padding:0;border:0;border-radius:24px;overflow:hidden;box-shadow:var(--shadow)}
+  :root[data-os=vivo] body:not(.reading):not(.chatting){padding-bottom:calc(var(--nav-h) + 20px + env(safe-area-inset-bottom))}
+  :root[data-os=vivo] .toast-box,:root[data-os=vivo] .ai-run{bottom:calc(var(--nav-h) + 20px + env(safe-area-inset-bottom))}
+}
+@media(max-width:600px){:root[data-os=vivo] .modal{border-radius:30px 30px 0 0} :root[data-os=vivo] .modal .acts .btn{flex:1}}
+
+/* ============ هواوي / هونر (HarmonyOS) ============ */
+:root[data-os=huawei]{--bg:#000;--bg2:#0d0e10;--surface:#1a1b1e;--surface2:#292b2f;--line:#2a2c30;--line2:#42454b;--text:#f1f3f5;--muted:#a2a7ae;--faint:#7f848c;
+  --r:16px;--r-sm:12px;--r-lg:24px;--nav-h:58px;
+  --f-body:"HarmonyOS Sans",system-ui,Roboto,"Noto Sans Arabic","Segoe UI",sans-serif}
+:root[data-os=huawei][data-theme=light]{--bg:#f1f3f5;--bg2:#e7eaed;--surface:#fff;--surface2:#e9ebee;--line:#e2e5e9;--line2:#c9cdd3;--text:#181a1c;--muted:#5d636b;--faint:#80868e}
+:root[data-os=huawei] .top{background:var(--bg);border-bottom:0}
+:root[data-os=huawei] .page>.wrap>h1{font-size:1.9rem;padding-top:8px}
+:root[data-os=huawei] .btn{border-radius:99px;min-height:42px}
+:root[data-os=huawei] .panel{border:0;border-radius:24px}
+:root[data-os=huawei] :is(input:not([type]),input[type=text],input[type=email],input[type=password],input[type=search],input[type=number],input[type=url],input[type=date],input[type=tel],select,textarea){border-color:transparent;background-color:var(--surface2);border-radius:20px}
+:root[data-os=huawei] textarea{border-radius:16px}
+:root[data-os=huawei] .bottom{background:var(--bg);border-top:.5px solid var(--line)}
+:root[data-os=huawei] .bottom a[aria-current]::before{top:3px;width:6px;height:6px;border-radius:50%}
+:root[data-os=huawei] :is(.tabs button,.tabs a){border:0;border-radius:99px}
+@media(max-width:600px){
+  :root[data-os=huawei] .modal-bg{padding:0 12px calc(12px + env(safe-area-inset-bottom))}
+  :root[data-os=huawei] .modal{border-radius:24px;padding-bottom:20px}
+  :root[data-os=huawei] .modal .acts .btn{flex:1}
+}
+
+/* ============ أندرويد (Material 3) ============ */
+:root[data-os=material]{--bg:#161215;--bg2:#1c171a;--surface:#231e22;--surface2:#31292e;--line:#3a3237;--line2:#574a51;--text:#ede0e4;--muted:#cfc0c6;--faint:#9d8f95;
+  --r:16px;--r-sm:8px;--r-lg:28px;--nav-h:76px;--top-h:64px;
+  --f-body:Roboto,system-ui,"Noto Sans Arabic","Segoe UI",sans-serif}
+:root[data-os=material][data-theme=light]{--bg:#fff7f9;--bg2:#fbedf1;--surface:#faebef;--surface2:#f2e0e6;--line:#ebd8de;--line2:#d5c0c7;--text:#22191d;--muted:#524348;--faint:#83737a}
+:root[data-os=material] .top{background:var(--bg);border-bottom:0}
+:root[data-os=material] h1,:root[data-os=material] h2,:root[data-os=material] h3{font-weight:500}
+:root[data-os=material] .btn{border-radius:99px;min-height:40px;font-weight:500}
+:root[data-os=material] .panel{border:0}
+:root[data-os=material] :is(input:not([type]),input[type=text],input[type=email],input[type=password],input[type=search],input[type=number],input[type=url],input[type=date],input[type=tel],select,textarea){border:0;border-bottom:1.5px solid var(--muted);border-radius:8px 8px 0 0;background-color:var(--surface2);min-height:52px}
+:root[data-os=material] :is(input:focus,select:focus,textarea:focus){border-bottom:2.5px solid var(--pink);box-shadow:none}
+:root[data-os=material] .bottom{background:var(--surface);border-top:0}
+:root[data-os=material] .bottom a{gap:4px;font-size:.74rem;color:var(--muted)}
+:root[data-os=material] .bottom a .ic{box-sizing:border-box;width:60px;height:30px;padding:4px 19px;border-radius:99px;transition:background .15s}
+:root[data-os=material] .bottom a[aria-current]{color:var(--text);font-weight:700}
+:root[data-os=material] .bottom a[aria-current] .ic{background:color-mix(in srgb,var(--pink) 34%,transparent)}
+:root[data-os=material] .bottom a[aria-current]::before{display:none}
+:root[data-os=material] .bottom .badge-n{top:10px}
+:root[data-os=material] .tabs{gap:0;border-bottom:1px solid var(--line);padding-bottom:0}
+:root[data-os=material] :is(.tabs button,.tabs a){border-radius:0;border:0;border-bottom:3px solid transparent;background:none;font-weight:500}
+:root[data-os=material] .tabs [aria-selected=true]{background:none;border-bottom-color:var(--pink);color:var(--text)}
+:root[data-os=material] .chip{border-radius:8px}
+:root[data-os=material] .toast{border-radius:8px;font-weight:500}
+@media(max-width:600px){
+  :root[data-os=material] .modal-bg{place-items:center;padding:24px}
+  :root[data-os=material] .modal{border-radius:28px;animation:none;padding-bottom:22px}
+  :root[data-os=material] .modal .acts{justify-content:flex-end}
+}

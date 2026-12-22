@@ -58,6 +58,7 @@ async function tabImport() {
         <div class="field"><label for="imp_src">المصدر والترخيص (يظهر للقرّاء)</label><input id="imp_src" name="source" maxlength="200" placeholder="مثال: Pepper&Carrot — David Revoy — CC BY 4.0"><div class="hint">مهم قانونياً: اذكر صاحب العمل والترخيص أو إذن النشر.</div></div>
         <div class="opt-grid"><div class="field"><label for="imp_credit">تُنشر باسم</label><select id="imp_credit" name="credit" data-imp="credit"><option value="owner">اسمي أنا (المالك) — للأعمال الأفضل</option><option value="team">${(site && site.owner_team_name) || 'فريق المالك'} — للأعمال المتوسطة</option><option value="custom">اسم آخر…</option></select></div>
           <div class="field" id="imp-team" hidden><label for="imp_team">اسم الفريق</label><input id="imp_team" name="team" maxlength="60"></div></div>
+        <div class="field"><label for="imp_age">الفئة العمرية</label><select id="imp_age" name="age_rating"><option value="0">للجميع (نظيف تماماً)</option><option value="1">من 16 فما فوق</option><option value="2">من 18 فما فوق</option></select><div class="hint">القارئ الأصغر لا يرى العمل. ممنوع المحتوى الجنسي الصريح.</div></div>
       </div>
       <div class="field"><label for="imp_ch">الفصول وروابط الصفحات</label><textarea id="imp_ch" name="chapters" rows="12" class="mono" dir="ltr" data-imp="chapters" placeholder="# 1 - Episode 1&#10;https://example.com/ep1/01.jpg&#10;https://example.com/ep1/02.jpg&#10;&#10;# 2&#10;https://example.com/ep2/{nn}.jpg 1-24"></textarea>
         <div class="hint">كل سطر يبدأ بـ <b>#</b> يبدأ فصلاً جديداً (رقمه وعنوانه اختياريان). تحته رابط كل صفحة في سطر، بالترتيب. أو رابط فيه <b dir="ltr">{nn}</b> ثم مدى الأرقام مثل <b dir="ltr">1-24</b>، فيُنشئ الروابط كلها بنفسه. الروابط يجب أن تبدأ بـ https://</div></div>
@@ -117,7 +118,7 @@ FORM.impSubmit = async (f, v) => {
     if ((v.description || '').trim().length < 10) throw mkErr('اكتب وصفاً للمانجا (10 أحرف على الأقل).', 'BAD_INPUT');
     if (!genres.length) throw mkErr('اختر تصنيفاً واحداً على الأقل.', 'BAD_INPUT');
     if (!(v.source || '').trim()) { if (!await confirmDlg('لم تكتب المصدر والترخيص. يُنصح دائماً بذكر صاحب العمل والترخيص. المتابعة بدونه؟', { ok: 'متابعة', title: 'بدون مصدر' })) throw mkErr('أُلغي.', 'ABORT'); }
-    Object.assign(base, { title: v.title, description: v.description, author: v.author, artist: v.artist, genres, work_status: v.work_status, language: v.language, cover_url: v.cover_url || null, source: v.source || '', credit: v.credit, team: v.team || '' });
+    Object.assign(base, { title: v.title, description: v.description, author: v.author, artist: v.artist, genres, work_status: v.work_status, language: v.language, cover_url: v.cover_url || null, source: v.source || '', credit: v.credit, team: v.team || '', age_rating: +v.age_rating || 0 });
   }
   const credit = add ? '' : ({ owner: 'باسمك أنت', team: 'باسم «' + ((site && site.owner_team_name) || 'فريق المالك') + '»', custom: 'باسم «' + (v.team || '') + '»' })[v.credit];
   if (!await confirmDlg(`سيُضاف ${r.chapters.length} فصل (${r.pages} صفحة) ${add ? 'إلى المانجا المحددة' : 'كمانجا جديدة ' + credit} وتظهر للقرّاء فوراً. متابعة؟`, { ok: 'إضافة', title: 'تأكيد الإضافة' })) throw mkErr('أُلغي.', 'ABORT');

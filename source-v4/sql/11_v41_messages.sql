@@ -85,11 +85,11 @@ $$;
 -- رسالة بصيغة JSON (مع الرد والتعديل وحالة «تمت القراءة»)
 create or replace function public._dm_msg_json(m public.dm_messages, p_uid uuid, p_other_read bigint) returns jsonb
 language sql stable security definer set search_path = public, extensions, pg_temp as $$
-  select jsonb_build_object('id', m.id, 'seq', m.seq, 'mine', m.sender_id = p_uid, 'body', case when m.deleted_at is null then m.body end,
+  select jsonb_build_object('id', m.id, 'seq', m.seq, 'mine', m.sender_id = p_uid, 'body', case when m.deleted_at is null then public._mask_text(m.body, public._viewer_level()) end,
     'deleted', m.deleted_at is not null, 'at', m.created_at, 'edited', m.edited_at is not null and m.deleted_at is null,
     'seen', m.sender_id = p_uid and m.seq <= coalesce(p_other_read, 0),
     'reply', case when m.reply_to is null then null else (select jsonb_build_object('id', r.id, 'mine', r.sender_id = p_uid,
-        'body', case when r.deleted_at is null then left(r.body, 140) end, 'deleted', r.deleted_at is not null)
+        'body', case when r.deleted_at is null then public._mask_text(left(r.body, 140), public._viewer_level()) end, 'deleted', r.deleted_at is not null)
         from public.dm_messages r where r.id = m.reply_to) end)
 $$;
 
@@ -151,7 +151,7 @@ begin
      and (not v_unread or exists (select 1 from public.dm_messages m where m.thread_id = t.id and m.sender_id <> uid and m.deleted_at is null and m.seq > greatest(s.last_read_seq, s.hidden_before_seq)));
   select coalesce(jsonb_agg(jsonb_build_object(
       'id', z.id, 'other', public._user_brief(o), 'at', z.last_message_at,
-      'last', jsonb_build_object('mine', z.l_sender = uid, 'body', case when z.l_deleted then null else left(z.l_body, 120) end, 'deleted', z.l_deleted),
+      'last', jsonb_build_object('mine', z.l_sender = uid, 'body', case when z.l_deleted then null else public._mask_text(left(z.l_body, 120), public._viewer_level()) end, 'deleted', z.l_deleted),
       'unread', z.unread, 'blocked', exists (select 1 from public.user_blocks b where b.blocker_id = uid and b.blocked_id = o.id)
     ) order by z.last_message_at desc nulls last), '[]'::jsonb) into items from (
     select t.id, t.last_message_at, case when t.user_a = uid then t.user_b else t.user_a end as other_id,

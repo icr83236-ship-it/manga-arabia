@@ -5,7 +5,7 @@
 // ---------- المظهر ----------
 function applyTheme(t) {
   document.documentElement.dataset.theme = t;
-  const m = $('meta[name="theme-color"]'); if (m) m.content = t === 'light' ? '#eef0f7' : '#0d1230';
+  themeBar();
 }
 ACT.theme = () => { const t = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'; store.set('mw_theme', t); applyTheme(t); };
 ACT.skip = () => { const v = $('#view'); if (v) { v.focus(); v.scrollIntoView(); } };

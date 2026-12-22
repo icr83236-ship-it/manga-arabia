@@ -5,7 +5,7 @@
 -- شرط واحد يتكرر: المانجا ظاهرة للعامة (أو المستخدم من الطاقم)
 create or replace function public._manga_visible(p_id uuid) returns boolean
 language sql stable security definer set search_path = public, extensions, pg_temp as $$
-  select exists (select 1 from public.mangas where id = p_id and status = 'approved' and chapters_count > 0)
+  select exists (select 1 from public.mangas where id = p_id and status = 'approved' and chapters_count > 0 and age_rating <= public._viewer_level())
 $$;
 
 -- ---------- التقييم ----------
@@ -167,10 +167,10 @@ end $$;
 -- p_shelf: all | favorite | later | reading | completed | dropped
 create or replace function public.lib_list(p_shelf text default 'all', p_page int default 1) returns jsonb
 language plpgsql security definer set search_path = public, extensions, pg_temp as $$
-declare uid uuid := public._need_login(); v_per int := 40; v_off int := (greatest(coalesce(p_page, 1), 1) - 1) * 40; items jsonb; total int; counts jsonb;
+declare uid uuid := public._need_login(); v_per int := 40; v_off int := (greatest(coalesce(p_page, 1), 1) - 1) * 40; items jsonb; total int; counts jsonb; v_lvl int := public._viewer_level();
 begin
   select count(*) into total from public.library l join public.mangas m on m.id = l.manga_id
-   where l.user_id = uid and m.status = 'approved' and m.chapters_count > 0
+   where l.user_id = uid and m.status = 'approved' and m.chapters_count > 0 and m.age_rating <= v_lvl
      and (p_shelf = 'all' or (p_shelf = 'favorite' and l.favorite) or l.status = p_shelf);
   select coalesce(jsonb_agg(x.j order by x.ts desc), '[]') into items from (
     select l.updated_at ts, jsonb_build_object(
@@ -181,14 +181,14 @@ begin
                      and c2.number > coalesce((select c3.number from public.reading_progress rp3 join public.chapters c3 on c3.id = rp3.chapter_id
                                                 where rp3.user_id = uid and rp3.manga_id = m.id), -1))) j
       from public.library l join public.mangas m on m.id = l.manga_id
-     where l.user_id = uid and m.status = 'approved' and m.chapters_count > 0
+     where l.user_id = uid and m.status = 'approved' and m.chapters_count > 0 and m.age_rating <= v_lvl
        and (p_shelf = 'all' or (p_shelf = 'favorite' and l.favorite) or l.status = p_shelf)
      order by l.updated_at desc limit v_per offset v_off) x;
   select jsonb_build_object(
     'all', count(*), 'favorite', count(*) filter (where l.favorite), 'later', count(*) filter (where l.status = 'later'),
     'reading', count(*) filter (where l.status = 'reading'), 'completed', count(*) filter (where l.status = 'completed'),
     'dropped', count(*) filter (where l.status = 'dropped')) into counts
-    from public.library l join public.mangas m on m.id = l.manga_id where l.user_id = uid and m.status = 'approved' and m.chapters_count > 0;
+    from public.library l join public.mangas m on m.id = l.manga_id where l.user_id = uid and m.status = 'approved' and m.chapters_count > 0 and m.age_rating <= v_lvl;
   return jsonb_build_object('items', items, 'total', total, 'counts', counts);
 end $$;
 
@@ -200,7 +200,7 @@ begin
   if uid is null then return '[]'::jsonb; end if;
   return coalesce((select jsonb_agg(jsonb_build_object('manga', public._mcard(m), 'chapter_id', rp.chapter_id, 'number', c.number, 'page', rp.page, 'at', rp.updated_at) order by rp.updated_at desc)
     from (select * from public.reading_progress where user_id = uid order by updated_at desc limit least(coalesce(p_limit, 12), 30)) rp
-    join public.mangas m on m.id = rp.manga_id and m.status = 'approved' and m.chapters_count > 0
+    join public.mangas m on m.id = rp.manga_id and m.status = 'approved' and m.chapters_count > 0 and m.age_rating <= public._viewer_level()
     join public.chapters c on c.id = rp.chapter_id and c.status = 'published'), '[]'::jsonb);
 end $$;
 

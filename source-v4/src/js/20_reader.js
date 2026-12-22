@@ -8,11 +8,12 @@ route('/read/:id', async ctx => {
   if (!UUID_RE.test(ctx.params.id)) throw mkErr('رابط غير صالح.', 'BAD_ID');
   const d = await rpc('get_chapter', { p_id: ctx.params.id });
   if (!d) { ctx.title('غير متاح'); return ctx.show(H`<div class="page"><div class="wrap">${empty('هذا الفصل غير متاح', 'قد يكون غير منشور أو أُزيل.', H`<a class="btn primary" href="#/">الرئيسية</a>`)}</div></div>`); }
+  if (d.locked) { ctx.title('محتوى مقيّد'); return ctx.show(lockScreen(d.need)); }
   const ch = d.chapter, n = d.pages.length;
   if (!n) { ctx.title('بدون صفحات'); return ctx.show(H`<div class="page"><div class="wrap">${empty('هذا الفصل بلا صفحات', '', H`<a class="btn primary" href="#/manga/${d.manga.id}">العودة للمانجا</a>`)}</div></div>`); }
   let urls = {};
   d.pages.forEach(p => { if (p.url && isExtUrl(p.url)) urls[p.path] = p.url; }); // صفحات المانجا المضافة بالروابط (خادم خارجي): لا تحتاج توقيعاً
-  try { Object.assign(urls, await signUrls('pages', d.pages.filter(p => !urls[p.path]).map(p => p.path))); } catch (e) { if (e.code === 'NETWORK') throw e; }
+  try { Object.assign(urls, await signUrls('pages', d.pages.filter(p => !p.locked && !urls[p.path]).map(p => p.path))); } catch (e) { if (e.code === 'NETWORK') throw e; }
   if (!ctx.live()) return;
   let start = 0;
   if (ctx.q.p) start = Math.min(n - 1, Math.max(0, (+ctx.q.p || 1) - 1));
@@ -30,13 +31,15 @@ function paintReader(first) {
   const { d, n, prefs } = R; const m = d.manga, ch = d.chapter;
   const sib = d.siblings || []; const idx = sib.findIndex(s => s.id === ch.id); R.prev = sib[idx - 1]; R.next = sib[idx + 1];
   const paged = prefs.mode === 'p';
-  const pgs = R.pages.map((p, i) => H`<div class="pg" data-i="${i}" style="${(+p.w && +p.h) ? 'aspect-ratio:' + (+p.w) + '/' + (+p.h) + ';' : 'min-height:420px;'}${prefs.fit === 'o' && +p.w ? 'max-width:' + (+p.w) + 'px' : ''}"><img alt="صفحة ${i + 1}" decoding="async" draggable="false"></div>`);
+  const pgs = R.pages.map((p, i) => p.locked
+    ? H`<div class="pg lk" data-i="${i}">${lockTile(p, i)}</div>`
+    : H`<div class="pg" data-i="${i}" style="${(+p.w && +p.h) ? 'aspect-ratio:' + (+p.w) + '/' + (+p.h) + ';' : 'min-height:420px;'}${prefs.fit === 'o' && +p.w ? 'max-width:' + (+p.w) + 'px' : ''}"><img alt="صفحة ${i + 1}" decoding="async" draggable="false">${wmLayer(isExtUrl(p.url))}</div>`);
   const html = H`
     <div class="rd-bar" id="rdbar"><a class="icon-btn" href="#/manga/${m.id}" aria-label="العودة لصفحة المانجا" style="color:#eef0ff">${ic('chevR')}</a>
       <div class="ttl"><b>${m.title}</b><span class="small" style="opacity:.75">فصل ${numStr(ch.number)}${ch.title && ch.title !== 'الفصل ' + numStr(ch.number) ? ' — ' + ch.title : ''}${R.preview ? ' · معاينة (' + (STATUS_AR[ch.status] || '') + ')' : ''}</span></div>
       <select id="rdsel" aria-label="اختيار الفصل" style="width:auto;max-width:36%;min-height:38px;background:#10143a;color:#eef0ff;border-color:#2d3873">${[...sib].reverse().map(s => H`<option value="${s.id}" ${s.id === ch.id ? 'selected' : ''}>فصل ${numStr(s.number)}</option>`)}</select>
       <button class="icon-btn" data-act="rdSettings" aria-label="إعدادات القراءة" style="color:#eef0ff">${ic('gear')}</button></div>
-    ${paged ? H`<div class="rd-p" id="rdp"><img id="rdimg" alt="" draggable="false"><div class="fail" id="rdfail" hidden></div></div>` : H`<div class="rd-v ${prefs.fit === 'w' ? 'fit-w' : 'fit-o'} ${prefs.gap ? 'gap' : ''}" id="rdv">${pgs}</div>`}
+    ${paged ? H`<div class="rd-p" id="rdp"><div class="rdw" id="rdw"><img id="rdimg" alt="" draggable="false"></div><div class="lkp" id="rdlk" hidden></div><div class="fail" id="rdfail" hidden></div></div>` : H`<div class="rd-v ${prefs.fit === 'w' ? 'fit-w' : 'fit-o'} ${prefs.gap ? 'gap' : ''}" id="rdv">${pgs}</div>`}
     <div class="rd-end" id="rdend" ${paged ? 'hidden' : ''}><h2>${R.next ? 'انتهى الفصل ' + numStr(ch.number) : 'وصلت لآخر فصل منشور'}</h2><p class="muted">${R.next ? '' : 'سنُعلمك عند صدور فصل جديد إن أضفت المانجا لمكتبتك.'}</p>
       <div class="acts">${R.next ? H`<a class="btn primary" href="#/read/${R.next.id}">الفصل التالي ←</a>` : ''}<a class="btn" href="#/manga/${m.id}">صفحة المانجا</a>${R.prev ? H`<a class="btn ghost" href="#/read/${R.prev.id}">الفصل السابق</a>` : ''}</div>
       ${R.preview ? '' : H`<button class="btn ghost sm" data-act="reportTarget" data-type="chapter" data-id="${ch.id}" data-label="${m.title} — فصل ${numStr(ch.number)}">${ic('flag')} إبلاغ عن مشكلة في هذا الفصل</button>`}</div>
@@ -60,8 +63,11 @@ function paintReader(first) {
   updateCount();
 }
 const rdUrl = i => R.urls[R.pages[i].path];
+// صفحة مقيّدة بفئة عمرية: لا رابط ولا صورة، فقط بطاقة توضّح السبب
+function lockTile(p, i) { const n = +p.need === 2 ? 18 : 16; return H`<div class="lk-in">${ic('lock')}<b>الصفحة ${i + 1} مخصّصة لعمر ${n}+</b><span>${me ? ((me.age_band && me.age_band !== 'unknown') ? 'فئتك العمرية الحالية لا تسمح بعرضها.' : 'لم تُحدَّد فئتك العمرية بعد.') : 'سجّل الدخول وحدّد فئتك العمرية لعرضها.'}</span></div>`; }
 function updateCount() { const c = $('#rdcnt'); if (c && R) { c.textContent = (R.cur >= R.n ? R.n : R.cur + 1) + ' / ' + R.n; const r = $('#rdrange'); if (r) r.value = Math.min(R.cur + 1, R.n); } }
 function setImg(img, i, box) {
+  if (!img || (R.pages[i] && R.pages[i].locked)) return;
   const url = rdUrl(i); if (!url) return failImg(img, i, box);
   img.onload = () => { const f = box && $('.fail', box); if (f) f.remove(); };
   img.onerror = () => failImg(img, i, box);
@@ -109,7 +115,15 @@ function initPaged() {
   const show = () => {
     const atEnd = R.cur >= R.n;
     box.hidden = atEnd; end.hidden = !atEnd; if (cm) { cm.hidden = !atEnd; if (atEnd) { const b = $('#cm-box'); if (b && !b.dataset.loaded) { b.dataset.loaded = 1; commentsLoad(b); } } }
-    if (!atEnd) { const f = $('.fail', box); if (f) f.remove(); setImg(img, R.cur, box); for (const k of [R.cur + 1, R.cur + 2]) if (k < R.n) { const u = rdUrl(k); if (u) { const pi = new Image(); pi.src = u; } } box.scrollTop = 0; }
+    if (!atEnd) {
+      const f = $('.fail', box); if (f) f.remove();
+      const pg = R.pages[R.cur], lk = !!pg.locked, wrap = $('#rdw'), lkEl = $('#rdlk');
+      img.hidden = lk; lkEl.hidden = !lk; $$('.wm', wrap).forEach(w => w.remove());
+      if (lk) { img.removeAttribute('src'); lkEl.innerHTML = lockTile(pg, R.cur).s; }
+      else { wrap.insertAdjacentHTML('beforeend', String(wmLayer(isExtUrl(pg.url)))); setImg(img, R.cur, box); }
+      for (const k of [R.cur + 1, R.cur + 2]) if (k < R.n && !R.pages[k].locked) { const u = rdUrl(k); if (u) { const pi = new Image(); if (isExtUrl(u)) pi.referrerPolicy = 'no-referrer'; pi.src = u; } }
+      box.scrollTop = 0;
+    }
     window.scrollTo(0, 0); updateCount();
     if (R.cur >= R.n - 1) R.done = true; R.dirty = true; scheduleSave();
   };

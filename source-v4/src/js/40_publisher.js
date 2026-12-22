@@ -68,6 +68,7 @@ async function mangaEditor(ctx, id) {
       <div class="row wrap-r" style="gap:12px"><div class="field grow" style="min-width:150px"><label for="mw">حالة العمل</label><select id="mw" name="work_status">${Object.entries(WORK).map(([k, v]) => H`<option value="${k}" ${m.work_status === k ? 'selected' : ''}>${v}</option>`)}</select></div>
         <div class="field grow" style="min-width:150px"><label for="ml">لغة الفصول</label><select id="ml" name="language">${Object.entries(LANGS).map(([k, v]) => H`<option value="${k}" ${m.language === k ? 'selected' : ''}>${v}</option>`)}</select></div></div>
       <div class="field"><label for="mtm">اسم الفريق (اختياري)</label><input id="mtm" name="team" value="${m.team || me.team || ''}" maxlength="60"></div>
+      <div class="field"><label for="mage">الفئة العمرية للعمل</label><select id="mage" name="age_rating">${[[0, 'للجميع (نظيف تماماً)'], [1, 'من 16 فما فوق (مشاهد عادية بلا صراحة)'], [2, 'من 18 فما فوق (عنف أو ألفاظ قوية أو مواضيع ناضجة)']].map(([k, v]) => H`<option value="${k}" ${+(m.age || 0) === k ? 'selected' : ''} ${(st === 'approved' && me.role !== 'owner' && k < +(m.age || 0)) ? 'disabled' : ''}>${v}</option>`)}</select><div class="hint">اختر بصدق. القارئ الأصغر لا يرى العمل ولا صفحاته. ${st === 'approved' && me.role !== 'owner' ? 'بعد النشر يمكنك رفع الفئة فقط.' : 'بعد النشر يمكن رفع الفئة فقط. تخفيضها من صلاحية الإدارة.'} ممنوع المحتوى الجنسي الصريح في الموقع.</div></div>
       <details style="margin-bottom:14px"><summary class="muted small" style="cursor:pointer">معلومات إضافية</summary><div style="margin-top:10px">
         <div class="field"><label for="x1">الاسم الأصلي</label><input id="x1" name="original_title" value="${ex.original_title || ''}" maxlength="200"></div>
         <div class="row wrap-r" style="gap:12px"><div class="field grow"><label for="x2">سنة الإصدار</label><input id="x2" name="year" value="${ex.year || ''}" maxlength="10"></div><div class="field grow"><label for="x3">المصدر</label><input id="x3" name="source" value="${ex.source || ''}" maxlength="200"></div></div>
@@ -104,7 +105,7 @@ document.addEventListener('change', e => {
 });
 FORM.saveManga = async (f, v) => {
   const genres = $$('input[name=genre]:checked', f).map(i => i.value);
-  const p = { title: v.title, alt_titles: v.alts.split('\n').map(s => s.trim()).filter(Boolean), description: v.description, author: v.author, artist: v.artist, genres, work_status: v.work_status, language: v.language, team: v.team, extra: { original_title: v.original_title, year: v.year, source: v.source, notes: v.notes } };
+  const p = { title: v.title, alt_titles: v.alts.split('\n').map(s => s.trim()).filter(Boolean), description: v.description, author: v.author, artist: v.artist, genres, work_status: v.work_status, language: v.language, team: v.team, age_rating: +v.age_rating || 0, extra: { original_title: v.original_title, year: v.year, source: v.source, notes: v.notes } };
   if (ME.id) p.id = ME.id;
   let saved = await rpc('pub_save_manga', { p });
   const id = saved.id;
@@ -156,7 +157,7 @@ route('/dash/chapter/:id', async ctx => {
   const urls = {}; d.pages.forEach(p => { if (p.url && isExtUrl(p.url)) urls[p.path] = p.url; });
   const need = d.pages.filter(p => !urls[p.path]).map(p => p.path); if (need.length) Object.assign(urls, await signUrls('pages', need).catch(() => ({})));
   if (!ctx.live()) return;
-  CE = { id: ch.id, manga: m, ch, editable, dirty: false, saved: new Set(d.pages.map(p => p.path)), tiles: d.pages.map(p => ({ key: rid(), path: p.path, w: p.w, h: p.h, bytes: p.bytes, hash: p.hash, url: urls[p.path] || '', state: 'ready', name: '' })), busyN: 0 };
+  CE = { id: ch.id, manga: m, ch, editable, dirty: false, saved: new Set(d.pages.map(p => p.path)), tiles: d.pages.map(p => ({ key: rid(), path: p.path, w: p.w, h: p.h, bytes: p.bytes, hash: p.hash, age: +p.age || 0, url: urls[p.path] || '', state: 'ready', name: '' })), busyN: 0 };
   leaveGuard = () => CE && (CE.dirty || CE.tiles.some(t => t.state === 'busy'));
   onCleanup(() => { CE && CE.tiles.forEach(t => t.blobUrl && URL.revokeObjectURL(t.blobUrl)); CE = null; });
   ctx.title('فصل ' + numStr(ch.number));
@@ -192,13 +193,14 @@ function paintPages() {
   if (!CE) return; const box = $('#pgs'); if (!box) return;
   const ed = CE.editable; const n = CE.tiles.length;
   box.innerHTML = n ? CE.tiles.map((t, i) => H`<div class="pgt ${t.state === 'error' ? 'err' : ''}" data-key="${t.key}"><div class="img" style="${t.url ? "background-image:url('" + t.url + "')" : ''}">${t.state === 'busy' ? 'جارٍ الرفع…' : t.state === 'error' ? t.err : (t.url ? '' : (CE.ch.status === 'archived' ? 'مخفية (الفصل مؤرشف)' : 'لا معاينة'))}</div>
-      <button class="no" ${ed ? '' : 'disabled'} data-act="pgMoveTo" title="نقل لرقم آخر">${i + 1}</button>${t.state === 'busy' ? H`<div class="prog"><i style="width:${Math.round((t.prog || 0) * 100)}%"></i></div>` : ''}
+      <button class="no" ${ed ? '' : 'disabled'} data-act="pgMoveTo" title="نقل لرقم آخر">${i + 1}</button>${(ed || t.age) ? H`<button class="agebtn a${t.age || 0}" ${ed && t.state === 'ready' ? '' : 'disabled'} data-act="pgAge" title="الفئة العمرية لهذه الصفحة (اضغط للتبديل)">${t.age ? AGE_TXT[t.age] : 'للجميع'}</button>` : ''}${t.state === 'busy' ? H`<div class="prog"><i style="width:${Math.round((t.prog || 0) * 100)}%"></i></div>` : ''}
       ${ed ? H`<div class="ctl"><button data-act="pgUp" aria-label="للأمام" ${i === 0 ? 'disabled' : ''}>${ic('chevR')}</button><button class="x" data-act="pgDel" aria-label="حذف الصفحة">${ic('trash')}</button><button data-act="pgDown" aria-label="للخلف" ${i === n - 1 ? 'disabled' : ''}>${ic('chevL')}</button></div>` : ''}</div>`).join('')
     : '<div class="empty" style="grid-column:1/-1"><b>لا توجد صفحات بعد</b>ارفع صور الفصل بالترتيب.</div>';
   const cnt = $('#pgcount'); if (cnt) cnt.textContent = '(' + n + ')';
   const acts = $('#pgacts'); if (acts && ed) acts.innerHTML = H`<button class="btn primary sm" data-act="savePages" ${CE.tiles.some(t => t.state !== 'ready') ? 'disabled' : ''}>حفظ ترتيب الصفحات</button>${CE.dirty ? H`<span class="chip" style="color:var(--warn)">تغييرات غير محفوظة</span>` : ''}`;
 }
 const tileOf = el => CE.tiles.findIndex(t => t.key === el.closest('.pgt').dataset.key);
+ACT.pgAge = el => { const i = tileOf(el); const t = CE.tiles[i]; if (!t) return; t.age = ((t.age || 0) + 1) % 3; CE.dirty = true; paintPages(); };
 ACT.pgUp = el => { const i = tileOf(el); if (i > 0) { [CE.tiles[i - 1], CE.tiles[i]] = [CE.tiles[i], CE.tiles[i - 1]]; CE.dirty = true; paintPages(); } };
 ACT.pgDown = el => { const i = tileOf(el); if (i < CE.tiles.length - 1) { [CE.tiles[i + 1], CE.tiles[i]] = [CE.tiles[i], CE.tiles[i + 1]]; CE.dirty = true; paintPages(); } };
 ACT.pgDel = async el => {
@@ -249,7 +251,7 @@ async function processTile(t, st) {
 async function savePagesNow() {
   if (CE.tiles.some(t => t.state === 'busy')) throw mkErr('انتظر اكتمال الرفع.', 'BUSY');
   const bad = CE.tiles.filter(t => t.state === 'error'); if (bad.length) throw mkErr('احذف الصفحات الحمراء أو أعد رفعها قبل الحفظ.', 'BAD_TILES');
-  const pages = CE.tiles.map(t => ({ path: t.path, w: t.w, h: t.h, bytes: t.bytes, hash: t.hash }));
+  const pages = CE.tiles.map(t => ({ path: t.path, w: t.w, h: t.h, bytes: t.bytes, hash: t.hash, age: t.age || 0 }));
   const r = await rpc('pub_set_pages', { p_chapter: CE.id, p_pages: pages });
   if (r.orphans && r.orphans.length) storageRemove('pages', r.orphans);
   CE.saved = new Set(pages.map(p => p.path)); CE.dirty = false; paintPages(); return r;

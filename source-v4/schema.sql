@@ -37,6 +37,15 @@ create table if not exists public.profiles(
   last_seen timestamptz
 );
 -- مالك واحد فقط في كل الموقع، مفروض بالقاعدة
+-- 4.3: الفئة العمرية للحساب (unknown = لم تُوثَّق بعد، فيرى المحتوى النظيف فقط ما لم يغيّر المالك إعداد age_unverified_level)
+alter table public.profiles add column if not exists age_band text not null default 'unknown';
+alter table public.profiles add column if not exists age_method text;
+alter table public.profiles add column if not exists age_set_at timestamptz;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'profiles_age_band_chk') then
+    alter table public.profiles add constraint profiles_age_band_chk check (age_band in ('unknown','under16','teen','adult'));
+  end if;
+end $$;
 create unique index if not exists profiles_single_owner on public.profiles ((role)) where role = 'owner';
 create index if not exists profiles_role_idx on public.profiles(role);
 create index if not exists profiles_name_trgm on public.profiles using gin (lower(display_name) extensions.gin_trgm_ops);
@@ -136,6 +145,17 @@ create table if not exists public.chapter_pages(
   unique (chapter_id, position) deferrable initially deferred
 );
 alter table public.chapter_pages add column if not exists url text;
+-- 4.3: الفئة العمرية للمحتوى: 0 للجميع، 1 من 16، 2 من 18. على المانجا كلها وعلى كل صفحة على حدة.
+alter table public.mangas add column if not exists age_rating smallint not null default 0;
+alter table public.chapter_pages add column if not exists age_rating smallint not null default 0;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'mangas_age_rating_chk') then
+    alter table public.mangas add constraint mangas_age_rating_chk check (age_rating between 0 and 2);
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'chapter_pages_age_rating_chk') then
+    alter table public.chapter_pages add constraint chapter_pages_age_rating_chk check (age_rating between 0 and 2);
+  end if;
+end $$;
 create index if not exists chapter_pages_ch on public.chapter_pages(chapter_id, position);
 
 -- ---------- سجل المراجعة (كل القرارات، لا يُحذف) ----------
@@ -399,6 +419,51 @@ language sql stable security definer set search_path = public, extensions, pg_te
   select coalesce(public._role() in ('owner', 'reviewer'), false)
 $$;
 
+-- 4.3: مستوى القارئ للمحتوى: 0 نظيف فقط، 1 حتى 16+، 2 كل شيء. الطاقم يرى كل شيء. غير الموثّق يأخذ age_unverified_level.
+create or replace function public._viewer_level() returns int
+language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
+declare p public.profiles; v_def int := least(greatest(public._setting_int('age_unverified_level', 0), 0), 1);
+begin
+  if not public._setting_bool('age_gate_on', true) then return 2; end if;
+  select * into p from public.profiles where id = auth.uid() and (suspended_until is null or suspended_until <= now());
+  if found then
+    if p.role in ('owner', 'reviewer') or p.age_band = 'adult' then return 2; end if;
+    if p.age_band = 'teen' then return 1; end if;
+    if p.age_band = 'under16' then return 0; end if;
+  end if;
+  return v_def;
+end $$;
+
+-- 4.3: تغطية الشتائم بالأسود (للقارئ دون 16 أو غير الموثّق). القائمة من إعداد profanity_words ويعدّلها المالك.
+create or replace function public._pf_norm(t text) returns text
+language sql immutable as $$
+  select regexp_replace(lower(regexp_replace(translate(coalesce(t, ''), 'أإآٱىةؤئ', 'اااايهوي'), '[\u064B-\u065F\u0670\u0640]', '', 'g')), '(.)\1+', '\1', 'g')
+$$;
+create or replace function public._mask_text(p_text text, p_lvl int) returns text
+language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
+declare words text[]; v_out text := ''; r record; n text; bad boolean; i int;
+begin
+  if p_text is null or p_text = '' or coalesce(p_lvl, 0) >= 1 then return p_text; end if;
+  select coalesce(array_agg(public._pf_norm(btrim(w))), '{}') into words
+    from jsonb_array_elements_text(case when jsonb_typeof(public._setting('profanity_words')) = 'array' then public._setting('profanity_words') else '[]'::jsonb end) w
+   where btrim(w) <> '';
+  if cardinality(words) = 0 then return p_text; end if;
+  for r in select m[1] as piece from regexp_matches(p_text, '([A-Za-z0-9\u0600-\u06FF]+|[^A-Za-z0-9\u0600-\u06FF]+)', 'g') as m loop
+    n := public._pf_norm(r.piece); bad := false; i := 0;
+    -- نجرّب الكلمة كما هي ثم بعد نزع السوابق (و، ف، ب، ل، ك، ال) حتى 3 مرات
+    loop
+      if n = any(words) then bad := true; exit; end if;
+      exit when i >= 3 or char_length(n) <= 2;
+      if left(n, 2) = 'ال' then n := substr(n, 3);
+      elsif left(n, 1) in ('و', 'ف', 'ب', 'ل', 'ك') then n := substr(n, 2);
+      else exit; end if;
+      i := i + 1;
+    end loop;
+    v_out := v_out || case when bad then repeat('█', char_length(r.piece)) else r.piece end;
+  end loop;
+  return v_out;
+end $$;
+
 -- يتأكد أن المستخدم مسجّل وحسابه فعّال وغير موقوف
 create or replace function public._need_user() returns uuid
 language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
@@ -499,7 +564,7 @@ language sql stable security definer set search_path = public, extensions, pg_te
     'work_status', m.work_status, 'chapters', m.chapters_count, 'rating', m.rating_avg, 'votes', m.rating_count,
     'views', m.views, 'last_at', m.last_chapter_at, 'publisher_id', m.publisher_id,
     'publisher', (select display_name from public.profiles where id = m.publisher_id),
-    'team', m.team_name, 'language', m.language, 'featured', m.featured)
+    'team', m.team_name, 'language', m.language, 'featured', m.featured, 'age', m.age_rating)
 $$;
 
 -- نفس البطاقة لكن من المعرّف (للاستعلامات التي تضيف أعمدة إضافية)
@@ -777,12 +842,16 @@ language sql stable security definer set search_path = public, extensions, pg_te
     'reels_enabled', public._setting_bool('reels_enabled', true),
     'reels_who', coalesce(public._setting('reels_who') #>> '{}', 'everyone'),
     'owner_team_name', coalesce(nullif(public._setting('owner_team_name') #>> '{}', ''), 'فريق المالك'),
-    'version', '4.2')
+    'age_gate', public._setting_bool('age_gate_on', true),
+    'wm', jsonb_build_object('on', public._setting_bool('wm_on', true), 'scope', coalesce(public._setting('wm_scope') #>> '{}', 'all'),
+        'text', coalesce(public._setting('wm_text') #>> '{}', ''), 'image', coalesce(public._setting('wm_image') #>> '{}', ''),
+        'pos', coalesce(public._setting('wm_pos') #>> '{}', 'br'), 'opacity', public._setting_num('wm_opacity', 0.35), 'size', public._setting_num('wm_size', 20)),
+    'version', '4.4')
 $$;
 
 create or replace function public.health() returns jsonb
 language sql stable security definer set search_path = public, extensions, pg_temp as $$
-  select jsonb_build_object('ok', true, 'time', now(), 'version', '4.2')
+  select jsonb_build_object('ok', true, 'time', now(), 'version', '4.4')
 $$;
 
 -- ---------- حسابي ----------
@@ -811,6 +880,7 @@ begin
     'unread', (select count(*) from public.notifications where user_id = uid and read_at is null),
     'pending_reviews', v_pending, 'open_reports', v_open_reports, 'ai_notes', v_ai_notes,
     'unread_dm', public._dm_unread(uid), 'can_post_reels', public._reel_can_post(uid), 'reel_limits', public._reel_limits(uid),
+    'age_band', p.age_band, 'age_method', p.age_method, 'age_level', public._viewer_level(),
     'publisher_request', v_req, 'created_at', p.created_at,
     'email', (select email from auth.users where id = uid));
 end $$;
@@ -875,25 +945,25 @@ end $$;
 
 create or replace function public.home_data() returns jsonb
 language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
-declare feat jsonb; trend jsonb; latest jsonb; newm jsonb; top jsonb; st jsonb;
+declare feat jsonb; trend jsonb; latest jsonb; newm jsonb; top jsonb; st jsonb; v_lvl int := public._viewer_level();
 begin
   select coalesce(jsonb_agg(public._mcard(x) order by x.published_at desc), '[]') into feat from (
-    select * from public.mangas where featured and status = 'approved' and chapters_count > 0 order by published_at desc limit 8) x;
+    select * from public.mangas where featured and status = 'approved' and chapters_count > 0 and age_rating <= v_lvl order by published_at desc limit 8) x;
   select coalesce(jsonb_agg(public._mcard_id(m.id) order by t desc, m.views desc), '[]') into trend from (
     select m.*, coalesce((select sum(d.views) from public.daily_views d where d.manga_id = m.id and d.day >= current_date - 7), 0) as t
-      from public.mangas m where m.status = 'approved' and m.chapters_count > 0
+      from public.mangas m where m.status = 'approved' and m.chapters_count > 0 and m.age_rating <= v_lvl
      order by t desc, m.views desc limit 12) m;
   select coalesce(jsonb_agg(jsonb_build_object(
       'chapter', jsonb_build_object('id', c.id, 'number', c.number, 'title', c.title, 'published_at', c.published_at, 'language', c.language),
       'manga', public._mcard(m)) order by c.published_at desc), '[]') into latest from (
     select c.* from public.chapters c join public.mangas mm on mm.id = c.manga_id
-     where c.status = 'published' and mm.status = 'approved' order by c.published_at desc limit 24) c
+     where c.status = 'published' and mm.status = 'approved' and mm.age_rating <= v_lvl order by c.published_at desc limit 24) c
     join public.mangas m on m.id = c.manga_id;
   select coalesce(jsonb_agg(public._mcard(m) order by m.published_at desc), '[]') into newm from (
-    select * from public.mangas where status = 'approved' and chapters_count > 0 order by published_at desc limit 12) m;
+    select * from public.mangas where status = 'approved' and chapters_count > 0 and age_rating <= v_lvl order by published_at desc limit 12) m;
   select coalesce(jsonb_agg(public._mcard_id(m.id) order by m.bayes desc), '[]') into top from (
     select *, (rating_avg * rating_count + 3.5 * 5) / (rating_count + 5) as bayes from public.mangas
-     where status = 'approved' and chapters_count > 0 and rating_count > 0 order by bayes desc limit 12) m;
+     where status = 'approved' and chapters_count > 0 and rating_count > 0 and age_rating <= v_lvl order by bayes desc limit 12) m;
   select jsonb_build_object(
     'mangas', (select count(*) from public.mangas where status = 'approved' and chapters_count > 0),
     'chapters', (select count(*) from public.chapters c join public.mangas m on m.id = c.manga_id where c.status = 'published' and m.status = 'approved'),
@@ -910,11 +980,11 @@ declare
   v_q text := public._like_esc(public._norm(p_q));
   v_per int := least(greatest(coalesce(p_per, 24), 1), 60);
   v_off int := (greatest(coalesce(p_page, 1), 1) - 1) * v_per;
-  v_items jsonb; v_total int;
+  v_items jsonb; v_total int; v_lvl int := public._viewer_level();
 begin
   select count(*) into v_total
     from public.mangas m left join public.profiles p on p.id = m.publisher_id
-   where m.status = 'approved' and m.chapters_count > 0
+   where m.status = 'approved' and m.chapters_count > 0 and m.age_rating <= v_lvl
      and (v_q = '' or m.search_text like '%' || v_q || '%' or public._norm(p.display_name) like '%' || v_q || '%')
      and (coalesce(cardinality(p_genres), 0) = 0 or m.genres @> p_genres)
      and (coalesce(p_status, '') = '' or m.work_status = p_status)
@@ -931,7 +1001,7 @@ begin
         case when p_sort = 'alpha' then m.title end asc,
         m.last_chapter_at desc nulls last, m.id) as ord
       from public.mangas m left join public.profiles p on p.id = m.publisher_id
-     where m.status = 'approved' and m.chapters_count > 0
+     where m.status = 'approved' and m.chapters_count > 0 and m.age_rating <= v_lvl
        and (v_q = '' or m.search_text like '%' || v_q || '%' or public._norm(p.display_name) like '%' || v_q || '%')
        and (coalesce(cardinality(p_genres), 0) = 0 or m.genres @> p_genres)
        and (coalesce(p_status, '') = '' or m.work_status = p_status)
@@ -949,13 +1019,15 @@ language plpgsql security definer set search_path = public, extensions, pg_temp 
 declare
   m public.mangas; pub public.profiles; uid uuid := auth.uid(); v_role text := public._role();
   v_staff boolean := coalesce(v_role in ('owner', 'reviewer'), false); v_mine boolean; v_vis boolean;
-  ch jsonb; dist jsonb; sim jsonb; me jsonb := null; prog jsonb; lib jsonb;
+  ch jsonb; dist jsonb; sim jsonb; me jsonb := null; prog jsonb; lib jsonb; v_lvl int := public._viewer_level();
 begin
   select * into m from public.mangas where id = p_id;
   if not found then return null; end if;
   v_mine := uid is not null and m.publisher_id = uid;
   v_vis := m.status = 'approved' and m.chapters_count > 0;
   if not v_vis and not v_staff and not v_mine then return null; end if;
+  -- 4.3: محتوى أعلى من فئة القارئ: لا عنوان ولا غلاف ولا فصول، فقط إشعار بالمستوى المطلوب
+  if m.age_rating > v_lvl and not v_staff and not v_mine then return jsonb_build_object('locked', true, 'need', m.age_rating); end if;
   select * into pub from public.profiles where id = m.publisher_id;
   select coalesce(jsonb_agg(jsonb_build_object(
       'id', c.id, 'number', c.number, 'title', c.title, 'language', c.language, 'status', c.status,
@@ -967,7 +1039,7 @@ begin
     from generate_series(1, 5) s left join (select stars, count(*) n from public.ratings where manga_id = m.id group by stars) r on r.stars = s;
   select coalesce(jsonb_agg(public._mcard(x)), '[]') into sim from (
     select o.* from public.mangas o
-     where o.id <> m.id and o.status = 'approved' and o.chapters_count > 0 and o.genres && m.genres
+     where o.id <> m.id and o.status = 'approved' and o.chapters_count > 0 and o.age_rating <= v_lvl and o.genres && m.genres
      order by cardinality(array(select unnest(o.genres) intersect select unnest(m.genres))) desc, o.rating_avg desc, o.views desc limit 8) x;
   if uid is not null then
     select jsonb_build_object('chapter_id', rp.chapter_id, 'page', rp.page, 'number', c.number, 'updated_at', rp.updated_at)
@@ -987,7 +1059,7 @@ begin
     'manga', jsonb_build_object(
       'id', m.id, 'title', m.title, 'alt_titles', to_jsonb(m.alt_titles), 'description', m.description,
       'author', m.author, 'artist', m.artist, 'genres', to_jsonb(m.genres), 'work_status', m.work_status,
-      'language', m.language, 'team', m.team_name, 'extra', m.extra, 'cover', m.cover_path,
+      'language', m.language, 'team', m.team_name, 'extra', m.extra, 'cover', m.cover_path, 'age', m.age_rating,
       'status', case when v_staff or v_mine then m.status else 'approved' end,
       'archive_kind', case when v_staff or v_mine then m.archive_kind end,
       'archive_reason', case when v_staff or v_mine then m.archive_reason end,
@@ -1005,7 +1077,7 @@ language plpgsql security definer set search_path = public, extensions, pg_temp 
 declare
   c public.chapters; m public.mangas; uid uuid := auth.uid(); v_role text := public._role();
   v_staff boolean := coalesce(v_role in ('owner', 'reviewer'), false); v_mine boolean; v_vis boolean;
-  pages jsonb; sib jsonb; prog jsonb;
+  pages jsonb; sib jsonb; prog jsonb; v_lvl int := public._viewer_level();
 begin
   select * into c from public.chapters where id = p_id;
   if not found then return null; end if;
@@ -1013,7 +1085,11 @@ begin
   v_mine := uid is not null and m.publisher_id = uid;
   v_vis := c.status = 'published' and m.status = 'approved';
   if not v_vis and not v_staff and not (v_mine and c.status <> 'archived') then return null; end if;
-  select coalesce(jsonb_agg(jsonb_build_object('path', path, 'w', width, 'h', height, 'url', url) order by position), '[]') into pages
+  if v_mine then v_lvl := 2; end if;
+  if m.age_rating > v_lvl then return jsonb_build_object('locked', true, 'need', m.age_rating); end if;
+  -- صفحة أعلى من فئة القارئ: تُرسل بلا مسار ولا رابط (ولا يسمح التخزين بقراءتها أصلاً)
+  select coalesce(jsonb_agg(case when age_rating > v_lvl then jsonb_build_object('path', 'locked/' || position, 'locked', true, 'need', age_rating, 'w', width, 'h', height)
+      else jsonb_build_object('path', path, 'w', width, 'h', height, 'url', url, 'age', age_rating) end order by position), '[]') into pages
     from public.chapter_pages where chapter_id = c.id;
   select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'number', s.number, 'title', s.title) order by s.number), '[]') into sib
     from public.chapters s where s.manga_id = m.id and s.language = c.language and (s.status = 'published' or s.id = c.id);
@@ -1024,7 +1100,7 @@ begin
     'chapter', jsonb_build_object('id', c.id, 'number', c.number, 'title', c.title, 'language', c.language,
       'status', case when v_staff or v_mine then c.status else 'published' end, 'published_at', c.published_at, 'pages', c.pages_count,
       'reason', case when v_staff or v_mine then c.reject_reason end),
-    'manga', jsonb_build_object('id', m.id, 'title', m.title, 'cover', m.cover_path, 'publisher_id', m.publisher_id),
+    'manga', jsonb_build_object('id', m.id, 'title', m.title, 'cover', m.cover_path, 'publisher_id', m.publisher_id, 'external', exists (select 1 from public.chapter_pages x where x.chapter_id = c.id and x.url is not null)),
     'pages', pages, 'siblings', sib, 'progress', prog, 'preview', not v_vis);
 end $$;
 
@@ -1049,7 +1125,7 @@ language sql stable security definer set search_path = public, extensions, pg_te
   select jsonb_build_object(
     'id', c.id, 'parent_id', c.parent_id, 'root_id', c.root_id, 'depth', c.depth,
     'manga_id', c.manga_id, 'reel_id', c.reel_id, 'chapter_id', c.chapter_id,
-    'body', case when c.deleted_at is not null then null when c.hidden and not p_staff then null else c.body end,
+    'body', case when c.deleted_at is not null then null when c.hidden and not p_staff then null else public._mask_text(c.body, public._viewer_level()) end,
     'hidden', c.hidden, 'hidden_reason', case when p_staff then c.hidden_reason end,
     'deleted', c.deleted_at is not null, 'edited', c.edited_at is not null,
     'likes', c.likes_count, 'created_at', c.created_at,
@@ -1066,6 +1142,7 @@ declare
 begin
   select * into m from public.mangas where id = p_manga;
   if not found then return jsonb_build_object('items', '[]'::jsonb, 'total', 0); end if;
+  if m.age_rating > public._viewer_level() and not v_staff and not (uid is not null and m.publisher_id = uid) then return jsonb_build_object('items', '[]'::jsonb, 'total', 0); end if;
   if not (m.status = 'approved' and m.chapters_count > 0) and not v_staff and not (uid is not null and m.publisher_id = uid) then
     return jsonb_build_object('items', '[]'::jsonb, 'total', 0);
   end if;
@@ -1086,19 +1163,19 @@ end $$;
 create or replace function public.get_publisher(p_ref text) returns jsonb
 language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
-  p public.profiles; uid uuid := auth.uid(); v_id uuid; mangas jsonb; latest jsonb; st jsonb;
+  p public.profiles; uid uuid := auth.uid(); v_id uuid; mangas jsonb; latest jsonb; st jsonb; v_lvl int := public._viewer_level();
 begin
   begin v_id := p_ref::uuid; exception when others then v_id := null; end;
   select * into p from public.profiles where (v_id is not null and id = v_id) or (v_id is null and username = lower(p_ref));
   if not found then return null; end if;
   select coalesce(jsonb_agg(public._mcard(m) order by m.last_chapter_at desc nulls last), '[]') into mangas
-    from public.mangas m where m.publisher_id = p.id and m.status = 'approved' and m.chapters_count > 0;
+    from public.mangas m where m.publisher_id = p.id and m.status = 'approved' and m.chapters_count > 0 and (m.age_rating <= v_lvl or p.id = uid);
   if jsonb_array_length(mangas) = 0 and p.role not in ('publisher', 'owner', 'reviewer') then return null; end if;
   select coalesce(jsonb_agg(jsonb_build_object(
       'chapter', jsonb_build_object('id', c.id, 'number', c.number, 'title', c.title, 'published_at', c.published_at),
       'manga', public._mcard(m)) order by c.published_at desc), '[]') into latest from (
     select c.* from public.chapters c join public.mangas mm on mm.id = c.manga_id
-     where mm.publisher_id = p.id and c.status = 'published' and mm.status = 'approved' order by c.published_at desc limit 8) c
+     where mm.publisher_id = p.id and c.status = 'published' and mm.status = 'approved' and (mm.age_rating <= v_lvl or p.id = uid) order by c.published_at desc limit 8) c
     join public.mangas m on m.id = c.manga_id;
   select jsonb_build_object(
     'mangas', jsonb_array_length(mangas),
@@ -1119,7 +1196,7 @@ end $$;
 create or replace function public.get_profile(p_ref text) returns jsonb
 language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
-  p public.profiles; uid uuid := auth.uid(); v_id uuid; v_me boolean; fav jsonb := null; act jsonb := null; st jsonb := null;
+  p public.profiles; uid uuid := auth.uid(); v_id uuid; v_me boolean; fav jsonb := null; act jsonb := null; st jsonb := null; v_lvl int := public._viewer_level();
 begin
   begin v_id := p_ref::uuid; exception when others then v_id := null; end;
   select * into p from public.profiles where (v_id is not null and id = v_id) or (v_id is null and username = lower(p_ref));
@@ -1135,13 +1212,13 @@ begin
   if v_me or coalesce((p.privacy ->> 'favorites')::boolean, false) then
     select coalesce(jsonb_agg(public._mcard(m) order by l.updated_at desc), '[]') into fav
       from public.library l join public.mangas m on m.id = l.manga_id
-     where l.user_id = p.id and l.favorite and m.status = 'approved' and m.chapters_count > 0;
+     where l.user_id = p.id and l.favorite and m.status = 'approved' and m.chapters_count > 0 and m.age_rating <= v_lvl;
   end if;
   if v_me or coalesce((p.privacy ->> 'activity')::boolean, false) then
     select coalesce(jsonb_agg(a order by (a ->> 'at') desc), '[]') into act from (
       select jsonb_build_object('kind', 'rating', 'stars', r.stars, 'manga_id', m.id, 'manga', m.title, 'at', r.updated_at) a
         from public.ratings r join public.mangas m on m.id = r.manga_id
-       where r.user_id = p.id and m.status = 'approved' and m.chapters_count > 0 order by r.updated_at desc limit 8) q;
+       where r.user_id = p.id and m.status = 'approved' and m.chapters_count > 0 and m.age_rating <= v_lvl order by r.updated_at desc limit 8) q;
   end if;
   return jsonb_build_object(
     'id', p.id, 'username', p.username, 'name', p.display_name, 'avatar', p.avatar_path, 'bio', p.bio,
@@ -1159,7 +1236,7 @@ end $$;
 -- شرط واحد يتكرر: المانجا ظاهرة للعامة (أو المستخدم من الطاقم)
 create or replace function public._manga_visible(p_id uuid) returns boolean
 language sql stable security definer set search_path = public, extensions, pg_temp as $$
-  select exists (select 1 from public.mangas where id = p_id and status = 'approved' and chapters_count > 0)
+  select exists (select 1 from public.mangas where id = p_id and status = 'approved' and chapters_count > 0 and age_rating <= public._viewer_level())
 $$;
 
 -- ---------- التقييم ----------
@@ -1321,10 +1398,10 @@ end $$;
 -- p_shelf: all | favorite | later | reading | completed | dropped
 create or replace function public.lib_list(p_shelf text default 'all', p_page int default 1) returns jsonb
 language plpgsql security definer set search_path = public, extensions, pg_temp as $$
-declare uid uuid := public._need_login(); v_per int := 40; v_off int := (greatest(coalesce(p_page, 1), 1) - 1) * 40; items jsonb; total int; counts jsonb;
+declare uid uuid := public._need_login(); v_per int := 40; v_off int := (greatest(coalesce(p_page, 1), 1) - 1) * 40; items jsonb; total int; counts jsonb; v_lvl int := public._viewer_level();
 begin
   select count(*) into total from public.library l join public.mangas m on m.id = l.manga_id
-   where l.user_id = uid and m.status = 'approved' and m.chapters_count > 0
+   where l.user_id = uid and m.status = 'approved' and m.chapters_count > 0 and m.age_rating <= v_lvl
      and (p_shelf = 'all' or (p_shelf = 'favorite' and l.favorite) or l.status = p_shelf);
   select coalesce(jsonb_agg(x.j order by x.ts desc), '[]') into items from (
     select l.updated_at ts, jsonb_build_object(
@@ -1335,14 +1412,14 @@ begin
                      and c2.number > coalesce((select c3.number from public.reading_progress rp3 join public.chapters c3 on c3.id = rp3.chapter_id
                                                 where rp3.user_id = uid and rp3.manga_id = m.id), -1))) j
       from public.library l join public.mangas m on m.id = l.manga_id
-     where l.user_id = uid and m.status = 'approved' and m.chapters_count > 0
+     where l.user_id = uid and m.status = 'approved' and m.chapters_count > 0 and m.age_rating <= v_lvl
        and (p_shelf = 'all' or (p_shelf = 'favorite' and l.favorite) or l.status = p_shelf)
      order by l.updated_at desc limit v_per offset v_off) x;
   select jsonb_build_object(
     'all', count(*), 'favorite', count(*) filter (where l.favorite), 'later', count(*) filter (where l.status = 'later'),
     'reading', count(*) filter (where l.status = 'reading'), 'completed', count(*) filter (where l.status = 'completed'),
     'dropped', count(*) filter (where l.status = 'dropped')) into counts
-    from public.library l join public.mangas m on m.id = l.manga_id where l.user_id = uid and m.status = 'approved' and m.chapters_count > 0;
+    from public.library l join public.mangas m on m.id = l.manga_id where l.user_id = uid and m.status = 'approved' and m.chapters_count > 0 and m.age_rating <= v_lvl;
   return jsonb_build_object('items', items, 'total', total, 'counts', counts);
 end $$;
 
@@ -1354,7 +1431,7 @@ begin
   if uid is null then return '[]'::jsonb; end if;
   return coalesce((select jsonb_agg(jsonb_build_object('manga', public._mcard(m), 'chapter_id', rp.chapter_id, 'number', c.number, 'page', rp.page, 'at', rp.updated_at) order by rp.updated_at desc)
     from (select * from public.reading_progress where user_id = uid order by updated_at desc limit least(coalesce(p_limit, 12), 30)) rp
-    join public.mangas m on m.id = rp.manga_id and m.status = 'approved' and m.chapters_count > 0
+    join public.mangas m on m.id = rp.manga_id and m.status = 'approved' and m.chapters_count > 0 and m.age_rating <= public._viewer_level()
     join public.chapters c on c.id = rp.chapter_id and c.status = 'published'), '[]'::jsonb);
 end $$;
 
@@ -1563,7 +1640,7 @@ create or replace function public.pub_save_manga(p jsonb) returns jsonb
 language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   uid uuid := public._need_role('publisher', 'owner'); m public.mangas; v_id uuid; v_title text; v_genres text[]; v_alt text[]; v_extra jsonb := '{}';
-  v_cover text; k text; v_new boolean := false; v_ws text; v_lang text; bad text;
+  v_cover text; k text; v_new boolean := false; v_ws text; v_lang text; bad text; v_age smallint;
 begin
   if p ? 'id' and nullif(p ->> 'id', '') is not null then
     m := public._own_manga((p ->> 'id')::uuid, uid);
@@ -1575,6 +1652,10 @@ begin
   end if;
   v_title := btrim(coalesce(p ->> 'title', m.title, ''));
   if char_length(v_title) < 2 or char_length(v_title) > 120 then perform public._fail('BAD_TITLE', 'اسم المانجا من 2 إلى 120 حرفاً.'); end if;
+  begin v_age := coalesce(nullif(p ->> 'age_rating', '')::smallint, m.age_rating, 0); exception when others then v_age := -1; end;
+  if v_age not between 0 and 2 then perform public._fail('BAD_RATING', 'الفئة العمرية غير صالحة.'); end if;
+  -- بعد النشر لا يخفّض الناشر الفئة العمرية (يرفعها فقط)؛ تخفيضها للطاقم
+  if not v_new and m.status = 'approved' and v_age < m.age_rating and public._role() <> 'owner' then perform public._fail('RATING_LOCKED', 'لا يمكن تخفيض الفئة العمرية بعد النشر. اطلب ذلك من الإدارة.'); end if;
   if p ? 'genres' then v_genres := public._clean_text_array(p -> 'genres', 6, 40); else v_genres := coalesce(m.genres, '{}'); end if;
   select g into bad from unnest(v_genres) g where g not in (select name from public.genres) limit 1;
   if bad is not null then perform public._fail('BAD_GENRE', 'تصنيف غير معروف: ' || bad); end if;
@@ -1594,16 +1675,16 @@ begin
     end loop;
   end if;
   if v_new then
-    insert into public.mangas(publisher_id, title, alt_titles, description, author, artist, genres, work_status, language, team_name, extra)
+    insert into public.mangas(publisher_id, title, alt_titles, description, author, artist, genres, work_status, language, team_name, extra, age_rating)
     values (uid, v_title, v_alt, btrim(coalesce(p ->> 'description', '')), left(btrim(coalesce(p ->> 'author', '')), 80), left(btrim(coalesce(p ->> 'artist', '')), 80),
             v_genres, v_ws, v_lang,
-            left(btrim(coalesce(p ->> 'team', (select team_name from public.profiles where id = uid), '')), 60), v_extra)
+            left(btrim(coalesce(p ->> 'team', (select team_name from public.profiles where id = uid), '')), 60), v_extra, v_age)
     returning * into m;
   else
     update public.mangas set title = v_title, alt_titles = v_alt,
       description = btrim(coalesce(p ->> 'description', description)), author = left(btrim(coalesce(p ->> 'author', author)), 80),
       artist = left(btrim(coalesce(p ->> 'artist', artist)), 80), genres = v_genres, work_status = v_ws, language = v_lang,
-      team_name = left(btrim(coalesce(p ->> 'team', team_name)), 60), extra = v_extra
+      team_name = left(btrim(coalesce(p ->> 'team', team_name)), 60), extra = v_extra, age_rating = v_age
      where id = m.id returning * into m;
   end if;
   if p ? 'cover' then
@@ -1744,7 +1825,7 @@ begin
       'status', c.status, 'reason', c.reject_reason, 'pages', c.pages_count, 'updated_at', c.updated_at,
       'ai_busy', public._ai_state('chapter', c.id) in ('queued', 'checking')),
     'manga', public._mcard(m) || jsonb_build_object('status', m.status),
-    'pages', coalesce((select jsonb_agg(jsonb_build_object('path', path, 'w', width, 'h', height, 'bytes', bytes, 'hash', hash, 'url', url) order by position) from public.chapter_pages where chapter_id = c.id), '[]'),
+    'pages', coalesce((select jsonb_agg(jsonb_build_object('path', path, 'w', width, 'h', height, 'bytes', bytes, 'hash', hash, 'url', url, 'age', age_rating) order by position) from public.chapter_pages where chapter_id = c.id), '[]'),
     'history', coalesce((select jsonb_agg(jsonb_build_object('event', l.event, 'reason', l.reason, 'category', l.category, 'at', l.created_at) order by l.id desc)
                            from public.review_log l where l.target_type = 'chapter' and l.target_id = c.id), '[]'));
 end $$;
@@ -1772,8 +1853,9 @@ begin
   delete from public.chapter_pages where chapter_id = c.id;
   for e in select * from jsonb_array_elements(p_pages) loop
     i := i + 1;
-    insert into public.chapter_pages(chapter_id, position, path, width, height, bytes, hash)
-    values (c.id, i, e ->> 'path', nullif(e ->> 'w', '')::int, nullif(e ->> 'h', '')::int, nullif(e ->> 'bytes', '')::int, lower(e ->> 'hash'));
+    insert into public.chapter_pages(chapter_id, position, path, width, height, bytes, hash, age_rating)
+    values (c.id, i, e ->> 'path', nullif(e ->> 'w', '')::int, nullif(e ->> 'h', '')::int, nullif(e ->> 'bytes', '')::int, lower(e ->> 'hash'),
+            case when (e ->> 'age') in ('1', '2') then (e ->> 'age')::smallint else 0 end);
   end loop;
   update public.chapters set pages_count = n, pages_digest = case when n = 0 then null else md5(array_to_string(v_hashes, ',')) end where id = c.id;
   return jsonb_build_object('pages', n, 'orphans', to_jsonb(array(select x from unnest(v_old) x where x <> all(v_new))));
@@ -2220,6 +2302,7 @@ begin
   select coalesce(jsonb_agg(jsonb_build_object(
       'id', x.id, 'username', x.username, 'name', x.display_name, 'email', x.email, 'role', x.role, 'created_at', x.created_at, 'last_seen', x.last_seen,
       'suspended', x.suspended_until is not null and x.suspended_until > now(), 'suspended_until', x.suspended_until, 'suspend_reason', x.suspend_reason,
+      'age_band', x.age_band, 'age_method', x.age_method,
       'mangas', (select count(*) from public.mangas where publisher_id = x.id),
       'comments', (select count(*) from public.comments where user_id = x.id)) order by x.created_at desc), '[]') into items from (
     select p.*, u.email from public.profiles p join auth.users u on u.id = p.id
@@ -2337,10 +2420,11 @@ begin
   if p_key not in ('site_name', 'open_signup', 'review_chapters', 'required_approvals', 'min_pages', 'max_pages', 'comments_enabled',
                    'trust_purple_min', 'trust_green_min', 'trust_purple_rate', 'trust_green_rate', 'trust_red_strikes',
                    'messages_enabled', 'reels_enabled', 'reels_who', 'reels_per_day', 'ai_review', 'ai_autopublish', 'ai_daily_pages',
-                   'reel_pages_user', 'reel_pages_pub', 'reel_pages_top', 'reel_video_user', 'reel_video_mid', 'reel_video_top', 'reel_video_mb', 'reel_videos_per_day', 'owner_team_name') then
+                   'reel_pages_user', 'reel_pages_pub', 'reel_pages_top', 'reel_video_user', 'reel_video_mid', 'reel_video_top', 'reel_video_mb', 'reel_videos_per_day', 'owner_team_name',
+                   'age_gate_on', 'age_unverified_level', 'wm_on', 'wm_scope', 'wm_text', 'wm_image', 'wm_pos', 'wm_opacity', 'wm_size', 'profanity_words') then
     perform public._fail('BAD_KEY', 'إعداد غير معروف.');
   end if;
-  if p_key in ('open_signup', 'comments_enabled', 'messages_enabled', 'reels_enabled', 'ai_autopublish') and jsonb_typeof(v) <> 'boolean' then perform public._fail('BAD_VALUE', 'القيمة يجب أن تكون تشغيل أو إيقاف.'); end if;
+  if p_key in ('open_signup', 'comments_enabled', 'messages_enabled', 'reels_enabled', 'ai_autopublish', 'age_gate_on', 'wm_on') and jsonb_typeof(v) <> 'boolean' then perform public._fail('BAD_VALUE', 'القيمة يجب أن تكون تشغيل أو إيقاف.'); end if;
   if p_key = 'review_chapters' and (v #>> '{}') not in ('all', 'new_only') then perform public._fail('BAD_VALUE', 'قيمة غير صالحة.'); end if;
   if p_key = 'reels_who' and (jsonb_typeof(v) <> 'string' or (v #>> '{}') not in ('everyone', 'publishers')) then perform public._fail('BAD_VALUE', 'قيمة غير صالحة.'); end if;
   if p_key = 'ai_review' and (jsonb_typeof(v) <> 'string' or (v #>> '{}') not in ('on', 'off')) then perform public._fail('BAD_VALUE', 'قيمة غير صالحة.'); end if;
@@ -2357,6 +2441,17 @@ begin
   if p_key in ('max_pages') and (jsonb_typeof(v) <> 'number' or (v #>> '{}')::numeric not between 5 and 500) then perform public._fail('BAD_VALUE', 'من 5 إلى 500.'); end if;
   if p_key in ('trust_purple_min', 'trust_green_min', 'trust_red_strikes') and (jsonb_typeof(v) <> 'number' or (v #>> '{}')::numeric not between 1 and 500) then perform public._fail('BAD_VALUE', 'قيمة رقمية من 1 إلى 500.'); end if;
   if p_key in ('trust_purple_rate', 'trust_green_rate') and (jsonb_typeof(v) <> 'number' or (v #>> '{}')::numeric not between 0.1 and 1) then perform public._fail('BAD_VALUE', 'نسبة من 0.1 إلى 1.'); end if;
+  if p_key = 'age_unverified_level' and (jsonb_typeof(v) <> 'number' or (v #>> '{}')::numeric not in (0, 1)) then perform public._fail('BAD_VALUE', 'القيمة 0 (نظيف فقط) أو 1 (حتى 16+).'); end if;
+  if p_key = 'wm_scope' and (jsonb_typeof(v) <> 'string' or (v #>> '{}') not in ('all', 'external')) then perform public._fail('BAD_VALUE', 'قيمة غير صالحة.'); end if;
+  if p_key = 'wm_pos' and (jsonb_typeof(v) <> 'string' or (v #>> '{}') not in ('br', 'bl', 'tr', 'tl', 'c', 'tile')) then perform public._fail('BAD_VALUE', 'موضع غير صالح.'); end if;
+  if p_key = 'wm_text' and (jsonb_typeof(v) <> 'string' or char_length(v #>> '{}') > 40) then perform public._fail('BAD_VALUE', 'نص العلامة 40 حرفاً كحد أقصى.'); end if;
+  if p_key = 'wm_image' and (jsonb_typeof(v) <> 'string' or ((v #>> '{}') <> '' and not public._ext_url_ok(v #>> '{}'))) then perform public._fail('BAD_VALUE', 'رابط الشعار يجب أن يبدأ بـ https:// (أو اتركه فارغاً).'); end if;
+  if p_key = 'wm_opacity' and (jsonb_typeof(v) <> 'number' or (v #>> '{}')::numeric not between 0.05 and 1) then perform public._fail('BAD_VALUE', 'الشفافية من 0.05 إلى 1.'); end if;
+  if p_key = 'wm_size' and (jsonb_typeof(v) <> 'number' or (v #>> '{}')::numeric not between 5 and 60) then perform public._fail('BAD_VALUE', 'الحجم من 5 إلى 60.'); end if;
+  if p_key = 'profanity_words' and (jsonb_typeof(v) <> 'array' or jsonb_array_length(v) > 500
+      or exists (select 1 from jsonb_array_elements(v) e where jsonb_typeof(e) <> 'string' or char_length(e #>> '{}') not between 2 and 30)) then
+    perform public._fail('BAD_VALUE', 'قائمة كلمات (حتى 500 كلمة، كل كلمة من 2 إلى 30 حرفاً).');
+  end if;
   select value into old from public.site_settings where key = p_key;
   insert into public.site_settings(key, value, updated_by) values (p_key, v, uid)
   on conflict (key) do update set value = excluded.value, updated_at = now(), updated_by = uid;
@@ -2554,14 +2649,16 @@ on conflict (id) do update set public = excluded.public, file_size_limit = exclu
 -- وللطاقم، وللناشر صاحب العمل.
 create or replace function public._st_can_read(p_bucket text, p_name text) returns boolean
 language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
-declare seg text; v_chapter uuid; ok boolean := false;
+declare seg text; v_chapter uuid; ok boolean := false; v_lvl int := public._viewer_level();
 begin
   if p_bucket in ('covers', 'avatars', 'reels', 'reelvideos') then return true; end if;
   if p_bucket <> 'pages' then return false; end if;
   seg := (storage.foldername(p_name))[1];
   begin v_chapter := seg::uuid; exception when others then return false; end;
   select true into ok from public.chapters c join public.mangas m on m.id = c.manga_id
-   where c.id = v_chapter and c.status = 'published' and m.status = 'approved';
+   where c.id = v_chapter and c.status = 'published' and m.status = 'approved' and m.age_rating <= v_lvl
+     -- 4.3: صفحة بفئة عمرية أعلى من فئة القارئ لا تُقرأ حتى لو عُرف مسارها
+     and not exists (select 1 from public.chapter_pages cp where cp.chapter_id = c.id and cp.path = p_name and cp.age_rating > v_lvl);
   if ok then return true; end if;
   if public._is_staff() then return true; end if;
   select true into ok from public.chapters c join public.mangas m on m.id = c.manga_id
@@ -2720,11 +2817,11 @@ $$;
 -- رسالة بصيغة JSON (مع الرد والتعديل وحالة «تمت القراءة»)
 create or replace function public._dm_msg_json(m public.dm_messages, p_uid uuid, p_other_read bigint) returns jsonb
 language sql stable security definer set search_path = public, extensions, pg_temp as $$
-  select jsonb_build_object('id', m.id, 'seq', m.seq, 'mine', m.sender_id = p_uid, 'body', case when m.deleted_at is null then m.body end,
+  select jsonb_build_object('id', m.id, 'seq', m.seq, 'mine', m.sender_id = p_uid, 'body', case when m.deleted_at is null then public._mask_text(m.body, public._viewer_level()) end,
     'deleted', m.deleted_at is not null, 'at', m.created_at, 'edited', m.edited_at is not null and m.deleted_at is null,
     'seen', m.sender_id = p_uid and m.seq <= coalesce(p_other_read, 0),
     'reply', case when m.reply_to is null then null else (select jsonb_build_object('id', r.id, 'mine', r.sender_id = p_uid,
-        'body', case when r.deleted_at is null then left(r.body, 140) end, 'deleted', r.deleted_at is not null)
+        'body', case when r.deleted_at is null then public._mask_text(left(r.body, 140), public._viewer_level()) end, 'deleted', r.deleted_at is not null)
         from public.dm_messages r where r.id = m.reply_to) end)
 $$;
 
@@ -2786,7 +2883,7 @@ begin
      and (not v_unread or exists (select 1 from public.dm_messages m where m.thread_id = t.id and m.sender_id <> uid and m.deleted_at is null and m.seq > greatest(s.last_read_seq, s.hidden_before_seq)));
   select coalesce(jsonb_agg(jsonb_build_object(
       'id', z.id, 'other', public._user_brief(o), 'at', z.last_message_at,
-      'last', jsonb_build_object('mine', z.l_sender = uid, 'body', case when z.l_deleted then null else left(z.l_body, 120) end, 'deleted', z.l_deleted),
+      'last', jsonb_build_object('mine', z.l_sender = uid, 'body', case when z.l_deleted then null else public._mask_text(left(z.l_body, 120), public._viewer_level()) end, 'deleted', z.l_deleted),
       'unread', z.unread, 'blocked', exists (select 1 from public.user_blocks b where b.blocker_id = uid and b.blocked_id = o.id)
     ) order by z.last_message_at desc nulls last), '[]'::jsonb) into items from (
     select t.id, t.last_message_at, case when t.user_a = uid then t.user_b else t.user_a end as other_id,
@@ -3902,7 +3999,7 @@ create or replace function public.owner_import_manga(p jsonb) returns jsonb
 language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   uid uuid := public._need_role('owner'); m public.mangas; v_new boolean := false; v_title text; v_desc text; v_genres text[]; v_alt text[] := '{}'; bad text;
-  v_ws text; v_lang text; v_cover text; v_team text; v_credit text; v_extra jsonb := '{}'; v_src text;
+  v_ws text; v_lang text; v_cover text; v_team text; v_credit text; v_extra jsonb := '{}'; v_src text; v_age smallint := 0;
   ch jsonb; v_num numeric; v_ctitle text; v_n int; i int; u text; v_hashes text[]; cid uuid; v_dup boolean;
   v_added int := 0; v_pages int := 0; v_skipped jsonb := '[]'::jsonb; v_max int := public._setting_int('max_pages', 250); v_seen numeric[] := '{}';
 begin
@@ -3933,6 +4030,8 @@ begin
     if v_lang !~ '^[a-z]{2,3}(-[a-z0-9]{2,8})?$' then perform public._fail('BAD_LANG', 'رمز اللغة غير صالح.'); end if;
     v_cover := nullif(btrim(coalesce(p ->> 'cover_url', '')), '');
     if v_cover is not null and not public._ext_url_ok(v_cover) then perform public._fail('BAD_URL', 'رابط الغلاف غير صالح. يجب أن يبدأ بـ https:// ويكون لموقع حقيقي.'); end if;
+    begin v_age := coalesce(nullif(p ->> 'age_rating', '')::smallint, 0); exception when others then v_age := -1; end;
+    if v_age not between 0 and 2 then perform public._fail('BAD_RATING', 'الفئة العمرية غير صالحة.'); end if;
     v_credit := coalesce(nullif(p ->> 'credit', ''), 'owner');
     if v_credit not in ('owner', 'team', 'custom') then perform public._fail('BAD_CREDIT', 'جهة النشر غير صالحة.'); end if;
     v_team := case v_credit when 'owner' then '' when 'team' then left(btrim(coalesce(public._setting('owner_team_name') #>> '{}', 'فريق المالك')), 60)
@@ -3941,9 +4040,9 @@ begin
     v_src := left(btrim(coalesce(p ->> 'source', '')), 200);
     if v_src <> '' then v_extra := jsonb_build_object('source', v_src); end if;
     insert into public.mangas(publisher_id, title, alt_titles, description, author, artist, genres, work_status, language, team_name, extra,
-                              cover_path, status, approved_at, submitted_at)
+                              cover_path, status, approved_at, submitted_at, age_rating)
     values (uid, v_title, v_alt, v_desc, left(btrim(coalesce(p ->> 'author', '')), 80), left(btrim(coalesce(p ->> 'artist', '')), 80),
-            v_genres, v_ws, v_lang, v_team, v_extra, v_cover, 'approved', now(), now())
+            v_genres, v_ws, v_lang, v_team, v_extra, v_cover, 'approved', now(), now(), v_age)
     returning * into m;
   end if;
 
@@ -3996,6 +4095,179 @@ begin
 end $$;
 revoke all on all sequences in schema public from anon, authenticated;
 -- =====================================================================
+--  الجزء 15 (الإصدار 4.3): الطبقات والفئات العمرية
+--   • علامة الموقع: طبقة واحدة تُرسم فوق الصور من الإعدادات (لا تُدمج في الصور)، فتغيّرها من مكان واحد
+--   • الفئة العمرية للمحتوى (0 للجميع، 1 من 16، 2 من 18) وللحساب (unknown/under16/teen/adult)
+--   • تغطية الشتائم بالأسود لغير البالغين
+--  إضافات فقط: لا يمس أي بيانات موجودة، ويمكن تشغيله مراراً. كل مانجا موجودة تبقى «للجميع» (0).
+-- =====================================================================
+insert into public.site_settings(key, value) values
+  ('age_gate_on', 'true'),
+  ('age_unverified_level', '0'),
+  ('wm_on', 'true'),
+  ('wm_scope', '"all"'),
+  ('wm_text', '""'),
+  ('wm_image', '""'),
+  ('wm_pos', '"br"'),
+  ('wm_opacity', '0.35'),
+  ('wm_size', '20'),
+  ('profanity_words', '["شرموط","شرموطة","عاهرة","عاهر","قحبة","قحاب","كحبة","منيوك","منيك","زانية","ناك","ناكه","نيك","كس","كسم","كسمك","كسختك","كسامك","عيري","زب","زبي","طيز","طيزك","خرا","خرى","خراء","ديوث","ديوس","قواد","لوطي","عرص","عرصة","fuck","fucking","fucker","motherfucker","shit","bullshit","bitch","asshole","dick","pussy","cunt","bastard","whore","slut"]')
+on conflict (key) do nothing;
+
+-- الطاقم (المالك والمراجع) يغيّر الفئة العمرية لمانجا. تُسجَّل في سجل الإدارة.
+create or replace function public.manga_set_rating(p_id uuid, p_rating int, p_reason text default null) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := public._need_role('owner', 'reviewer'); m public.mangas;
+begin
+  if p_rating is null or p_rating not between 0 and 2 then perform public._fail('BAD_RATING', 'الفئة العمرية غير صالحة.'); end if;
+  select * into m from public.mangas where id = p_id;
+  if not found then perform public._fail('NOT_FOUND', 'المانجا غير موجودة.'); end if;
+  update public.mangas set age_rating = p_rating where id = p_id;
+  perform public._audit('manga.rating', 'manga', p_id::text, to_jsonb(m.age_rating), to_jsonb(p_rating), nullif(btrim(coalesce(p_reason, '')), ''));
+  return jsonb_build_object('ok', true, 'rating', p_rating);
+end $$;
+
+-- المالك يحدد الفئة العمرية لحساب (بعد تحقق يدوي). unknown يعيده «غير موثّق».
+create or replace function public.admin_set_age(p_user uuid, p_band text, p_reason text default null) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid := public._need_role('owner'); t public.profiles;
+begin
+  if p_band is null or p_band not in ('unknown', 'under16', 'teen', 'adult') then perform public._fail('BAD_BAND', 'فئة عمرية غير صالحة.'); end if;
+  select * into t from public.profiles where id = p_user;
+  if not found then perform public._fail('NOT_FOUND', 'العضو غير موجود.'); end if;
+  update public.profiles set age_band = p_band, age_method = case when p_band = 'unknown' then null else 'owner' end, age_set_at = now() where id = p_user;
+  perform public._audit('user.age', 'user', p_user::text, to_jsonb(t.age_band), to_jsonb(p_band), nullif(btrim(coalesce(p_reason, '')), ''));
+  return jsonb_build_object('ok', true, 'age_band', p_band);
+end $$;
+
+-- قفل الجداول (لا وصول مباشر أبداً)
+do $$
+declare t text;
+begin
+  for t in select tablename from pg_tables where schemaname = 'public' loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('revoke all on public.%I from anon, authenticated', t);
+  end loop;
+end $$;
+revoke all on all sequences in schema public from anon, authenticated;
+-- =====================================================================
+--  4.4 — الرفع السريع (للمالك): ملفات مضغوطة أو صور من الهاتف
+--  owner_quick_start  : ينشئ العمل وفصوله كمسودة (أو يكمل عملاً بنفس الاسم)
+--  (ترفع الصفحات بعدها بالطريقة المعتادة وتُحفظ بـ pub_set_pages)
+--  owner_quick_finish : ينشر ما اكتمل رفعه دفعة واحدة
+--  إضافة فقط: لا يغيّر أي جدول ولا يحذف أي بيانات.
+-- =====================================================================
+create or replace function public.owner_quick_start(p jsonb) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare
+  uid uuid := public._need_role('owner'); m public.mangas; c public.chapters; v_new boolean := false; v_title text; v_desc text; v_genres text[]; bad text;
+  v_ws text; v_lang text; v_credit text; v_team text; v_src text; v_age smallint; v_extra jsonb := '{}';
+  ch jsonb; v_num numeric; v_seen numeric[] := '{}'; v_out jsonb := '[]'::jsonb; v_state text; v_used bigint;
+begin
+  perform public._rate('owner_quick', 200, 3600);
+  if jsonb_typeof(p -> 'chapters') is distinct from 'array' or jsonb_array_length(p -> 'chapters') = 0 then perform public._fail('NO_CHAPTERS', 'أضف فصلاً واحداً على الأقل.'); end if;
+  if jsonb_array_length(p -> 'chapters') > 300 then perform public._fail('TOO_MANY', 'الحد الأقصى 300 فصل في المرة الواحدة.'); end if;
+  v_title := btrim(coalesce(p ->> 'title', ''));
+  if char_length(v_title) < 2 or char_length(v_title) > 120 then perform public._fail('BAD_TITLE', 'اسم المانجا من 2 إلى 120 حرفاً.'); end if;
+  begin v_age := coalesce(nullif(p ->> 'age_rating', '')::smallint, 0); exception when others then v_age := -1; end;
+  if v_age not between 0 and 2 then perform public._fail('BAD_RATING', 'الفئة العمرية غير صالحة.'); end if;
+
+  -- عمل عندك بنفس الاسم؟ تُضاف الفصول إليه (وهذا يسمح أيضاً بإكمال رفع انقطع)
+  select * into m from public.mangas where publisher_id = uid and lower(btrim(title)) = lower(v_title) and status <> 'archived' order by created_at limit 1 for update;
+  if found then
+    if m.status = 'pending' then perform public._fail('UNDER_REVIEW', 'العمل «' || m.title || '» قيد المراجعة. اتخذ قرار المراجعة أولاً.'); end if;
+    -- الفئة العمرية ترتفع فقط عند الإضافة، ولا تنخفض بالخطأ
+    if v_age > m.age_rating then update public.mangas set age_rating = v_age where id = m.id returning * into m; end if;
+  else
+    v_new := true;
+    v_desc := btrim(coalesce(p ->> 'description', ''));
+    if char_length(v_desc) < 10 then v_desc := 'مانجا «' || v_title || '» على الموقع.'; end if;
+    if char_length(v_desc) > 3000 then perform public._fail('BAD_DESC', 'الوصف 3000 حرف كحد أقصى.'); end if;
+    v_genres := public._clean_text_array(coalesce(p -> 'genres', '[]'::jsonb), 6, 40);
+    select g into bad from unnest(v_genres) g where g not in (select name from public.genres) limit 1;
+    if bad is not null then perform public._fail('BAD_GENRE', 'تصنيف غير معروف: ' || bad); end if;
+    if cardinality(v_genres) = 0 then perform public._fail('NO_GENRE', 'اختر تصنيفاً واحداً على الأقل.'); end if;
+    v_ws := coalesce(nullif(p ->> 'work_status', ''), 'ongoing');
+    if v_ws not in ('ongoing', 'completed', 'hiatus') then perform public._fail('BAD_STATUS', 'حالة المانجا غير صالحة.'); end if;
+    v_lang := lower(btrim(coalesce(nullif(p ->> 'language', ''), 'ar')));
+    if v_lang !~ '^[a-z]{2,3}(-[a-z0-9]{2,8})?$' then perform public._fail('BAD_LANG', 'رمز اللغة غير صالح.'); end if;
+    v_credit := coalesce(nullif(p ->> 'credit', ''), 'owner');
+    if v_credit not in ('owner', 'team', 'custom') then perform public._fail('BAD_CREDIT', 'جهة النشر غير صالحة.'); end if;
+    v_team := case v_credit when 'owner' then '' when 'team' then left(btrim(coalesce(public._setting('owner_team_name') #>> '{}', 'فريق المالك')), 60)
+                else left(btrim(coalesce(p ->> 'team', '')), 60) end;
+    if v_credit = 'custom' and char_length(v_team) < 2 then perform public._fail('BAD_TEAM', 'اكتب اسم الفريق (حرفان على الأقل).'); end if;
+    v_src := left(btrim(coalesce(p ->> 'source', '')), 200);
+    if v_src <> '' then v_extra := jsonb_build_object('source', v_src); end if;
+    insert into public.mangas(publisher_id, title, description, genres, work_status, language, team_name, extra, age_rating)
+    values (uid, v_title, v_desc, v_genres, v_ws, v_lang, v_team, v_extra, v_age) returning * into m;
+  end if;
+
+  for ch in select * from jsonb_array_elements(p -> 'chapters') loop
+    begin v_num := (ch ->> 'number')::numeric; exception when others then v_num := null; end;
+    if v_num is null or v_num < 0 or v_num > 99999 then perform public._fail('BAD_NUMBER', 'رقم فصل غير صالح: ' || coalesce(ch ->> 'number', '؟')); end if;
+    if v_num = any(v_seen) then perform public._fail('DUP_NUMBER', 'رقم الفصل ' || public._num(v_num) || ' مكرر في القائمة.'); end if;
+    v_seen := v_seen || v_num;
+    select * into c from public.chapters where manga_id = m.id and number = v_num and language = m.language and status <> 'archived' limit 1;
+    if not found then
+      insert into public.chapters(manga_id, number, title, language, created_by)
+      values (m.id, v_num, left(btrim(coalesce(ch ->> 'title', '')), 120), m.language, uid) returning * into c;
+      v_state := 'new';
+    elsif c.status in ('draft', 'changes_requested', 'rejected') then v_state := 'new';
+    else v_state := 'exists';
+    end if;
+    v_out := v_out || jsonb_build_object('number', v_num, 'id', c.id, 'state', v_state);
+  end loop;
+
+  select coalesce(sum(coalesce((to_jsonb(o) -> 'metadata' ->> 'size')::bigint, 0)), 0) into v_used from storage.objects o;
+  return jsonb_build_object('manga_id', m.id, 'title', m.title, 'status', m.status, 'created', v_new, 'has_cover', m.cover_path is not null, 'chapters', v_out, 'used_bytes', v_used);
+end $$;
+
+create or replace function public.owner_quick_finish(p_manga uuid, p_chapters uuid[], p_cover text default null) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare
+  uid uuid := public._need_role('owner'); m public.mangas; v_ids uuid[]; v_was_approved boolean; n int;
+begin
+  select * into m from public.mangas where id = p_manga and publisher_id = uid for update;
+  if not found then perform public._fail('NOT_FOUND', 'المانجا غير موجودة بين أعمالك.'); end if;
+  if m.status in ('archived', 'pending') then perform public._fail('BAD_STATE', 'لا يمكن النشر في هذه الحالة.'); end if;
+  v_was_approved := m.status = 'approved';
+  if p_cover is not null and p_cover <> '' then
+    if p_cover not like m.id::text || '/%' or not exists (select 1 from storage.objects where bucket_id = 'covers' and name = p_cover) then
+      perform public._fail('BAD_COVER', 'صورة الغلاف غير صالحة أو لم تُرفع.');
+    end if;
+    if m.cover_path is null then update public.mangas set cover_path = p_cover where id = m.id; end if;
+  end if;
+  select coalesce(array_agg(id order by number), '{}') into v_ids from public.chapters
+   where manga_id = m.id and id = any(coalesce(p_chapters, '{}')) and status in ('draft', 'changes_requested', 'rejected') and pages_count > 0;
+  n := cardinality(v_ids);
+  if n = 0 then perform public._fail('NOTHING_ADDED', 'لا يوجد فصل مكتمل للنشر.'); end if;
+  if not v_was_approved then update public.mangas set status = 'approved', approved_at = now(), submitted_at = now() where id = m.id; end if;
+  update public.chapters c set status = 'published', reject_reason = null, published_at = now() + (x.ord * interval '1 millisecond')
+    from unnest(v_ids) with ordinality as x(id, ord) where c.id = x.id;
+  -- تنبيه واحد للمتابعين مهما كان عدد الفصول
+  if v_was_approved then
+    insert into public.notifications(user_id, type, title, body, link)
+    select distinct u.id, 'new_chapter', 'فصول جديدة: ' || m.title, 'أُضيف ' || n || ' فصل', '#/manga/' || m.id::text
+      from (select user_id from public.library where manga_id = m.id and notify and (favorite or status in ('reading', 'later'))
+            union select follower_id from public.user_follows where followee_id = m.publisher_id) f
+      join public.profiles u on u.id = f.user_id
+     where u.id <> m.publisher_id and coalesce(u.notif_prefs ->> 'new_chapter', 'true') <> 'false';
+  end if;
+  perform public._audit('manga.quick', 'manga', m.id::text, null, jsonb_build_object('title', m.title, 'chapters', n), null);
+  return jsonb_build_object('ok', true, 'manga_id', m.id, 'published', n);
+end $$;
+
+-- قفل الجداول (لا وصول مباشر أبداً)
+do $$
+declare t text;
+begin
+  for t in select tablename from pg_tables where schemaname = 'public' loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('revoke all on public.%I from anon, authenticated', t);
+  end loop;
+end $$;
+revoke all on all sequences in schema public from anon, authenticated;
+-- =====================================================================
 --  الجزء 99: الصلاحيات النهائية (يعمل دائماً آخراً، بعد كل ملفات الميزات). الافتراضي: لا أحد يستدعي شيئاً.
 --  فقط الدوال المذكورة أدناه تُفتح، والجداول لا يصل إليها المتصفح مباشرة أبداً.
 -- =====================================================================
@@ -4024,7 +4296,7 @@ declare
                           'admin_manga_list','admin_manga_action','admin_chapter_action','audit_list','admin_stats','admin_health',
                           'dm_start','dm_list','dm_messages','dm_send','dm_delete_message','dm_clear','user_block','block_list',
                           'reel_publish','reel_like','reel_delete','reel_hide','reel_unhide','reel_limits','reel_comment_add',
-                          'dm_edit_message','dm_search','owner_import_manga',
+                          'dm_edit_message','dm_search','owner_import_manga','manga_set_rating','admin_set_age','owner_quick_start','owner_quick_finish',
                           'ai_todo','ai_status','ai_note_list','ai_note_action','ai_requeue','ai_key_set','ai_key_clear','ai_key_status'];
   v_storage text[] := array['_st_can_read','_st_can_write','_st_can_delete'];
 begin

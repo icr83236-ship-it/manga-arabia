@@ -3,15 +3,16 @@
 // ======================================================================
 const OWNER = { role: ['owner'], auth: true };
 const ADMIN_TABS = [['overview', 'نظرة عامة'], ['users', 'المستخدمون'], ['invites', 'الدعوات'], ['requests', 'طلبات النشر'], ['publishers', 'الناشرون والثقة'], ['mangas', 'الأعمال'], ['import', 'استيراد مانجا'], ['settings', 'الإعدادات'], ['audit', 'سجل الإدارة'], ['health', 'الصحة']];
-const ACTION_AR = { 'ai.key_set': 'حفظ مفتاح الذكاء الاصطناعي', 'ai.key_clear': 'حذف مفتاح الذكاء الاصطناعي', 'invite.create': 'إنشاء دعوة', 'invite.revoke': 'إلغاء دعوة', 'user.role': 'تغيير رتبة', 'user.suspend': 'إيقاف عضو', 'user.unsuspend': 'إلغاء إيقاف', 'trust.override': 'تعديل ثقة ناشر', 'manga.feature': 'تمييز مانجا', 'manga.unfeature': 'إلغاء تمييز', 'manga.archive': 'أرشفة مانجا', 'manga.purge': 'حذف نهائي', 'chapter.archive': 'أرشفة فصل', 'chapter.restore': 'استعادة فصل للمراجعة', 'pubreq.approve': 'قبول طلب نشر', 'pubreq.reject': 'رفض طلب نشر', 'genre.add': 'إضافة تصنيف', 'genre.remove': 'حذف تصنيف', 'report.confirmed': 'تأكيد بلاغ', 'report.unconfirmed': 'بلاغ غير مؤكد', 'report.closed': 'إغلاق بلاغ', 'report.reviewing': 'بلاغ قيد الفحص', 'manga.import': 'استيراد مانجا بالروابط', 'reel.delete': 'حذف ريل', 'reel.hide': 'إخفاء ريل', 'reel.unhide': 'إظهار ريل', 'comment.hide': 'إخفاء تعليق', 'comment.unhide': 'إظهار تعليق' };
+const ACTION_AR = { 'ai.key_set': 'حفظ مفتاح الذكاء الاصطناعي', 'ai.key_clear': 'حذف مفتاح الذكاء الاصطناعي', 'invite.create': 'إنشاء دعوة', 'invite.revoke': 'إلغاء دعوة', 'user.role': 'تغيير رتبة', 'user.suspend': 'إيقاف عضو', 'user.unsuspend': 'إلغاء إيقاف', 'trust.override': 'تعديل ثقة ناشر', 'manga.feature': 'تمييز مانجا', 'manga.unfeature': 'إلغاء تمييز', 'manga.archive': 'أرشفة مانجا', 'manga.purge': 'حذف نهائي', 'chapter.archive': 'أرشفة فصل', 'chapter.restore': 'استعادة فصل للمراجعة', 'pubreq.approve': 'قبول طلب نشر', 'pubreq.reject': 'رفض طلب نشر', 'genre.add': 'إضافة تصنيف', 'genre.remove': 'حذف تصنيف', 'report.confirmed': 'تأكيد بلاغ', 'report.unconfirmed': 'بلاغ غير مؤكد', 'report.closed': 'إغلاق بلاغ', 'report.reviewing': 'بلاغ قيد الفحص', 'manga.import': 'استيراد مانجا بالروابط', 'manga.quick': 'رفع سريع', 'reel.delete': 'حذف ريل', 'reel.hide': 'إخفاء ريل', 'reel.unhide': 'إظهار ريل', 'comment.hide': 'إخفاء تعليق', 'comment.unhide': 'إظهار تعليق', 'user.age': 'تحديد فئة عمرية لعضو', 'manga.rating': 'تغيير الفئة العمرية لمانجا' };
 const actAr = a => ACTION_AR[a] || (a.startsWith('settings.') ? 'تعديل إعداد: ' + a.slice(9) : a);
-const adminTabs = cur => H`<div class="tabs" role="tablist">${ADMIN_TABS.map(([k, t]) => H`<a role="tab" href="#/admin?tab=${k}" aria-selected="${k === cur}">${t}</a>`)}</div>`;
+const adminTabs = cur => H`<a class="btn primary" href="#/quick" id="quickbtn" style="width:100%;margin-top:8px">${ic('upload')} رفع سريع للمانجا من الهاتف</a><div class="tabs" role="tablist">${ADMIN_TABS.map(([k, t]) => H`<a role="tab" href="#/admin?tab=${k}" aria-selected="${k === cur}">${t}</a>`)}</div>`;
 
 route('/admin', async ctx => {
   const tab = ADMIN_TABS.find(t => t[0] === ctx.q.tab) ? ctx.q.tab : 'overview';
   ctx.title('الإدارة');
   const body = await ({ overview: tabOverview, users: tabUsers, invites: tabInvites, requests: tabRequests, publishers: tabPublishers, mangas: tabMangas, import: tabImport, settings: tabSettings, audit: tabAudit, health: tabHealth })[tab](ctx);
   ctx.show(H`<div class="page"><div class="wrap"><h1>لوحة الإدارة</h1>${adminTabs(tab)}${body}</div></div>`);
+  if (tab === 'settings') wmPrevPaint();
 }, OWNER);
 const pgq = (el, tab) => { const { q } = parseHash(); q.page = el.dataset.page; go('#/admin' + qs(q)); };
 ACT.admPage = el => pgq(el);
@@ -31,11 +32,17 @@ async function tabUsers(ctx) {
   const q = ctx.q.q || '', role = ctx.q.role || 'all', page = Math.max(1, +ctx.q.page || 1);
   const d = await rpc('admin_users', { p_q: q, p_role: role, p_page: page });
   return H`<form class="row wrap-r" data-form="admFilter" data-tab="users" style="margin-bottom:12px"><input type="search" name="q" value="${q}" placeholder="بحث بالاسم أو البريد" style="flex:1;min-width:180px"><select name="role" style="width:auto"><option value="all">كل الرتب</option>${Object.entries(ROLE_AR).map(([k, v]) => H`<option value="${k}" ${role === k ? 'selected' : ''}>${v}</option>`)}</select><button class="btn">بحث</button></form>
-    <div class="tscroll"><table class="t"><thead><tr><th>العضو</th><th>الرتبة</th><th>آخر ظهور</th><th>الحالة</th><th></th></tr></thead><tbody>${d.items.map(u => H`<tr data-uid="${u.id}" data-uname="${u.name}"><td><a href="#/user/${u.username}"><b>${u.name}</b></a><div class="faint tiny" dir="ltr" style="text-align:start">${u.email}</div></td><td><span class="chip">${ROLE_AR[u.role]}</span></td><td class="faint small">${u.last_seen ? ago(u.last_seen) : '—'}</td>
+    <div class="tscroll"><table class="t"><thead><tr><th>العضو</th><th>الرتبة</th><th>الفئة العمرية</th><th>آخر ظهور</th><th>الحالة</th><th></th></tr></thead><tbody>${d.items.map(u => H`<tr data-uid="${u.id}" data-uname="${u.name}"><td><a href="#/user/${u.username}"><b>${u.name}</b></a><div class="faint tiny" dir="ltr" style="text-align:start">${u.email}</div></td><td><span class="chip">${ROLE_AR[u.role]}</span></td><td>${u.role === 'owner' ? H`<span class="muted small">يرى كل شيء</span>` : H`<button class="btn sm ${u.age_band && u.age_band !== 'unknown' ? '' : 'ghost'}" data-act="admAge" data-band="${u.age_band || 'unknown'}" title="تغيير الفئة العمرية">${AGE_BAND_AR[u.age_band] || AGE_BAND_AR.unknown}</button>`}</td><td class="faint small">${u.last_seen ? ago(u.last_seen) : '—'}</td>
       <td>${u.suspended ? H`<span class="chip" style="color:var(--bad)">موقوف</span><div class="faint tiny">${u.suspend_reason || ''}</div>` : H`<span class="muted small">نشط</span>`}</td>
       <td>${u.role === 'owner' ? '' : H`<div class="row wrap-r" style="gap:6px"><button class="btn sm" data-act="admRole" data-role="${u.role}">الرتبة</button>${u.suspended ? H`<button class="btn sm" data-act="admUnsuspend">رفع الإيقاف</button>` : H`<button class="btn sm bad" data-act="admSuspend">إيقاف</button>`}</div>`}</td></tr>`)}</tbody></table></div>
     ${pager(page, d.total, 30, 'admPage')}`;
 }
+ACT.admAge = async el => {
+  const tr = el.closest('tr'); const cur = el.dataset.band;
+  const r = await modal('الفئة العمرية لـ ' + tr.dataset.uname, H`<div class="field"><label for="ag">الفئة</label><select id="ag">${Object.entries(AGE_BAND_AR).map(([k, v]) => H`<option value="${k}" ${k === cur ? 'selected' : ''}>${v}${k === 'unknown' ? ' (للجميع فقط)' : k === 'under16' ? ' (للجميع فقط + تغطية الشتائم)' : k === 'teen' ? ' (حتى فئة 16)' : ' (كل شيء)'}</option>`)}</select></div><div class="field"><label for="agr">السبب (يُسجَّل)</label><input id="agr" maxlength="200"></div><p class="hint">لا تُحفظ أي صورة للوجه. يُسجَّل فقط أنك حددت الفئة.</p>`,
+    [{ label: 'إلغاء', value: undefined }, { label: 'حفظ', cls: 'primary', collect: bg => ({ band: $('#ag', bg).value, reason: $('#agr', bg).value.trim() }) }]);
+  if (!r || r.band === cur) return; await rpc('admin_set_age', { p_user: tr.dataset.uid, p_band: r.band, p_reason: r.reason || null }); toast('حُدّثت الفئة العمرية', 'ok'); render();
+};
 FORM.admFilter = (f, v) => go('#/admin' + qs({ tab: f.dataset.tab, q: v.q, role: v.role === 'all' ? '' : v.role, trust: v.trust === 'all' ? '' : v.trust, status: v.status === 'all' ? '' : v.status }));
 ACT.admRole = async el => {
   const tr = el.closest('tr'); const cur = el.dataset.role;
@@ -136,6 +143,20 @@ async function tabSettings() {
     <div class="split">${num('reel_pages_user', 'مانجا سريعة: أقصى صفحات للعضو', 'من 4 إلى 50.')}${num('reel_pages_pub', 'مانجا سريعة: أقصى صفحات للناشر', 'من 4 إلى 50.')}${num('reel_pages_top', 'مانجا سريعة: أقصى صفحات للأقوى', 'من 4 إلى 50.')}</div>
     <div class="split">${num('reel_video_user', 'فيديو: أقصى مدة للعضو (ثواني)', '180 = 3 دقائق.')}${num('reel_video_mid', 'فيديو: أقصى مدة للمتوسط (ثواني)', '300 = 5 دقائق.')}${num('reel_video_top', 'فيديو: أقصى مدة للأقوى (ثواني)', '900 = 15 دقيقة. من 10 إلى 1800.')}</div>
     <div class="split">${num('reel_video_mb', 'أقصى حجم للفيديو (ميغابايت)', 'من 5 إلى 50. الباقة المجانية في Supabase تسمح بـ 50 كحد أعلى للملف الواحد. يُضغط الفيديو تلقائياً ليناسب هذا الحجم.')}${num('reel_videos_per_day', 'أقصى فيديوهات للعضو في اليوم', 'من 1 إلى 20.')}</div>
+    <h3 style="margin:16px 0 8px">الفئات العمرية وحماية القرّاء</h3>
+    ${tog('age_gate_on', 'تفعيل نظام الفئات العمرية', 'عند الإيقاف يرى الجميع كل شيء. عند التفعيل: للجميع / من 16 / من 18، ويُحجب ما فوق فئة القارئ (العمل والصفحات والصور نفسها).')}
+    <div class="field" style="margin-top:12px"><label for="s_age_unverified_level">ما الذي يراه الزائر أو من لم تُحدَّد فئته؟</label><select id="s_age_unverified_level" name="age_unverified_level"><option value="0" ${+s.age_unverified_level === 0 ? 'selected' : ''}>الأعمال المناسبة للجميع فقط (الأكثر أماناً)</option><option value="1" ${+s.age_unverified_level === 1 ? 'selected' : ''}>حتى فئة 16</option></select><div class="hint">المالك والمراجعون يرون كل شيء دائماً. فئة العضو تحددها أنت من تبويب «الأعضاء».</div></div>
+    <div class="field"><label for="s_profanity_words">كلمات الشتائم التي تُغطّى بالأسود لمن هم تحت 16</label><textarea id="s_profanity_words" name="profanity_words" rows="5" style="min-height:110px">${(s.profanity_words || []).join('\n')}</textarea><div class="hint">كلمة في كل سطر (أو افصل بفاصلة). تُغطّى أيضاً مع التشكيل والتطويل والحروف المكررة وبادئات مثل «و»، «ال»، «ب». يبقى النص الأصلي محفوظاً كما كتبه صاحبه، والتغطية للعرض فقط.</div></div>
+    <h3 style="margin:16px 0 8px">العلامة المائية (طبقة واحدة لكل الصفحات)</h3>
+    <p class="muted small">تُرسم فوق الصفحات كطبقة منفصلة ولا تُدمج في الصور نفسها، لذلك تغييرها هنا يغيّر كل الفصول فوراً، وتبقى الصور الأصلية سليمة.</p>
+    <div class="split"><div>
+      ${tog('wm_on', 'إظهار العلامة المائية', 'إيقافها يخفيها من كل الصفحات.')}
+      <div class="field"><label for="s_wm_scope">أين تظهر؟</label><select id="s_wm_scope" name="wm_scope"><option value="all" ${s.wm_scope !== 'external' ? 'selected' : ''}>على كل الصفحات</option><option value="external" ${s.wm_scope === 'external' ? 'selected' : ''}>فقط على الصفحات المضافة بالروابط (الخارجية)</option></select></div>
+      <div class="field"><label for="s_wm_text">نص العلامة (فارغ = اسم الموقع)</label><input id="s_wm_text" name="wm_text" value="${s.wm_text || ''}" maxlength="40"></div>
+      <div class="field"><label for="s_wm_image">أو رابط صورة الشعار (https، اختياري)</label><input id="s_wm_image" name="wm_image" value="${s.wm_image || ''}" dir="ltr" placeholder="https://…/logo.png"><div class="hint">إن وُجد رابط صورة تُعرض الصورة بدل النص.</div></div>
+      <div class="field"><label for="s_wm_pos">المكان</label><select id="s_wm_pos" name="wm_pos">${[['br', 'أسفل اليمين'], ['bl', 'أسفل اليسار'], ['tr', 'أعلى اليمين'], ['tl', 'أعلى اليسار'], ['c', 'الوسط'], ['tile', 'مكرّرة على كامل الصفحة']].map(([k, v]) => H`<option value="${k}" ${s.wm_pos === k ? 'selected' : ''}>${v}</option>`)}</select></div>
+      ${num('wm_opacity', 'الشفافية (0.05 خفيفة جداً إلى 1 كاملة)', '', 0.05)}${num('wm_size', 'الحجم (من 5 إلى 60)', '')}
+    </div><div><div class="lbl">معاينة مباشرة</div><div class="wmprev" id="wmprev" aria-hidden="true"></div></div></div>
     <h3 style="margin:16px 0 8px">نشر المانجا المستوردة</h3>
     <div class="field"><label for="s_owner_team_name">اسم «فريق المالك»</label><input id="s_owner_team_name" name="owner_team_name" value="${s.owner_team_name || 'فريق المالك'}" maxlength="40"><div class="hint">يظهر هذا الاسم كناشر للمانجا التي تضيفها بالروابط وتختار لها «فريق المالك».</div></div>
     <h3 style="margin:16px 0 8px">فحص الذكاء الاصطناعي للمانجا</h3>
@@ -154,6 +175,13 @@ async function tabSettings() {
     <div class="panel"><h2>التصنيفات</h2><div class="row wrap-r" style="gap:8px;margin-bottom:12px">${((site && site.genres) || []).map(g => H`<span class="chip">${g} <button data-act="genreDel" data-g="${g}" aria-label="حذف ${g}" style="color:var(--bad)">×</button></span>`)}</div>
     <form class="row" data-form="genreAdd"><input name="name" placeholder="تصنيف جديد" maxlength="30" required><button class="btn">إضافة</button></form></div>`;
 }
+function wmPrevPaint() {
+  const f = $('form[data-form=saveSettings]'), box = $('#wmprev'); if (!f || !box) return;
+  const v = formVals(f);
+  box.innerHTML = '<div class="wmp-bg"><i></i><i></i><i></i></div>' + String(wmLayer(true, { on: !!v.wm_on, scope: 'all', text: v.wm_text, image: v.wm_image, pos: v.wm_pos, opacity: v.wm_opacity, size: v.wm_size }));
+}
+document.addEventListener('input', e => { if (e.target.closest && e.target.closest('form[data-form=saveSettings]')) wmPrevPaint(); });
+document.addEventListener('change', e => { if (e.target.closest && e.target.closest('form[data-form=saveSettings]')) wmPrevPaint(); });
 async function aiPingNow() {
   const token = await authToken(); const r = await rawFetch('POST', AI_URL, { body: { action: 'ping' }, token, timeout: 60000 });
   if (r.status === 404) return { ok: false, message: 'الدالة ai-check غير منشورة بعد على Supabase.' };
@@ -174,6 +202,7 @@ FORM.saveSettings = async (f, v) => {
   const cur = await rpc('settings_get'); let n = 0;
   for (const k of Object.keys(cur)) {
     if (!(k in v)) continue; let nv = v[k]; if (typeof cur[k] === 'number') nv = +nv; if (typeof cur[k] === 'boolean') nv = !!nv;
+    if (k === 'profanity_words') nv = [...new Set(String(nv).split(/[\n,،]+/).map(x => x.trim()).filter(Boolean))];
     if (JSON.stringify(nv) !== JSON.stringify(cur[k])) { await rpc('settings_set', { p_key: k, p_value: nv }); n++; }
   }
   site = await rpcAnon('site_info'); chrome(); toast(n ? 'حُفظت الإعدادات (' + n + ')' : 'لا تغييرات', 'ok');

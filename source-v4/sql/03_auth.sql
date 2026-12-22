@@ -127,12 +127,16 @@ language sql stable security definer set search_path = public, extensions, pg_te
     'reels_enabled', public._setting_bool('reels_enabled', true),
     'reels_who', coalesce(public._setting('reels_who') #>> '{}', 'everyone'),
     'owner_team_name', coalesce(nullif(public._setting('owner_team_name') #>> '{}', ''), 'فريق المالك'),
-    'version', '4.2')
+    'age_gate', public._setting_bool('age_gate_on', true),
+    'wm', jsonb_build_object('on', public._setting_bool('wm_on', true), 'scope', coalesce(public._setting('wm_scope') #>> '{}', 'all'),
+        'text', coalesce(public._setting('wm_text') #>> '{}', ''), 'image', coalesce(public._setting('wm_image') #>> '{}', ''),
+        'pos', coalesce(public._setting('wm_pos') #>> '{}', 'br'), 'opacity', public._setting_num('wm_opacity', 0.35), 'size', public._setting_num('wm_size', 20)),
+    'version', '4.4')
 $$;
 
 create or replace function public.health() returns jsonb
 language sql stable security definer set search_path = public, extensions, pg_temp as $$
-  select jsonb_build_object('ok', true, 'time', now(), 'version', '4.2')
+  select jsonb_build_object('ok', true, 'time', now(), 'version', '4.4')
 $$;
 
 -- ---------- حسابي ----------
@@ -161,6 +165,7 @@ begin
     'unread', (select count(*) from public.notifications where user_id = uid and read_at is null),
     'pending_reviews', v_pending, 'open_reports', v_open_reports, 'ai_notes', v_ai_notes,
     'unread_dm', public._dm_unread(uid), 'can_post_reels', public._reel_can_post(uid), 'reel_limits', public._reel_limits(uid),
+    'age_band', p.age_band, 'age_method', p.age_method, 'age_level', public._viewer_level(),
     'publisher_request', v_req, 'created_at', p.created_at,
     'email', (select email from auth.users where id = uid));
 end $$;

@@ -1122,7 +1122,7 @@ svc('ai_record_test', { p_ok: true, p_model: 'gemini-test', p_msg: 'تم' });
 const hl = rpc(OWNER, 'admin_health', {});
 eq([hl.version, hl.ai.on, hl.ai.last_test.ok, hl.ai.last_test.model], ['4.1', true, true, 'gemini-test'], 'لوحة المالك: حالة الفحص وآخر اختبار');
 ok(hl.ai.today.passed > 0 && hl.ai.today.flagged > 0 && hl.ai.open_notes === rpc(REV, 'ai_note_list', {}).open, 'وإحصاءات اليوم');
-eq(rpc(null, 'site_info').version, '4.2', 'نسخة الموقع 4.2');
+eq(rpc(null, 'site_info').version, '4.4', 'نسخة الموقع 4.4');
 eq(rpc(OWNER, 'settings_get', {}).ai_last_test.ok, true, 'والمالك يقرأ آخر اختبار من الإعدادات');
 // --- حذف المانجا يحذف فحوصها (لا يتامى) ---
 const wl = mkWork(PA, 'مسودة تُحذف', 1, 2, 'l');
@@ -1498,6 +1498,217 @@ ok(admin("select has_function_privilege('anon', 'public.reel_comments(uuid,int,t
 for (const f of ['reel_comment_add(uuid,text,uuid)', 'dm_edit_message(uuid,text)', 'dm_search(text,int)', 'owner_import_manga(jsonb)', 'reel_limits()'])
   ok(admin(`select has_function_privilege('anon', 'public.${f}', 'execute')`) === 'f' && admin(`select has_function_privilege('authenticated', 'public.${f}', 'execute')`) === 't', `${f}: للمسجلين فقط`);
 eq(admin("select count(*) from information_schema.table_privileges where table_schema='public' and grantee in ('anon','authenticated') and table_name in ('comments','reels','reel_pages','dm_messages')"), '0', 'لا صلاحيات مباشرة على جداول 4.2');
+}
+
+{ // 4.3: الطبقات والفئات العمرية — نطاق مستقل
+// ===================================================================
+section('29. الفئات العمرية والعلامة المائية وتغطية الشتائم (4.3)');
+admin(`delete from public.rate_events where true`);
+const mkU = nm => signup(`${nm}@x.com`, { invite_code: rpc(OWNER, 'invite_create', { p_role: 'user' }).code, name: nm, username: nm });
+const setBand = (u, b) => rpc(OWNER, 'admin_set_age', { p_user: u, p_band: b });
+const IMG3 = t => [1, 2, 3].map(i => `https://cdn.example.org/${t}/${i}.jpg`);
+const mkM = (title, age) => rpc(OWNER, 'owner_import_manga', { p: { title, description: 'وصف طويل بما يكفي للاختبار هنا', author: 'مؤلف', genres: ['أكشن'], language: 'ar', credit: 'owner', age_rating: age, chapters: [{ number: 1, title: 'الأول', pages: IMG3('t' + age + title.length) }] } }).manga_id;
+const chOf = mid => admin(`select id from public.chapters where manga_id='${mid}' order by number limit 1`);
+const titles = (u, q) => rpc(u, 'search_manga', { p_q: q }).items.map(x => x.title).sort();
+
+// --- العلامة المائية: إعدادات وتحقق ---
+const wm0 = rpc(null, 'site_info').wm;
+eq([wm0.on, wm0.scope, wm0.pos, wm0.size, wm0.text, wm0.image], [true, 'all', 'br', 20, '', ''], 'الافتراضي: علامة مفعلة أسفل اليمين بلا نص');
+for (const [k, v] of [['wm_pos', 'zz'], ['wm_opacity', 2], ['wm_opacity', 0.01], ['wm_size', 1], ['wm_size', 61], ['wm_scope', 'x'], ['wm_image', 'http://a.org/l.png'], ['wm_image', 'javascript:1'], ['wm_text', 'x'.repeat(41)], ['wm_on', 'yes'],
+  ['age_unverified_level', 2], ['age_gate_on', 1], ['profanity_words', 'كلمة'], ['profanity_words', ['a']], ['profanity_words', [5]]])
+  expectErr(() => rpc(OWNER, 'settings_set', { p_key: k, p_value: v }), 'BAD_VALUE', `إعداد ${k}=${JSON.stringify(v).slice(0, 20)} مرفوض`);
+for (const who of [USR, PUB, REV]) expectErr(() => rpc(who, 'settings_set', { p_key: 'wm_text', p_value: 'x' }), 'FORBIDDEN', 'غير المالك لا يغيّر العلامة');
+rpc(OWNER, 'settings_set', { p_key: 'wm_text', p_value: 'علامتي' });
+rpc(OWNER, 'settings_set', { p_key: 'wm_image', p_value: 'https://cdn.example.org/logo.png' });
+rpc(OWNER, 'settings_set', { p_key: 'wm_pos', p_value: 'tile' });
+rpc(OWNER, 'settings_set', { p_key: 'wm_opacity', p_value: 0.5 });
+const wm1 = rpc(null, 'site_info').wm;
+eq([wm1.text, wm1.image, wm1.pos, wm1.opacity], ['علامتي', 'https://cdn.example.org/logo.png', 'tile', 0.5], 'تغيير الإعدادات يصل للزائر من مكان واحد');
+for (const [k, v] of [['wm_text', ''], ['wm_image', ''], ['wm_pos', 'br'], ['wm_opacity', 0.35]]) rpc(OWNER, 'settings_set', { p_key: k, p_value: v });
+
+// --- الفئات العمرية ---
+const MC0 = mkM('زيتون نظيفة اختبار', 0), MT1 = mkM('زيتون مراهق اختبار', 1), MA2 = mkM('زيتون كبار اختبار', 2);
+eq(+admin(`select age_rating from public.mangas where id='${MA2}'`), 2, 'age_rating يُحفظ عند الاستيراد');
+expectErr(() => rpc(OWNER, 'owner_import_manga', { p: { title: 'زيتون غلط اختبار', description: 'وصف طويل بما يكفي للاختبار هنا', genres: ['أكشن'], age_rating: 3, chapters: [{ number: 1, pages: IMG3('z') }] } }), 'BAD_RATING', 'فئة 3 مرفوضة في الاستيراد');
+const U1 = mkU('age_u1'), U2 = mkU('age_u2');
+eq(rpc(U1, 'my_profile', {}).age_band, 'unknown', 'الحساب الجديد: غير موثّق');
+eq(rpc(U1, 'my_profile', {}).age_level, 0, 'غير الموثّق مستواه 0');
+eq(titles(null, 'زيتون'), ['زيتون نظيفة اختبار'], 'الزائر: النظيف فقط في البحث');
+eq(titles(U1, 'زيتون'), ['زيتون نظيفة اختبار'], 'عضو غير موثّق: النظيف فقط');
+ok(!JSON.stringify(rpc(null, 'home_data', {})).includes('زيتون مراهق') && !JSON.stringify(rpc(null, 'home_data', {})).includes('زيتون كبار'), 'الرئيسية للزائر بلا محتوى مقيّد');
+ok(JSON.stringify(rpc(null, 'home_data', {})).includes('زيتون نظيفة'), 'والنظيف يظهر');
+eq(rpc(null, 'get_manga', { p_id: MT1 }), { locked: true, need: 1 }, 'مانجا 16+ للزائر: مقفلة بلا عنوان');
+eq(rpc(U1, 'get_manga', { p_id: MA2 }), { locked: true, need: 2 }, 'مانجا 18+ للمستخدم: مقفلة');
+eq(rpc(null, 'get_chapter', { p_id: chOf(MT1) }), { locked: true, need: 1 }, 'فصل 16+ مقفل أيضاً');
+ok(rpc(null, 'get_manga', { p_id: MC0 }).manga.title === 'زيتون نظيفة اختبار', 'النظيفة تُقرأ');
+eq(rpc(null, 'list_comments', { p_manga: MA2 }).items, [], 'تعليقات مانجا مقفلة لا تظهر');
+expectErr(() => rpc(U1, 'rate_manga', { p_manga: MT1, p_stars: 5 }), 'NOT_FOUND', 'لا تقييم لمانجا مقفلة');
+// الأعمار
+expectErr(() => rpc(U1, 'admin_set_age', { p_user: U2, p_band: 'adult' }), 'FORBIDDEN', 'العضو لا يغيّر الفئات');
+expectErr(() => rpc(REV, 'admin_set_age', { p_user: U2, p_band: 'adult' }), 'FORBIDDEN', 'المراجع لا يغيّر فئة الحسابات');
+expectErr(() => rpc(OWNER, 'admin_set_age', { p_user: U1, p_band: 'old' }), 'BAD_BAND', 'فئة حساب غير صالحة');
+expectErr(() => rpc(OWNER, 'admin_set_age', { p_user: uuid(), p_band: 'teen' }), 'NOT_FOUND', 'حساب غير موجود');
+setBand(U1, 'under16');
+eq(titles(U1, 'زيتون'), ['زيتون نظيفة اختبار'], 'تحت 16: نظيف فقط');
+setBand(U1, 'teen');
+eq([rpc(U1, 'my_profile', {}).age_band, rpc(U1, 'my_profile', {}).age_level, rpc(U1, 'my_profile', {}).age_method], ['teen', 1, 'owner'], '16-17: مستوى 1 والطريقة owner');
+eq(titles(U1, 'زيتون'), ['زيتون مراهق اختبار', 'زيتون نظيفة اختبار'], '16-17: النظيف والمراهق');
+ok(rpc(U1, 'get_manga', { p_id: MT1 }).manga.title === 'زيتون مراهق اختبار', '16-17 تقرأ مانجا 16+');
+eq(rpc(U1, 'get_manga', { p_id: MA2 }), { locked: true, need: 2 }, '16-17 لا تقرأ 18+');
+setBand(U1, 'adult');
+eq(titles(U1, 'زيتون'), ['زيتون كبار اختبار', 'زيتون مراهق اختبار', 'زيتون نظيفة اختبار'], '18+: كل شيء');
+eq(titles(REV, 'زيتون').length, 3, 'المراجع يرى كل شيء');
+eq(titles(OWNER, 'زيتون').length, 3, 'المالك يرى كل شيء');
+ok(+admin(`select count(*) from public.audit_log where action='user.age'`) >= 3, 'تغيير الفئة يُسجَّل بسجل الإدارة');
+// إعدادات البوابة
+rpc(OWNER, 'settings_set', { p_key: 'age_unverified_level', p_value: 1 });
+eq(titles(null, 'زيتون'), ['زيتون مراهق اختبار', 'زيتون نظيفة اختبار'], 'age_unverified_level=1: الزائر يرى حتى 16+');
+eq(titles(U2, 'زيتون').length, 2, 'وغير الموثّق كذلك');
+setBand(U2, 'under16');
+eq(titles(U2, 'زيتون').length, 1, 'لكن من وُثّق أنه تحت 16 يبقى بالنظيف');
+rpc(OWNER, 'settings_set', { p_key: 'age_unverified_level', p_value: 0 });
+rpc(OWNER, 'settings_set', { p_key: 'age_gate_on', p_value: false });
+eq(titles(null, 'زيتون').length, 3, 'إيقاف البوابة: الكل يرى كل شيء');
+rpc(OWNER, 'settings_set', { p_key: 'age_gate_on', p_value: true });
+eq(titles(null, 'زيتون').length, 1, 'وإعادتها تعيد الحجب');
+// تغيير الفئة من الطاقم
+expectErr(() => rpc(PUB, 'manga_set_rating', { p_id: MC0, p_rating: 2 }), 'FORBIDDEN', 'الناشر لا يغيّر فئة مانجا عبر دالة الطاقم');
+expectErr(() => rpc(USR, 'manga_set_rating', { p_id: MC0, p_rating: 2 }), 'FORBIDDEN', 'العضو لا يغيّر');
+expectErr(() => rpc(REV, 'manga_set_rating', { p_id: MC0, p_rating: 5 }), 'BAD_RATING', 'فئة غير صالحة');
+expectErr(() => rpc(REV, 'manga_set_rating', { p_id: uuid(), p_rating: 1 }), 'NOT_FOUND', 'مانجا غير موجودة');
+rpc(REV, 'manga_set_rating', { p_id: MC0, p_rating: 1, p_reason: 'مشاهد عنف' });
+eq(titles(null, 'زيتون'), [], 'رفع الفئة يخفيها فوراً عن الزائر');
+ok(+admin(`select count(*) from public.audit_log where action='manga.rating' and target_id='${MC0}'`) === 1, 'تغيير فئة مانجا مسجَّل');
+rpc(OWNER, 'manga_set_rating', { p_id: MC0, p_rating: 0 });
+// الصفحات داخل فصل متاح
+const CH = chOf(MC0);
+admin(`update public.chapter_pages set age_rating=2 where chapter_id='${CH}' and position=2`);
+{
+  const g = rpc(null, 'get_chapter', { p_id: CH }).pages;
+  eq([g.length, !!g[0].url, g[1].locked, g[1].need, g[1].url ?? null, g[1].path, !!g[2].url], [3, true, true, 2, null, 'locked/2', true], 'الزائر: الصفحة 2 محجوبة بلا رابط ولا مسار حقيقي');
+  const a = rpc(U1, 'get_chapter', { p_id: CH }).pages;
+  ok(a.every(p => p.url && !p.locked), '18+ يرى كل الصفحات');
+  setBand(U1, 'teen');
+  ok(rpc(U1, 'get_chapter', { p_id: CH }).pages[1].locked === true, '16-17 لا ترى صفحة 18+ داخل الفصل');
+  setBand(U1, 'adult');
+}
+// التخزين: الصفحة الخاصة المحجوبة لا تُقرأ حتى بمعرفة مسارها
+{
+  const pid = admin(`select publisher_id from public.mangas where id='${MC0}'`);
+  const sm = uuid(), sc = uuid();
+  admin(`insert into public.mangas(id,publisher_id,title,description,genres,status,chapters_count,age_rating,published_at) values ('${sm}','${pid}','تخزين فئة','وصف',array['أكشن'],'approved',1,0,now())`);
+  admin(`insert into public.chapters(id,manga_id,number,title,status,pages_count,published_at) values ('${sc}','${sm}',1,'ف','published',2,now())`);
+  for (const [i, a] of [[1, 0], [2, 2]]) { obj('pages', `${sc}/s${i}.webp`, null); admin(`insert into public.chapter_pages(chapter_id,position,path,hash,age_rating) values ('${sc}',${i},'${sc}/s${i}.webp','${sha('st' + i)}',${a})`); }
+  const can = (u, n) => sqlAs(u, `select public._st_can_read('pages','${sc}/${n}.webp')`);
+  eq([can(null, 's1'), can(null, 's2')], ['t', 'f'], 'التخزين: الزائر يقرأ النظيفة ولا يقرأ المحجوبة');
+  eq([can(U1, 's2'), can(OWNER, 's2')], ['t', 't'], 'والبالغ والمالك يقرؤون');
+  setBand(U1, 'teen'); eq(can(U1, 's2'), 'f', 'و16-17 لا تقرأ صفحة 18+'); setBand(U1, 'adult');
+  admin(`update public.mangas set age_rating=1 where id='${sm}'`);
+  eq(can(null, 's1'), 'f', 'مانجا 16+ كلها لا تُقرأ للزائر');
+}
+// ناشر: يختار الفئة، ولا يخفضها بعد النشر
+{
+  const mm = rpc(PUB, 'pub_save_manga', { p: { title: 'مانجا الناشر للفئات', description: 'وصف طويل بما يكفي للاختبار هنا', genres: ['أكشن'], age_rating: 1 } });
+  eq(mm.age, 1, 'الناشر يحدد الفئة عند الإنشاء');
+  expectErr(() => rpc(PUB, 'pub_save_manga', { p: { id: mm.id, age_rating: 3 } }), 'BAD_RATING', 'فئة غير صالحة');
+  eq(rpc(PUB, 'pub_save_manga', { p: { id: mm.id, age_rating: 2 } }).age, 2, 'ويرفعها');
+  const chp = rpc(PUB, 'pub_save_chapter', { p: { manga_id: mm.id, number: 1 } });
+  const pgs = mkPages(chp.id, 3, 'ag');
+  rpc(PUB, 'pub_set_pages', { p_chapter: chp.id, p_pages: pgs.map((x, i) => ({ ...x, age: [0, 2, 1][i] })) });
+  eq(rpc(PUB, 'pub_get_chapter', { p_id: chp.id }).pages.map(x => x.age), [0, 2, 1], 'فئة كل صفحة تُحفظ وتُعاد');
+  rpc(PUB, 'pub_set_pages', { p_chapter: chp.id, p_pages: pgs.map(x => ({ ...x, age: 9 })) });
+  eq(rpc(PUB, 'pub_get_chapter', { p_id: chp.id }).pages.map(x => x.age), [0, 0, 0], 'قيمة غير صالحة تصير 0');
+  admin(`update public.mangas set status='approved', chapters_count=1 where id='${mm.id}'`);
+  expectErr(() => rpc(PUB, 'pub_save_manga', { p: { id: mm.id, age_rating: 0 } }), 'RATING_LOCKED', 'بعد النشر لا يخفّض الناشر الفئة');
+  eq(rpc(PUB, 'pub_save_manga', { p: { id: mm.id, age_rating: 2 } }).age, 2, 'لكن يرفعها');
+  eq(rpc(PUB, 'get_manga', { p_id: mm.id }).manga.title, 'مانجا الناشر للفئات', 'الناشر يرى عمله 18+ رغم أن مستواه 0');
+  eq(rpc(null, 'get_manga', { p_id: mm.id }), { locked: true, need: 2 }, 'والزائر لا');
+  eq(rpc(OWNER, 'manga_set_rating', { p_id: mm.id, p_rating: 0 }).rating, 0, 'والمالك يخفّض');
+}
+
+// --- تغطية الشتائم ---
+const PW = rpc(OWNER, 'settings_get', {}).profanity_words;
+const CM = mkU('age_cm');
+const swear = 'انت شرموط وكلام عادي fuck والشرموطة منيوك شـــرموط كسول نيكولا';
+const cmt = rpc(CM, 'add_comment', { p_manga: MC0, p_body: swear });
+const bodyOf = u => rpc(u, 'list_comments', { p_manga: MC0 }).items.find(x => x.id === cmt.id).body;
+{
+  const g = bodyOf(null);
+  ok(g.includes('█') && !g.includes('شرموط') && !g.includes('fuck') && !g.includes('منيوك'), 'الزائر: الشتائم مغطاة بأسود');
+  ok(g.includes('كلام عادي') && g.includes('كسول') && g.includes('نيكولا'), 'والكلام العادي وأشباه الكلمات (كسول، نيكولا) تبقى');
+  ok(!g.includes('شـــرموط') && !g.includes('والشرموطة'), 'التطويل والسوابق (و، ال) لا تهرّب الشتيمة');
+  eq(g.length, swear.length, 'التغطية بنفس طول الكلمة');
+  eq(bodyOf(U2), g, 'عضو تحت 16: مغطاة');
+  eq(bodyOf(U1), swear, '18+: النص كما هو');
+  setBand(U1, 'teen'); eq(bodyOf(U1), swear, '16-17: الشتائم عادية');
+  eq(bodyOf(OWNER), swear, 'المالك يرى الأصل');
+  eq(bodyOf(REV), swear, 'المراجع يرى الأصل (للمراجعة)');
+  eq(admin(`select body from public.comments where id='${cmt.id}'`), swear, 'النص الأصلي محفوظ في القاعدة كما كتبه صاحبه');
+  rpc(OWNER, 'settings_set', { p_key: 'profanity_words', p_value: ['عادي'] });
+  ok(bodyOf(null).includes('كلام ████') && bodyOf(null).includes('شرموط'), 'القائمة قابلة للتعديل من المالك');
+  rpc(OWNER, 'settings_set', { p_key: 'profanity_words', p_value: [] });
+  eq(bodyOf(null), swear, 'قائمة فارغة: لا تغطية');
+  admin(`delete from public.site_settings where key='profanity_words'`);
+  eq(bodyOf(null), swear, 'بلا إعداد: لا تغطية ولا خطأ');
+  rpc(OWNER, 'settings_set', { p_key: 'profanity_words', p_value: PW });
+  ok(rpc(OWNER, 'settings_get', {}).profanity_words.length > 30, 'القائمة الافتراضية تعود');
+}
+setBand(U1, 'adult');
+// الرسائل
+{
+  const th = rpc(CM, 'dm_start', { p_user: U1 });
+  rpc(CM, 'dm_send', { p_thread: th.id, p_body: 'يا عاهرة شكراً' });
+  const rcv = u => rpc(u, 'dm_messages', { p_thread: th.id }).messages.map(m => m.body).join('|');
+  eq(rcv(U1), 'يا عاهرة شكراً', 'رسالة لبالغ: النص كما هو');
+  setBand(U1, 'under16');
+  eq(rcv(U1), 'يا █████ شكراً', 'رسالة لمن هو تحت 16: الشتيمة مغطاة');
+  ok(rpc(U1, 'dm_list', {}).items.every(t => !(t.last && t.last.body && t.last.body.includes('عاهرة'))), 'ومعاينة الصندوق مغطاة أيضاً');
+  eq(rpc(OWNER, 'dm_messages', { p_thread: rpc(OWNER, 'dm_start', { p_user: CM }).id }).messages.length, 0, 'المالك يفتح محادثاته بلا تأثر');
+  setBand(U1, 'adult');
+  eq(admin(`select body from public.dm_messages where thread_id='${th.id}'`), 'يا عاهرة شكراً', 'الأصل محفوظ في القاعدة');
+}
+}
+
+section('30. الرفع السريع (4.4)');
+admin(`delete from public.rate_events where true`);
+{
+  const Q = { title: 'ليمون سريع', genres: ['أكشن'], source: 'عملي', chapters: [{ number: 1 }, { number: 2 }] };
+  for (const who of [null, USR, PUB, REV]) expectErr(() => rpc(who, 'owner_quick_start', { p: Q }), null, 'غير المالك لا يستعمل الرفع السريع');
+  expectErr(() => rpc(OWNER, 'owner_quick_start', { p: { ...Q, title: 'س' } }), 'BAD_TITLE', 'اسم قصير');
+  expectErr(() => rpc(OWNER, 'owner_quick_start', { p: { ...Q, genres: [] } }), 'NO_GENRE', 'بلا تصنيف');
+  expectErr(() => rpc(OWNER, 'owner_quick_start', { p: { ...Q, age_rating: 5 } }), 'BAD_RATING', 'فئة غير صالحة');
+  expectErr(() => rpc(OWNER, 'owner_quick_start', { p: { ...Q, chapters: [] } }), 'NO_CHAPTERS', 'بلا فصول');
+  expectErr(() => rpc(OWNER, 'owner_quick_start', { p: { ...Q, chapters: [{ number: 1 }, { number: 1 }] } }), 'DUP_NUMBER', 'رقم مكرر');
+  eq(admin(`select count(*) from public.mangas where title='ليمون سريع'`), '0', 'الأخطاء لا تترك أعمالاً ناقصة');
+  const a = rpc(OWNER, 'owner_quick_start', { p: Q });
+  eq([a.created, a.status, a.chapters.map(c => c.state), a.has_cover], [true, 'draft', ['new', 'new'], false], 'إنشاء مسودة بفصلين');
+  eq(rpc(null, 'search_manga', { p_q: 'ليمون' }).items.length, 0, 'المسودة لا تظهر للقرّاء');
+  const b = rpc(OWNER, 'owner_quick_start', { p: Q });
+  eq([b.created, b.manga_id, b.chapters.map(c => c.id)], [false, a.manga_id, a.chapters.map(c => c.id)], 'إعادة المحاولة تكمل نفس العمل ونفس الفصول');
+  expectErr(() => rpc(OWNER, 'owner_quick_finish', { p_manga: a.manga_id, p_chapters: a.chapters.map(c => c.id) }), 'NOTHING_ADDED', 'لا نشر بلا صفحات');
+  const put = (bucket, name) => sqlAs(OWNER, `insert into storage.objects(bucket_id,name,owner) values ('${bucket}','${name}','${OWNER}')`);
+  const hex = t => crypto.createHash('sha256').update(t).digest('hex');
+  const fill = cid => { const pages = [1, 2].map(i => { const path = `${cid}/p${i}.webp`; put('pages', path); return { path, w: 800, h: 1200, bytes: 100, hash: hex(cid + i) }; }); rpc(OWNER, 'pub_set_pages', { p_chapter: cid, p_pages: pages }); };
+  fill(a.chapters[0].id);
+  const cover = `${a.manga_id}/c.webp`; put('covers', cover);
+  expectErr(() => rpc(OWNER, 'owner_quick_finish', { p_manga: a.manga_id, p_chapters: [a.chapters[0].id], p_cover: a.manga_id + '/no.webp' }), 'BAD_COVER', 'غلاف غير مرفوع');
+  for (const who of [USR, PUB, REV]) expectErr(() => rpc(who, 'owner_quick_finish', { p_manga: a.manga_id, p_chapters: [a.chapters[0].id] }), null, 'غير المالك لا ينشر');
+  const f = rpc(OWNER, 'owner_quick_finish', { p_manga: a.manga_id, p_chapters: a.chapters.map(c => c.id), p_cover: cover });
+  eq(f.published, 1, 'يُنشر المكتمل فقط');
+  const g = rpc(null, 'get_manga', { p_id: a.manga_id });
+  eq([g.manga.status, g.chapters.length], ['approved', 1], 'العمل منشور بفصل واحد للزائر');
+  ok(rpc(null, 'get_chapter', { p_id: a.chapters[0].id }).pages.length === 2, 'الزائر يقرأ الفصل');
+  const c2 = rpc(OWNER, 'owner_quick_start', { p: Q });
+  eq(c2.chapters.map(c => c.state), ['exists', 'new'], 'المنشور يُتخطّى والناقص يُكمل');
+  fill(c2.chapters[1].id);
+  eq(rpc(OWNER, 'owner_quick_finish', { p_manga: a.manga_id, p_chapters: [c2.chapters[0].id, c2.chapters[1].id] }).published, 1, 'الفصل المنشور لا يُنشر مرتين');
+  eq(rpc(null, 'get_manga', { p_id: a.manga_id }).chapters.length, 2, 'صار فصلان');
+  const hi = rpc(OWNER, 'owner_quick_start', { p: { ...Q, age_rating: 2, chapters: [{ number: 3 }] } });
+  eq(admin(`select age_rating from public.mangas where id='${a.manga_id}'`), '2', 'الفئة ترتفع عند الإضافة');
+  rpc(OWNER, 'owner_quick_start', { p: { ...Q, age_rating: 0, chapters: [{ number: 3 }] } });
+  eq(admin(`select age_rating from public.mangas where id='${a.manga_id}'`), '2', 'ولا تنخفض');
+  ok(hi.chapters[0].state === 'new' && typeof hi.used_bytes === 'number', 'يرجع المساحة المستعملة');
+  ok(Number(admin(`select count(*) from public.audit_log where action='manga.quick'`)) === 2, 'يُسجَّل في سجل الإدارة');
 }
 
 H.summary();

@@ -22,7 +22,7 @@ create or replace function public.owner_import_manga(p jsonb) returns jsonb
 language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare
   uid uuid := public._need_role('owner'); m public.mangas; v_new boolean := false; v_title text; v_desc text; v_genres text[]; v_alt text[] := '{}'; bad text;
-  v_ws text; v_lang text; v_cover text; v_team text; v_credit text; v_extra jsonb := '{}'; v_src text;
+  v_ws text; v_lang text; v_cover text; v_team text; v_credit text; v_extra jsonb := '{}'; v_src text; v_age smallint := 0;
   ch jsonb; v_num numeric; v_ctitle text; v_n int; i int; u text; v_hashes text[]; cid uuid; v_dup boolean;
   v_added int := 0; v_pages int := 0; v_skipped jsonb := '[]'::jsonb; v_max int := public._setting_int('max_pages', 250); v_seen numeric[] := '{}';
 begin
@@ -53,6 +53,8 @@ begin
     if v_lang !~ '^[a-z]{2,3}(-[a-z0-9]{2,8})?$' then perform public._fail('BAD_LANG', 'رمز اللغة غير صالح.'); end if;
     v_cover := nullif(btrim(coalesce(p ->> 'cover_url', '')), '');
     if v_cover is not null and not public._ext_url_ok(v_cover) then perform public._fail('BAD_URL', 'رابط الغلاف غير صالح. يجب أن يبدأ بـ https:// ويكون لموقع حقيقي.'); end if;
+    begin v_age := coalesce(nullif(p ->> 'age_rating', '')::smallint, 0); exception when others then v_age := -1; end;
+    if v_age not between 0 and 2 then perform public._fail('BAD_RATING', 'الفئة العمرية غير صالحة.'); end if;
     v_credit := coalesce(nullif(p ->> 'credit', ''), 'owner');
     if v_credit not in ('owner', 'team', 'custom') then perform public._fail('BAD_CREDIT', 'جهة النشر غير صالحة.'); end if;
     v_team := case v_credit when 'owner' then '' when 'team' then left(btrim(coalesce(public._setting('owner_team_name') #>> '{}', 'فريق المالك')), 60)
@@ -61,9 +63,9 @@ begin
     v_src := left(btrim(coalesce(p ->> 'source', '')), 200);
     if v_src <> '' then v_extra := jsonb_build_object('source', v_src); end if;
     insert into public.mangas(publisher_id, title, alt_titles, description, author, artist, genres, work_status, language, team_name, extra,
-                              cover_path, status, approved_at, submitted_at)
+                              cover_path, status, approved_at, submitted_at, age_rating)
     values (uid, v_title, v_alt, v_desc, left(btrim(coalesce(p ->> 'author', '')), 80), left(btrim(coalesce(p ->> 'artist', '')), 80),
-            v_genres, v_ws, v_lang, v_team, v_extra, v_cover, 'approved', now(), now())
+            v_genres, v_ws, v_lang, v_team, v_extra, v_cover, 'approved', now(), now(), v_age)
     returning * into m;
   end if;
 

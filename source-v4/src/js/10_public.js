@@ -89,6 +89,7 @@ route('/manga/:id', async ctx => {
   if (!UUID_RE.test(ctx.params.id)) throw mkErr('رابط غير صالح.', 'BAD_ID');
   const d = await rpc('get_manga', { p_id: ctx.params.id });
   if (!d) { ctx.title('غير موجودة'); return ctx.show(H`<div class="page"><div class="wrap">${empty('المانجا غير متاحة', 'قد تكون غير منشورة أو أُزيلت.', H`<a class="btn primary" href="#/browse">تصفح الأعمال</a>`)}</div></div>`); }
+  if (d.locked) { ctx.title('محتوى مقيّد'); return ctx.show(lockScreen(d.need, '#/browse')); }
   paintManga(ctx, d);
 });
 function paintManga(ctx, d) {
@@ -107,7 +108,8 @@ function paintManga(ctx, d) {
     <div class="mhead">${cover(m, { lazy: false })}<div>
       <h1>${m.title}</h1>${(m.alt_titles || []).length ? H`<div class="alt">${m.alt_titles.join(' · ')}</div>` : ''}
       <div class="row wrap-r" style="gap:8px;margin-bottom:10px">${stars(m.rating)}<b>${+m.rating > 0 ? numStr(+m.rating) : '—'}</b><span class="muted small">(${m.votes} تقييم)</span><span class="muted small">· ${fmtN(m.views)} مشاهدة</span></div>
-      <div class="row wrap-r" style="gap:6px;margin-bottom:12px">${(m.genres || []).map(g => H`<a class="chip" href="#/browse?g=${encodeURIComponent(g)}">${g}</a>`)}</div>
+      <div class="row wrap-r" style="gap:6px;margin-bottom:12px">${+m.age ? H`<span class="chip agechip a${+m.age}" title="الفئة العمرية">${AGE_TXT[+m.age]}</span>` : ''}${(m.genres || []).map(g => H`<a class="chip" href="#/browse?g=${encodeURIComponent(g)}">${g}</a>`)}</div>
+      ${d.is_staff ? H`<div class="row wrap-r small" style="gap:8px;margin:-4px 0 10px"><label for="mrate" class="muted">الفئة العمرية (للمراجعين):</label><select id="mrate" data-change="mangaRating" style="width:auto;min-height:36px">${[[0, 'للجميع'], [1, 'من 16'], [2, 'من 18']].map(([k, v]) => H`<option value="${k}" ${+m.age === k ? 'selected' : ''}>${v}</option>`)}</select></div>` : ''}
       <div class="row" style="margin-bottom:10px"><a class="row" href="#/publisher/${d.publisher.username}">${avatar(d.publisher)}<b>${m.team || d.publisher.team || d.publisher.name}</b></a>${d.publisher.verified ? verifiedBadge() : ''}</div>
       ${ex.source ? H`<div class="muted small" style="margin:-4px 0 10px">المصدر والترخيص: ${ex.source}</div>` : ''}
       <div class="row wrap-r" style="gap:8px;margin:14px 0">
@@ -142,6 +144,7 @@ ACT.libFav = async () => { const c = curManga(); const lib = (c.mangaData.me || 
 document.addEventListener('change', e => {
   const el = e.target.closest('[data-change]'); if (!el) return; const c = curManga(); if (!c) return;
   if (el.dataset.change === 'libShelf') busy(el, async () => { await rpc('lib_set', { p_manga: c.params.id, p_patch: { status: el.value || null } }); await refreshManga(); toast('حُفظ في مكتبتك', 'ok'); });
+  if (el.dataset.change === 'mangaRating') busy(el, async () => { await rpc('manga_set_rating', { p_id: c.params.id, p_rating: +el.value }); await refreshManga(); toast('حُدّثت الفئة العمرية', 'ok'); });
   if (el.dataset.change === 'libNotify') busy(el, async () => { await rpc('lib_set', { p_manga: c.params.id, p_patch: { notify: el.checked } }); toast(el.checked ? 'سيصلك تنبيه بالفصول الجديدة' : 'أُوقفت التنبيهات لهذه المانجا', 'ok'); });
 });
 ACT.rate = async el => { const c = curManga(); await rpc('rate_manga', { p_manga: c.params.id, p_stars: +el.dataset.n }); toast('شكراً لتقييمك', 'ok'); await refreshManga(); };

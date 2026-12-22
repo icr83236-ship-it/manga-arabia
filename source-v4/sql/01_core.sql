@@ -37,6 +37,15 @@ create table if not exists public.profiles(
   last_seen timestamptz
 );
 -- مالك واحد فقط في كل الموقع، مفروض بالقاعدة
+-- 4.3: الفئة العمرية للحساب (unknown = لم تُوثَّق بعد، فيرى المحتوى النظيف فقط ما لم يغيّر المالك إعداد age_unverified_level)
+alter table public.profiles add column if not exists age_band text not null default 'unknown';
+alter table public.profiles add column if not exists age_method text;
+alter table public.profiles add column if not exists age_set_at timestamptz;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'profiles_age_band_chk') then
+    alter table public.profiles add constraint profiles_age_band_chk check (age_band in ('unknown','under16','teen','adult'));
+  end if;
+end $$;
 create unique index if not exists profiles_single_owner on public.profiles ((role)) where role = 'owner';
 create index if not exists profiles_role_idx on public.profiles(role);
 create index if not exists profiles_name_trgm on public.profiles using gin (lower(display_name) extensions.gin_trgm_ops);
@@ -136,6 +145,17 @@ create table if not exists public.chapter_pages(
   unique (chapter_id, position) deferrable initially deferred
 );
 alter table public.chapter_pages add column if not exists url text;
+-- 4.3: الفئة العمرية للمحتوى: 0 للجميع، 1 من 16، 2 من 18. على المانجا كلها وعلى كل صفحة على حدة.
+alter table public.mangas add column if not exists age_rating smallint not null default 0;
+alter table public.chapter_pages add column if not exists age_rating smallint not null default 0;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'mangas_age_rating_chk') then
+    alter table public.mangas add constraint mangas_age_rating_chk check (age_rating between 0 and 2);
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'chapter_pages_age_rating_chk') then
+    alter table public.chapter_pages add constraint chapter_pages_age_rating_chk check (age_rating between 0 and 2);
+  end if;
+end $$;
 create index if not exists chapter_pages_ch on public.chapter_pages(chapter_id, position);
 
 -- ---------- سجل المراجعة (كل القرارات، لا يُحذف) ----------
