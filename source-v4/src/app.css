@@ -122,6 +122,12 @@ button.chip{cursor:pointer;min-height:34px;padding:4px 14px}
 .page>.wrap>h1{margin-bottom:6px}
 .sechead{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:34px 0 14px}
 .sechead a{color:var(--blue);font-size:.9rem}
+.sechead h1{font-size:1.5rem}
+/* العناوين اللاتينية الطويلة (كلمة واحدة) تنكسر داخل عمودها ولا تخرج من الشاشة */
+h1,h2,h3{overflow-wrap:anywhere}
+.feat>div,.mhead>div,.grid>*{min-width:0}
+.skinlist{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.skinlist .btn{justify-content:center;text-align:center;line-height:1.4}
 .tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin:14px 0;scrollbar-width:none}
 .tabs::-webkit-scrollbar{display:none}
 .tabs button,.tabs a{padding:8px 16px;border-radius:99px;color:var(--muted);white-space:nowrap;font-weight:600;border:1px solid transparent}
@@ -171,9 +177,10 @@ a:hover>.cover.print::after{opacity:.9;transform:translate(-12px,12px)}
 /* ===== الرئيسية ===== */
 .hero{position:relative;padding:26px 0 8px;overflow:hidden}
 .hero .tone{position:absolute;inset:0;-webkit-mask-image:linear-gradient(to bottom,#000,transparent 85%);mask-image:linear-gradient(to bottom,#000,transparent 85%);opacity:.9}
-.feat{position:relative;display:grid;grid-template-columns:150px 1fr;gap:22px;align-items:end;padding:6px 0 26px}
-.feat .cover{width:150px}
-.feat h1{margin:6px 0 8px}
+.feat{position:relative;display:grid;grid-template-columns:118px 1fr;gap:16px;align-items:end;padding:6px 0 26px}
+.feat .cover{width:118px}
+@media(min-width:460px){.feat{grid-template-columns:150px 1fr;gap:22px}.feat .cover{width:150px}}
+.feat h1{margin:6px 0 8px;font-size:clamp(1.35rem,5.6vw,2.8rem);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .feat p{color:var(--muted);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;max-width:56ch}
 .feat .meta{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px}
 .feat .acts{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}

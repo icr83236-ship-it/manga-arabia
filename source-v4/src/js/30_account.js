@@ -64,7 +64,7 @@ FORM.join = async (f, v) => {
 // ---------- مركز الحساب ----------
 route('/me', async ctx => {
   ctx.title('حسابي');
-  if (!me) return ctx.show(H`<div class="page"><div class="wrap"><div class="panel authbox center"><h1>مرحباً بك</h1><p class="muted">سجّل الدخول لحفظ مكتبتك ومتابعة القراءة من أي جهاز.</p><div class="col" style="margin-top:16px"><a class="btn primary" href="#/login">تسجيل الدخول</a><a class="btn" href="#/join">${site && site.open_signup ? 'إنشاء حساب جديد' : 'لديّ رمز دعوة'}</a><button class="btn ghost" data-act="theme">${ic('moon')} تبديل المظهر</button></div>${skinPicker()}</div></div></div>`);
+  if (!me) return ctx.show(H`<div class="page"><div class="wrap"><div class="panel authbox center"><h1>مرحباً بك</h1><p class="muted">سجّل الدخول لحفظ مكتبتك ومتابعة القراءة من أي جهاز.</p><div class="col" style="margin-top:16px"><a class="btn primary" href="#/login">تسجيل الدخول</a><a class="btn" href="#/join">${site && site.open_signup ? 'إنشاء حساب جديد' : 'لديّ رمز دعوة'}</a><button class="btn ghost" data-act="theme">${ic('moon')} تبديل المظهر</button></div>${skinAllowed() ? skinPicker() : ''}</div></div></div>`);
   const link = (href, icon, title, sub, n) => H`<a class="q-item" href="${href}" style="margin:0 0 10px"><span class="icon-btn" style="background:var(--surface2)">${ic(icon)}</span><div class="grow"><b>${title}</b><div class="muted small">${sub}</div></div>${n ? H`<span class="badge-n" style="position:static">${n}</span>` : ''}</a>`;
   ctx.show(H`<div class="page"><div class="wrap" style="max-width:640px">
     <div class="row" style="gap:14px;margin-bottom:18px">${avatar(me, true)}<div class="grow"><h1 style="font-size:1.8rem">${me.name}</h1><div class="muted">@${me.username} · <span class="chip">${ROLE_AR[me.role]}</span></div></div></div>
@@ -81,7 +81,7 @@ route('/me', async ctx => {
     ${me.role === 'owner' ? link('#/quick', 'upload', 'رفع سريع للمانجا', 'ملفات ZIP أو صور، وينشرها دفعة واحدة') : ''}
     ${me.role === 'owner' ? link('#/admin', 'key', 'لوحة الإدارة', 'المستخدمون والدعوات والإعدادات') : ''}
     <div class="row" style="margin-top:14px"><button class="btn" data-act="theme">${ic('moon')} تبديل المظهر</button><button class="btn bad" data-act="logout">${ic('logout')} تسجيل الخروج</button></div>
-    ${skinPicker()}
+    ${skinAllowed() ? skinPicker() : ''}
   </div></div>`);
 });
 ACT.logout = () => doLogout();

@@ -846,12 +846,13 @@ language sql stable security definer set search_path = public, extensions, pg_te
     'wm', jsonb_build_object('on', public._setting_bool('wm_on', true), 'scope', coalesce(public._setting('wm_scope') #>> '{}', 'all'),
         'text', coalesce(public._setting('wm_text') #>> '{}', ''), 'image', coalesce(public._setting('wm_image') #>> '{}', ''),
         'pos', coalesce(public._setting('wm_pos') #>> '{}', 'br'), 'opacity', public._setting_num('wm_opacity', 0.35), 'size', public._setting_num('wm_size', 20)),
-    'version', '4.4')
+    'skin_picker_all', public._setting_bool('skin_picker_all', false),
+    'version', '4.5')
 $$;
 
 create or replace function public.health() returns jsonb
 language sql stable security definer set search_path = public, extensions, pg_temp as $$
-  select jsonb_build_object('ok', true, 'time', now(), 'version', '4.4')
+  select jsonb_build_object('ok', true, 'time', now(), 'version', '4.5')
 $$;
 
 -- ---------- حسابي ----------
@@ -2421,10 +2422,10 @@ begin
                    'trust_purple_min', 'trust_green_min', 'trust_purple_rate', 'trust_green_rate', 'trust_red_strikes',
                    'messages_enabled', 'reels_enabled', 'reels_who', 'reels_per_day', 'ai_review', 'ai_autopublish', 'ai_daily_pages',
                    'reel_pages_user', 'reel_pages_pub', 'reel_pages_top', 'reel_video_user', 'reel_video_mid', 'reel_video_top', 'reel_video_mb', 'reel_videos_per_day', 'owner_team_name',
-                   'age_gate_on', 'age_unverified_level', 'wm_on', 'wm_scope', 'wm_text', 'wm_image', 'wm_pos', 'wm_opacity', 'wm_size', 'profanity_words') then
+                   'age_gate_on', 'age_unverified_level', 'wm_on', 'wm_scope', 'wm_text', 'wm_image', 'wm_pos', 'wm_opacity', 'wm_size', 'profanity_words', 'skin_picker_all') then
     perform public._fail('BAD_KEY', 'إعداد غير معروف.');
   end if;
-  if p_key in ('open_signup', 'comments_enabled', 'messages_enabled', 'reels_enabled', 'ai_autopublish', 'age_gate_on', 'wm_on') and jsonb_typeof(v) <> 'boolean' then perform public._fail('BAD_VALUE', 'القيمة يجب أن تكون تشغيل أو إيقاف.'); end if;
+  if p_key in ('open_signup', 'comments_enabled', 'messages_enabled', 'reels_enabled', 'ai_autopublish', 'age_gate_on', 'wm_on', 'skin_picker_all') and jsonb_typeof(v) <> 'boolean' then perform public._fail('BAD_VALUE', 'القيمة يجب أن تكون تشغيل أو إيقاف.'); end if;
   if p_key = 'review_chapters' and (v #>> '{}') not in ('all', 'new_only') then perform public._fail('BAD_VALUE', 'قيمة غير صالحة.'); end if;
   if p_key = 'reels_who' and (jsonb_typeof(v) <> 'string' or (v #>> '{}') not in ('everyone', 'publishers')) then perform public._fail('BAD_VALUE', 'قيمة غير صالحة.'); end if;
   if p_key = 'ai_review' and (jsonb_typeof(v) <> 'string' or (v #>> '{}') not in ('on', 'off')) then perform public._fail('BAD_VALUE', 'قيمة غير صالحة.'); end if;
@@ -4102,6 +4103,7 @@ revoke all on all sequences in schema public from anon, authenticated;
 --  إضافات فقط: لا يمس أي بيانات موجودة، ويمكن تشغيله مراراً. كل مانجا موجودة تبقى «للجميع» (0).
 -- =====================================================================
 insert into public.site_settings(key, value) values
+  ('skin_picker_all', 'false'),   -- 4.5: تبديل شكل الواجهة للمالك وحده حتى يفتحه للجميع
   ('age_gate_on', 'true'),
   ('age_unverified_level', '0'),
   ('wm_on', 'true'),

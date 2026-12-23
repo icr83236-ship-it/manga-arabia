@@ -23,6 +23,7 @@ function chrome() {
   const role = me && me.role;
   const link = (href, label, m, extra) => H`<a href="${href}" data-m="${m}">${label}${extra || ''}</a>`;
   const reelsOn = !(site && site.reels_enabled === false);
+  syncSkin();
   const nav = [
     link('#/', 'الرئيسية', '/'), link('#/browse', 'تصفح', '/browse,/manga'), reelsOn ? link('#/reels', 'ريلز', '/reels,/reel') : '', me ? link('#/library', 'مكتبتي', '/library') : '',
     me ? link('#/messages', 'الرسائل', '/messages', me.unread_dm ? H` <span class="badge-n" style="position:static;display:inline-grid;vertical-align:middle">${me.unread_dm}</span>` : '') : '',
@@ -35,6 +36,7 @@ function chrome() {
     <nav aria-label="التنقل الرئيسي">${nav}</nav>
     <form class="search-top" data-form="topsearch" role="search"><input type="search" name="q" placeholder="ابحث عن مانجا" aria-label="بحث" maxlength="80"></form>
     <span class="sp"></span>
+    ${skinAllowed() ? H`<button class="icon-btn" data-act="skinOpen" aria-label="شكل الواجهة" title="شكل الواجهة">${ic('phone')}</button>` : ''}
     <button class="icon-btn" data-act="theme" aria-label="تبديل المظهر (فاتح / داكن)">${ic('moon')}</button>
     ${me ? H`<a class="icon-btn" href="#/notifications" aria-label="الإشعارات${me.unread ? ' (' + me.unread + ' جديد)' : ''}" data-m="/notifications">${ic('bell')}${me.unread ? H`<span class="badge-n">${me.unread > 99 ? '99+' : me.unread}</span>` : ''}</a>
       <a class="icon-btn" href="#/me" aria-label="حسابي" data-m="/me,/settings,/become-publisher">${avatar(me)}</a>`
@@ -74,7 +76,7 @@ function netState() { const n = $('#netbar'); if (n) { n.hidden = navigator.onLi
 let lastSiteAt = Date.now();
 async function refreshSite() {
   if (document.hidden || !CONFIGURED) return; lastSiteAt = Date.now();
-  try { const s = await rpcAnon('site_info'); if (s) { const nameChanged = !site || s.name !== site.name; site = s; if (nameChanged) chrome(); } } catch { }
+  try { const s = await rpcAnon('site_info'); if (s) { const nameChanged = !site || s.name !== site.name; site = s; if (syncSkin() || nameChanged) chrome(); } } catch { }
 }
 window.addEventListener('hashchange', () => { if (me && Date.now() - lastMeAt > 20000) refreshMe(); if (Date.now() - lastSiteAt > 45000) refreshSite(); });
 window.addEventListener('offline', netState);

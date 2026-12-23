@@ -135,6 +135,7 @@ async function tabSettings() {
     ${num('required_approvals', 'عدد الموافقات المطلوبة', 'من 1 إلى 5. المالك يحسم القرار فوراً دائماً.')}${num('min_pages', 'أقل عدد صفحات للفصل', '')}${num('max_pages', 'أكثر عدد صفحات للفصل', '')}
     <h3 style="margin:16px 0 8px">عتبات مستوى ثقة الناشر</h3>${num('trust_purple_min', 'فصول مقبولة للوصول للبنفسجي', '')}${num('trust_green_min', 'فصول مقبولة للوصول للأخضر', '')}${num('trust_purple_rate', 'أقل نسبة قبول للبنفسجي', 'من 0.1 إلى 1', 0.05)}${num('trust_green_rate', 'أقل نسبة قبول للأخضر', 'من 0.1 إلى 1', 0.05)}${num('trust_red_strikes', 'مخالفات مؤكدة للوصول للأحمر', '')}
     <h3 style="margin:16px 0 8px">الرسائل والريلز</h3>
+    ${tog('skin_picker_all', 'السماح للجميع بتغيير شكل الواجهة', 'متوقف: أنت وحدك تبدّل الأشكال من زر الهاتف أعلى الصفحة، والبقية يأخذ الموقع عندهم شكل هواتفهم تلقائياً.')}
     ${tog('messages_enabled', 'تفعيل الرسائل الخاصة', 'إيقافه يخفي الرسائل ويمنع الإرسال. لا تُحذف المحادثات.')}${tog('reels_enabled', 'تفعيل الريلز', 'إيقافه يخفي الريلز ويمنع النشر. لا يُحذف شيء.')}
     <div class="field" style="margin-top:12px"><label for="s_reels_who">من يستطيع نشر ريل؟</label><select id="s_reels_who" name="reels_who"><option value="everyone" ${s.reels_who === 'everyone' ? 'selected' : ''}>كل الأعضاء</option><option value="publishers" ${s.reels_who === 'publishers' ? 'selected' : ''}>الناشرون فقط</option></select></div>
     ${num('reels_per_day', 'أقصى عدد ريلز للعضو في اليوم', 'من 1 إلى 50.')}

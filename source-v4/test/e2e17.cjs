@@ -132,11 +132,45 @@ const UA_REDMI = 'Mozilla/5.0 (Linux; Android 11; Redmi Note 8 Build/RKQ1) Apple
   const uid = await q1(`select id from public.profiles where role<>'owner' order by created_at limit 1`);
   if (uid) {
     await L.open(own, '#/admin?tab=users'); await own.waitForSelector(`tr[data-uid="${uid}"] [data-act=admAge]`);
-    await own.click(`tr[data-uid="${uid}"] [data-act=admAge]`); await own.selectOption('#ag', 'adult'); await own.locator('.modal .acts button').last().click();
+    await own.click(`tr[data-uid="${uid}"] [data-act=admAge]`); await own.selectOption('#ag', 'adult'); await own.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove())); await own.locator('.modal .acts button').last().click();
     ok(await toastHas(own, 'حُدّثت الفئة العمرية'), 'حُفظت فئة العضو');
     ok(await q1(`select age_band from public.profiles where id='${uid}'`) === 'adult', 'في القاعدة');
   }
-  await L.open(g, '#/me'); ok(await g.locator('#skinsel').count() === 1, 'منتقي الشكل للزائر');
+  await L.open(g, '#/me'); ok(await g.locator('#skinsel').count() === 0 && await g.locator('[data-act=skinOpen]').count() === 0, 'الزائر لا يرى تبديل الشكل');
+  ok(await own.locator('#top [data-act=skinOpen]').isVisible(), 'المالك يرى زر الشكل أعلى الصفحة');
+  await own.locator('#top [data-act=skinOpen]').click(); await own.locator('.skinlist [data-k=samsung]').click();
+  ok(await own.evaluate(() => document.documentElement.dataset.os) === 'samsung', 'التبديل من الزر يظهر فوراً');
+  ok(await own.locator('.skinlist [data-k=samsung][aria-pressed=true]').count() === 1, 'الشكل المختار مؤشَّر');
+  await own.locator('.skinlist [data-k=auto]').click(); await own.locator('.modal .acts button').click(); await own.waitForSelector('.modal', { state: 'detached' });
+  await L.sql(`update public.site_settings set value='true'::jsonb where key='skin_picker_all'`);
+  await g.reload(); await L.open(g, '#/me'); ok(await g.locator('#skinsel').count() === 1 && await g.locator('[data-act=skinOpen]').count() === 1, 'بعد فتحه: الزائر يرى التبديل');
+  await g.selectOption('#skinsel', 'ios'); ok(await g.evaluate(() => document.documentElement.dataset.os) === 'ios', 'اختيار الزائر يعمل');
+  ok(await noOverflow(g), 'أعلى الصفحة بلا تمرير أفقي للزائر');
+  await L.sql(`update public.site_settings set value='false'::jsonb where key='skin_picker_all'`);
+  await g.reload(); await L.open(g, '#/me'); ok(await g.locator('#skinsel').count() === 0 && await g.evaluate(() => document.documentElement.dataset.os) !== 'ios', 'بعد إغلاقه: يرجع تلقائياً');
+
+  log('الرئيسية: قائمة المانجا، وكل عمل مرة واحدة، والعنوان الطويل لا يخرج من الشاشة');
+  const rawAge = await L.sql(`select age_rating from public.mangas where id='${mid}'`); const oldAge = +String(rawAge && rawAge.out != null ? rawAge.out : rawAge).trim() || 0;
+  await L.sql(`update public.mangas set title='Pepper&CarrotSuperLongTitle (بيبر وكاروت)', featured=true, age_rating=0 where id='${mid}'`);
+  const cn = await L.ctx('phone', { viewport: { width: 340, height: 740 } }); const n = await L.page(cn, 'narrow');
+  await L.open(n, '#/'); await n.waitForSelector('#home-works .mcard'); await L.wait(600);
+  const ids = await n.$$eval('#home-works .mcard', a => a.map(x => x.getAttribute('href')));
+  const chR = await L.sql(`select count(*) from public.chapters where manga_id='${mid}' and status='published'`); const chN = +String(chR && chR.out != null ? chR.out : chR).trim();
+  ok(ids.length >= 1 && new Set(ids).size === ids.length && chN >= 2, 'كل عمل يظهر مرة واحدة (' + ids.length + ' عمل، ' + chN + ' فصل)');
+  ok(await n.locator('.upd').count() === 0, 'لا قائمة فصول مكررة');
+  const cut = await n.evaluate(() => [...document.querySelectorAll('h1,h3')].filter(h => { const r = h.getBoundingClientRect(); const off = !h.closest('.rail') && (r.left < -1 || r.right > innerWidth + 1); return r.width && (off || h.scrollWidth > h.clientWidth + 1); }).map(h => h.textContent.slice(0, 30)));
+  ok(cut.length === 0, 'لا عنوان مقصوص من الجانب ' + JSON.stringify(cut));
+  ok((await n.locator('.feat h1').innerText()).includes('SuperLong') && ids.includes('#/manga/' + mid), 'العمل المميَّز ذو العنوان الطويل ظاهر فعلاً');
+  await L.shot(n, 'h_featured');
+  await L.sql(`update public.mangas set title='Pepper&Carrot (بيبر وكاروت)' where id='${mid}'`);
+  await n.reload(); await L.open(n, '#/'); await n.waitForSelector('.feat h1'); await L.wait(500);
+  const lines = await n.evaluate(() => { const t = document.querySelector('.feat h1').firstChild, r = document.createRange(); r.setStart(t, 0); r.setEnd(t, 13); return new Set([...r.getClientRects()].map(x => Math.round(x.top))).size; });
+  ok(lines === 1, 'اسم Pepper&Carrot لا ينكسر من نصفه على شاشة ضيقة'); await L.shot(n, 'h_pepper'); await n.screenshot({ path: 'test/shots/h_full.png', fullPage: true });
+  await L.sql(`update public.mangas set featured=false where id='${mid}'`);
+  await n.reload(); await L.open(n, '#/'); await n.waitForSelector('#home-works .mcard'); await L.wait(500);
+  ok(await n.locator('.hero').count() === 0, 'بلا عمل مميَّز: لا لافتة كبيرة'); ok(await noOverflow(n), 'الرئيسية بلا تمرير أفقي');
+  await L.shot(n, 'h_plain');
+  await L.sql(`update public.mangas set title='قصة البحر', age_rating=${oldAge} where id='${mid}'`);
   await L.sql(`update public.mangas set age_rating=0 where id='${mid}'`);
 
   log('أشكال الأجهزة');

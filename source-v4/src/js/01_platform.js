@@ -21,7 +21,16 @@ function detectSkin(ua, model, platform, touch) {
   return 'material';
 }
 
-const skinPref = () => { const v = store.get('mw_skin'); return SKIN_KEYS.includes(v) ? v : 'auto'; };
+// تبديل الشكل يدوياً: للمالك دائماً، ولغيره فقط إذا فتحه المالك للجميع (إعداد skin_picker_all). غير المسموح له يبقى على «تلقائي».
+const skinAllowed = () => store.get('mw_skin_ok') === '1';
+const skinPref = () => { if (!skinAllowed()) return 'auto'; const v = store.get('mw_skin'); return SKIN_KEYS.includes(v) ? v : 'auto'; };
+// تُنادى بعد معرفة العضو وإعدادات الموقع؛ تعيد true إذا تغيّرت الصلاحية
+function syncSkin() {
+  if (!site || (session && !me)) return false;
+  const ok = !!((me && me.role === 'owner') || site.skin_picker_all);
+  if (ok === skinAllowed()) return false;
+  store.set('mw_skin_ok', ok ? '1' : ''); applySkin(); return true;
+}
 function skinAuto() {
   const cached = store.get('mw_skin_det');
   if (SKIN_KEYS.includes(cached) && cached !== 'auto') return cached;
@@ -50,4 +59,10 @@ function refineSkin() {
 }
 const skinPicker = () => H`<div class="panel" id="skinbox" style="margin-top:14px;text-align:start"><div class="field" style="margin:0"><label for="skinsel">شكل الواجهة</label><select id="skinsel" data-skin-pick>${SKINS.map(([k, v]) => H`<option value="${k}" ${skinPref() === k ? 'selected' : ''}>${v}</option>`)}</select><div class="hint">«تلقائي» يأخذ شكل نظام هاتفك. تستطيع اختيار أي شكل آخر، ويُحفظ على هذا الجهاز فقط.</div></div></div>`;
 document.addEventListener('change', e => { const el = e.target.closest && e.target.closest('[data-skin-pick]'); if (!el) return; store.set('mw_skin', el.value); applySkin(); });
+// زر أعلى الصفحة: تجربة الأشكال بلمسة، والتغيير يظهر فوراً
+ACT.skinOpen = () => { modal('شكل الواجهة', H`<div class="skinlist">${SKINS.map(([k, v]) => H`<button type="button" class="btn ${skinPref() === k ? 'primary' : ''}" data-act="skinSet" data-k="${k}" aria-pressed="${skinPref() === k ? 'true' : 'false'}">${v}</button>`)}</div><p class="hint">${site && site.skin_picker_all ? 'يُحفظ اختيارك على هذا الجهاز فقط.' : 'هذا الزر يظهر لك وحدك. لفتحه للجميع: الإدارة ← الإعدادات.'}</p>`, [{ label: 'تم', cls: 'primary', value: true }]); };
+ACT.skinSet = el => {
+  store.set('mw_skin', el.dataset.k); applySkin();
+  $$('.skinlist [data-act=skinSet]').forEach(b => { const on = b === el; b.classList.toggle('primary', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+};
 applySkin(); refineSkin();

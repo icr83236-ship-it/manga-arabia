@@ -131,12 +131,13 @@ language sql stable security definer set search_path = public, extensions, pg_te
     'wm', jsonb_build_object('on', public._setting_bool('wm_on', true), 'scope', coalesce(public._setting('wm_scope') #>> '{}', 'all'),
         'text', coalesce(public._setting('wm_text') #>> '{}', ''), 'image', coalesce(public._setting('wm_image') #>> '{}', ''),
         'pos', coalesce(public._setting('wm_pos') #>> '{}', 'br'), 'opacity', public._setting_num('wm_opacity', 0.35), 'size', public._setting_num('wm_size', 20)),
-    'version', '4.4')
+    'skin_picker_all', public._setting_bool('skin_picker_all', false),
+    'version', '4.5')
 $$;
 
 create or replace function public.health() returns jsonb
 language sql stable security definer set search_path = public, extensions, pg_temp as $$
-  select jsonb_build_object('ok', true, 'time', now(), 'version', '4.4')
+  select jsonb_build_object('ok', true, 'time', now(), 'version', '4.5')
 $$;
 
 -- ---------- حسابي ----------

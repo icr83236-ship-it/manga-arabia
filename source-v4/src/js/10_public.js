@@ -7,30 +7,34 @@ let featTimer = null;
 route('/', async ctx => {
   const [d, cont] = await Promise.all([rpc('home_data'), me ? rpc('continue_reading', { p_limit: 10 }).catch(() => []) : Promise.resolve([])]);
   ctx.title('');
-  const slides = (d.featured && d.featured.length ? d.featured : (d.trending || []).slice(0, 3));
-  const nothing = !(d.new && d.new.length) && !slides.length;
+  // اللافتة الكبيرة فقط لما ميّزه المالك بنفسه؛ وإلا تبدأ الرئيسية بقائمة المانجا مباشرة
+  const slides = d.featured || [];
+  const works = homeWorks(d);
+  const nothing = !works.length && !slides.length;
+  const many = ((d.stats && d.stats.mangas) || 0) > 6; // الأشرطة الإضافية تكرار للقائمة إذا الأعمال قليلة
   const hero = slides.length ? H`<div class="hero"><div class="tone"></div><div class="wrap" id="feat">${featSlide(slides[0], true, slides.length, 0)}</div></div>`
-    : H`<div class="hero"><div class="tone"></div><div class="wrap hero-plain"><h1>${(site && site.name) || 'عالم المانجا'}</h1><p>اقرأ المانجا بالعربية من ناشرين موثّقين، وتابع جديدك أولاً بأول.</p>
-      <form class="searchbar" data-form="homesearch" role="search"><input type="search" name="q" placeholder="ابحث عن مانجا" aria-label="بحث"><button class="btn primary">بحث</button></form></div></div>`;
+    : nothing ? H`<div class="hero"><div class="tone"></div><div class="wrap hero-plain"><h1>${(site && site.name) || 'عالم المانجا'}</h1><p>اقرأ المانجا بالعربية من ناشرين موثّقين، وتابع جديدك أولاً بأول.</p>
+      <form class="searchbar" data-form="homesearch" role="search"><input type="search" name="q" placeholder="ابحث عن مانجا" aria-label="بحث"><button class="btn primary">بحث</button></form></div></div>` : '';
+  const joinCta = !me && site && site.open_signup ? H`<div class="panel join-cta"><div class="grow"><b>انضم لعالم المانجا</b><div class="muted small">أنشئ حساباً مجانياً لحفظ مكتبتك ومتابعة قراءتك من أي جهاز.</div></div><a class="btn primary" href="#/join">إنشاء حساب</a></div>` : '';
   let body = '';
   if (nothing) {
     const role = me && me.role;
-    body = empty('لا توجد مانجا منشورة بعد', role === 'owner' ? 'ادعُ أول ناشر من لوحة الإدارة ← الدعوات، وسيظهر عمله هنا بعد المراجعة.' : role === 'publisher' ? 'ابدأ بإضافة أول عمل لك من لوحة الناشر.' : 'عُد قريباً. الأعمال تظهر هنا بعد مراجعتها.',
-      role === 'owner' ? H`<a class="btn primary" href="#/admin?tab=invites">إنشاء دعوة</a>` : role === 'publisher' ? H`<a class="btn primary" href="#/dash/manga/new">إضافة مانجا</a>` : '');
+    body = H`${joinCta}${empty('لا توجد مانجا منشورة بعد', role === 'owner' ? 'ادعُ أول ناشر من لوحة الإدارة ← الدعوات، وسيظهر عمله هنا بعد المراجعة.' : role === 'publisher' ? 'ابدأ بإضافة أول عمل لك من لوحة الناشر.' : 'عُد قريباً. الأعمال تظهر هنا بعد مراجعتها.',
+      role === 'owner' ? H`<a class="btn primary" href="#/admin?tab=invites">إنشاء دعوة</a>` : role === 'publisher' ? H`<a class="btn primary" href="#/dash/manga/new">إضافة مانجا</a>` : '')}`;
   } else {
     body = H`
       ${cont.length ? H`<div class="sechead"><h2>تابع القراءة</h2><a href="#/library">مكتبتي</a></div><div class="cont">${cont.map(c => H`<a href="#/read/${c.chapter_id}">${cover(c.manga, { print: false })}<div class="grow"><b>${c.manga.title}</b><div class="muted small">الفصل ${numStr(c.number)} · صفحة ${(c.page || 0) + 1}</div><div class="faint tiny">${ago(c.at)}</div></div></a>`)}</div>` : ''}
-      <div class="sechead"><h2>آخر التحديثات</h2><a href="#/browse?sort=updated">عرض الكل</a></div>
-      <div class="upd">${(d.latest || []).slice(0, 12).map(x => H`<a href="#/read/${x.chapter.id}">${cover(x.manga, { print: false })}<div class="grow"><b>${x.manga.title}</b><div class="muted small">الفصل ${numStr(x.chapter.number)}${x.chapter.title && x.chapter.title !== 'الفصل ' + numStr(x.chapter.number) ? ' — ' + x.chapter.title : ''}</div><div class="faint tiny">${ago(x.chapter.published_at)} · ${x.manga.team || x.manga.publisher}</div></div></a>`)}</div>
+      <div class="sechead"><h1>المانجا</h1><a href="#/browse?sort=updated">عرض الكل</a></div>
+      <div class="grid" id="home-works">${works.map(mcard)}</div>
+      ${joinCta}
       <div id="home-reels"></div>
-      ${(d.trending || []).length ? H`<div class="sechead"><h2>الأكثر قراءة</h2><a href="#/browse?sort=trending">المزيد</a></div><div class="rail">${d.trending.map(mcard)}</div>` : ''}
-      ${(d.top || []).length ? H`<div class="sechead"><h2>الأعلى تقييماً</h2><a href="#/browse?sort=rating">المزيد</a></div><div class="rail">${d.top.map(mcard)}</div>` : ''}
-      ${(d.new || []).length ? H`<div class="sechead"><h2>أعمال جديدة</h2><a href="#/browse?sort=new">المزيد</a></div><div class="rail">${d.new.map(mcard)}</div>` : ''}
+      ${many && (d.trending || []).length ? H`<div class="sechead"><h2>الأكثر قراءة</h2><a href="#/browse?sort=trending">المزيد</a></div><div class="rail">${d.trending.map(mcard)}</div>` : ''}
+      ${many && (d.top || []).length ? H`<div class="sechead"><h2>الأعلى تقييماً</h2><a href="#/browse?sort=rating">المزيد</a></div><div class="rail">${d.top.map(mcard)}</div>` : ''}
+      ${many && (d.new || []).length ? H`<div class="sechead"><h2>أعمال جديدة</h2><a href="#/browse?sort=new">المزيد</a></div><div class="rail">${d.new.map(mcard)}</div>` : ''}
       <div class="sechead"><h2>التصنيفات</h2></div><div class="row wrap-r" style="gap:8px">${((site && site.genres) || []).map(g => H`<a class="chip" href="#/browse?g=${encodeURIComponent(g)}">${g}</a>`)}</div>
       ${d.stats ? H`<p class="muted small center" style="margin-top:34px">${d.stats.mangas} مانجا · ${d.stats.chapters} فصل · ${d.stats.publishers} ناشر</p>` : ''}`;
   }
-  const joinCta = !me && site && site.open_signup ? H`<div class="panel join-cta"><div class="grow"><b>انضم لعالم المانجا</b><div class="muted small">أنشئ حساباً مجانياً لحفظ مكتبتك ومتابعة قراءتك من أي جهاز.</div></div><a class="btn primary" href="#/join">إنشاء حساب</a></div>` : '';
-  if (!ctx.show(H`${hero}<div class="page"><div class="wrap">${joinCta}${body}</div></div>`)) return;
+  if (!ctx.show(H`${hero}<div class="page"><div class="wrap">${body}</div></div>`)) return;
   loadHomeReels(ctx);
   if (slides.length > 1) {
     let i = 0; const el = $('#feat');
@@ -40,6 +44,13 @@ route('/', async ctx => {
     resetT(); onCleanup(() => clearInterval(featTimer));
   }
 });
+// قائمة المانجا في الرئيسية: كل عمل مرة واحدة، الأحدث تحديثاً أولاً
+function homeWorks(d) {
+  const seen = new Map();
+  (d.latest || []).forEach(x => { if (!seen.has(x.manga.id)) seen.set(x.manga.id, x.manga); });
+  (d.new || []).forEach(m => { if (!seen.has(m.id)) seen.set(m.id, m); });
+  return [...seen.values()].slice(0, 24);
+}
 function featSlide(m, first, n, i) {
   return H`<div class="feat ${first ? 'in' : ''}"><a href="#/manga/${m.id}" aria-label="${m.title}">${cover(m, { lazy: false })}</a>
     <div><div class="meta">${(m.genres || []).slice(0, 3).map(g => H`<span class="chip">${g}</span>`)}${m.work_status ? H`<span class="chip">${WORK[m.work_status] || ''}</span>` : ''}</div>
