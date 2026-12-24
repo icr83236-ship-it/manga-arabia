@@ -119,7 +119,7 @@ ACT.libPage = el => { const { q } = parseHash(); q.page = el.dataset.page; go('#
 route('/notifications', async ctx => {
   const page = Math.max(1, +ctx.q.page || 1);
   ctx.title('الإشعارات');
-  const d = await rpc('notif_list', { p_page: page });
+  const d = await load(ctx, 'notif_list', { p_page: page });
   if (me && me.unread !== d.unread) { me.unread = d.unread; chrome(); }
   const icon = { new_chapter: 'book', comment_reply: 'chat', review_result: 'shield', publisher_activity: 'users', system: 'bell' };
   ctx.show(H`<div class="page"><div class="wrap" style="max-width:720px"><div class="dash-top"><h1>الإشعارات</h1>${d.unread ? H`<button class="btn sm" data-act="notifAll">تعليم الكل كمقروء</button>` : ''}</div>
@@ -163,7 +163,7 @@ route('/settings', async ctx => {
 async function loadBlocked(ctx) {
   const box = $('#blk-body'); if (!box) return;
   try {
-    const list = await rpc('block_list'); if (!ctx.live()) return;
+    const list = await load(ctx, 'block_list'); if (!ctx.live()) return;
     box.innerHTML = list.length ? H`<p class="muted small" style="margin-bottom:8px">لا يستطيع هؤلاء مراسلتك، ولا تستطيع مراسلتهم.</p>${list.map(u => H`<div class="opt-row" style="align-items:center">${avatar(u)}<div class="tx"><a href="#/user/${u.username}"><b>${u.name}</b></a><div class="muted small">@${u.username}</div></div><button class="btn sm" data-act="unblock" data-id="${u.id}">إلغاء الحظر</button></div>`)}`
       : H`<p class="muted small">لم تحظر أحداً.</p>`;
   } catch (e) { if (ctx.live()) box.innerHTML = H`<p class="muted small">${e.message}</p>`; }

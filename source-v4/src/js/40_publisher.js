@@ -12,7 +12,7 @@ const lastEvent = (hist, ...evs) => (hist || []).find(h => evs.includes(h.event)
 
 route('/dash', async ctx => {
   ctx.title('لوحة الناشر');
-  const d = await rpc('pub_dashboard'); const s = d.stats; aiResume();
+  const d = await load(ctx, 'pub_dashboard'); const s = d.stats; aiResume();
   const att = d.mangas.filter(m => ['changes_requested'].includes(m.status) || (m.status === 'archived' && m.archive_kind === 'rejected') || m.pending_reason_chapters > 0);
   const tr = d.trust || 'white', rv = d.review || {};
   ctx.show(H`<div class="page"><div class="wrap">

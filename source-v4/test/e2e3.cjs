@@ -38,6 +38,7 @@ const L = require('./lib.cjs'); const { ok, U } = L; const st = require('./state
   const ch1 = (await L.sql(`select string_agg(status,',' order by number) from public.chapters where manga_id='${mid}'`)).out.trim(); console.log('   حالات الفصول:', ch1);
   // الناشر يرى السبب والإشعار
   await L.open(p, '#/notifications'); await p.waitForSelector('a.q-item[data-act=notifOpen], .empty');
+  await p.waitForFunction(() => { const t = document.querySelector('#view').innerText; return t.includes('تعديل') && t.includes('سيف الفجر'); }, null, { timeout: 8000 }).catch(() => { });
   tx = await L.vtext(p); ok(tx.includes('تعديل') && tx.includes('سيف الفجر'), 'الناشر يتلقى إشعار طلب التعديل');
   await L.shot(p, 'p3_pub_notifications');
   await L.open(p, '#/dash/manga/' + mid); await p.waitForSelector('#mform'); tx = await L.vtext(p);

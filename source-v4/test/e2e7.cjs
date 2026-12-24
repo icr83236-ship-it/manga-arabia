@@ -98,7 +98,7 @@ const pollDb = async (sql, want, ms = 6000) => { const t0 = Date.now(); let v; w
   await L.open(rd2, '#/notifications'); await rd2.waitForSelector('[data-act=notifOpen]');
   const items = await rd2.locator('[data-act=notifOpen]').count(); ok(items >= 2, 'قائمة الإشعارات (' + items + ')');
   const unreadBadge = async () => rd2.evaluate(() => { const b = document.querySelector('#top .bell .badge-n, #top [href="#/notifications"] .badge-n'); return b ? +b.textContent : 0; });
-  const ub0 = await unreadBadge(); const dbUn = +(await q1("select count(*) from notifications where read_at is null and user_id=(select id from profiles where username='reader2')")); ok(ub0 === dbUn && dbUn >= 1, 'شارة الجرس تطابق غير المقروء (' + ub0 + ' = ' + dbUn + ')');
+  const dbUn = +(await q1("select count(*) from notifications where read_at is null and user_id=(select id from profiles where username='reader2')")); for (let i = 0; i < 40 && (await unreadBadge()) !== dbUn; i++) await L.wait(200); const ub0 = await unreadBadge(); ok(ub0 === dbUn && dbUn >= 1, 'شارة الجرس تطابق غير المقروء (' + ub0 + ' = ' + dbUn + ')');
   await rd2.click('[data-act=notifOpen]:has-text("فصل جديد: سيف الفجر")'); await rd2.waitForFunction(id => location.hash === '#/read/' + id, cidEmpty, { timeout: 8000 }); ok(true, 'الضغط على الإشعار يفتح الفصل');
   ok((await pollDb(`select (read_at is not null) from notifications where link='#/read/${cidEmpty}' and user_id=(select id from profiles where username='reader2')`, 't')) === 't', 'ويُعلَّم مقروءاً');
   await rd2.waitForSelector('.reader, #rd, [data-reader]', { timeout: 8000 }).catch(() => { }); await L.open(rd2, '#/notifications'); await rd2.waitForSelector('[data-act=notifOpen]');

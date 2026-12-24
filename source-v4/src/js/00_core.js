@@ -179,9 +179,24 @@ const IGNORE_RE = /^(track_view|reel_view|notif_read)$/;
 const FRESH_MS = 8000, KEEP_MS = 30 * 60000, MEMO_MAX = 80;
 const memo = new Map(); let memoGen = 0;
 const memoKey = (fn, args) => ((session && session.uid) || '-') + '|' + fn + '|' + JSON.stringify(args || {});
-function memoDrop() { memoGen++; memo.clear(); }
+function memoDrop() { memoGen++; memo.clear(); try { localStorage.removeItem(MEMO_STORE); } catch { } }
+// نحفظ آخر نسخة من الصفحات على الجهاز، فتظهر فوراً عند فتح الموقع من جديد ثم تتحدّث بالخلفية
+const MEMO_STORE = 'mw_memo1', MEMO_KEEP_RE = /\|(home_data|continue_reading|search_manga|get_manga|lib_list|reel_list|dm_list|notif_list)\|/;
+function memoSave() {
+  try {
+    const out = []; let size = 0;
+    memo.forEach((e, k) => { if (e.json !== null && MEMO_KEEP_RE.test(k) && size + e.json.length < 700000) { size += e.json.length; out.push([k, e.json]); } });
+    if (out.length) localStorage.setItem(MEMO_STORE, JSON.stringify({ at: Date.now(), out }));
+  } catch { }
+}
+function memoRestore() {
+  try {
+    const s = JSON.parse(localStorage.getItem(MEMO_STORE));
+    if (s && Date.now() - s.at < 86400000) s.out.forEach(([k, json]) => memo.set(k, { at: Date.now() - FRESH_MS, json, p: null, seen: true }));
+  } catch { }
+}
 function onWrite(fn) {
-  if (fn !== 'progress_save') return memoDrop();
+  if (fn !== 'progress_save') { memoDrop(); if (typeof warmSoon === 'function') warmSoon(1500); return; }
   // حفظ موضع القراءة يتكرر أثناء القراءة: لا نمسح، بل نعتبر صفحات التقدّم قديمة فتُقرأ من جديد
   memo.forEach((e, k) => { if (/\|(continue_reading|get_manga|lib_list)\|/.test(k)) e.at = Math.min(e.at, Date.now() - FRESH_MS); });
 }
@@ -195,7 +210,11 @@ function fetchMemo(fn, args) {
   return e.p;
 }
 // تحميل مسبق عند لمس الرابط (قبل أن يكتمل الضغط)
-function prefetch(fn, args = {}) { const e = memo.get(memoKey(fn, args)); if (e && e.json !== null && Date.now() - e.at < FRESH_MS) return; fetchMemo(fn, args).catch(() => { }); }
+function prefetch(fn, args = {}, warm) {
+  const k = memoKey(fn, args), e = memo.get(k); if (e && e.json !== null && Date.now() - e.at < FRESH_MS) return;
+  // التحميل الهادئ المسبق: يُعرض فوراً عند الفتح لكن يُراجَع دائماً مع الخادم
+  fetchMemo(fn, args).then(() => { const x = memo.get(k); if (warm && x) x.seen = true; }).catch(() => { });
+}
 const sameData = (a, b) => a.replace(/"views":\d+,?/g, '') === b.replace(/"views":\d+,?/g, '');
 // قراءة خاصة بصفحة معروضة
 async function load(ctx, fn, args = {}) {
@@ -216,6 +235,8 @@ function takeFresh(fn, args, ms = 20000) {
   if (e && e.json !== null && Date.now() - e.at < ms) { memo.delete(k); return Promise.resolve(JSON.parse(e.json)); }
   return rpc(fn, args);
 }
+
+memoRestore();
 
 async function loadMe() {
   if (!session) { me = null; return null; }

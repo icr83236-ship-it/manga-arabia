@@ -611,3 +611,6 @@ body.reading .rv{position:fixed;inset:0;z-index:70;background:#05071a;display:fl
 .sk-head{display:grid;grid-template-columns:118px 1fr;gap:16px;margin-bottom:18px}
 @media(min-width:700px){.sk-head{grid-template-columns:220px 1fr}}
 html.soft #view *{animation:none!important}
+
+/* بلا مربع اللمس الأزرق خلف الأزرار (أندرويد وآيفون) */
+*{-webkit-tap-highlight-color:transparent}

@@ -145,7 +145,7 @@ ACT.aiRequeue = async el => {
 route('/review/notes', async ctx => {
   const f = ['open', 'done', 'all'].includes(ctx.q.f) ? ctx.q.f : 'open', page = Math.max(1, +ctx.q.page || 1);
   ctx.title('ملاحظات الذكاء الاصطناعي');
-  const d = await rpc('ai_note_list', { p_filter: f, p_page: page });
+  const d = await load(ctx, 'ai_note_list', { p_filter: f, p_page: page });
   const canTake = x => ['approved', 'published', 'pending'].includes(x.target_status);
   ctx.show(H`<div class="page"><div class="wrap"><h1>ملاحظات الذكاء الاصطناعي</h1>${revTabs('notes')}
     <div class="alert info small" style="margin-bottom:12px">يفحص الذكاء الاصطناعي كل مانجا وفصل. ما اجتاز الفحص يُنشر تلقائياً (إن لم يكن ناشره في المستوى الأحمر)، وهنا تصلك ملاحظاته حتى على المنشور: صفحات فارغة، علامات مائية، جودة منخفضة، أو ما يستحق نظرة. يمكنك «الاطلاع» أو سحب العمل من النشر مع سبب.</div>

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-jK55fgDBGB1NU/CbQOQ0sxfCMbRbllAwK5XBgb8mZbc=' 'sha256-+9ykKF2xrOjI4EyOXlSRX/oBTu3CXR6HAsX+/P6d05I='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https: https://qdtibsevlttwwbqyuqia.supabase.co; media-src 'self' blob: https://qdtibsevlttwwbqyuqia.supabase.co; connect-src https://qdtibsevlttwwbqyuqia.supabase.co; base-uri 'none'; object-src 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-jK55fgDBGB1NU/CbQOQ0sxfCMbRbllAwK5XBgb8mZbc=' 'sha256-dbA7AXyl8O53PkuJ7RbH18F/iSqJiBN7ej+ZGWLMm9A='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https: https://qdtibsevlttwwbqyuqia.supabase.co; media-src 'self' blob: https://qdtibsevlttwwbqyuqia.supabase.co; connect-src https://qdtibsevlttwwbqyuqia.supabase.co; base-uri 'none'; object-src 'none'; form-action 'none'">
 <meta name="theme-color" content="#0d1230">
 <meta name="color-scheme" content="dark light">
 <meta name="referrer" content="strict-origin-when-cross-origin">
@@ -628,6 +628,9 @@ body.reading .rv{position:fixed;inset:0;z-index:70;background:#05071a;display:fl
 @media(min-width:700px){.sk-head{grid-template-columns:220px 1fr}}
 html.soft #view *{animation:none!important}
 
+/* بلا مربع اللمس الأزرق خلف الأزرار (أندرويد وآيفون) */
+*{-webkit-tap-highlight-color:transparent}
+
 /* ===== 4.6: شكل الواجهة حسب الجهاز — تصاميم الأنظمة الحديثة =====
    html[data-os] يحدده 01_platform.js. لون الموقع (الوردي) ثابت في كل الأشكال.
    المشترك بين الأنظمة الحديثة: شريط سفلي عائم من زجاج يمر المحتوى تحته. ولكل نظام لغته:
@@ -1180,9 +1183,24 @@ const IGNORE_RE = /^(track_view|reel_view|notif_read)$/;
 const FRESH_MS = 8000, KEEP_MS = 30 * 60000, MEMO_MAX = 80;
 const memo = new Map(); let memoGen = 0;
 const memoKey = (fn, args) => ((session && session.uid) || '-') + '|' + fn + '|' + JSON.stringify(args || {});
-function memoDrop() { memoGen++; memo.clear(); }
+function memoDrop() { memoGen++; memo.clear(); try { localStorage.removeItem(MEMO_STORE); } catch { } }
+// نحفظ آخر نسخة من الصفحات على الجهاز، فتظهر فوراً عند فتح الموقع من جديد ثم تتحدّث بالخلفية
+const MEMO_STORE = 'mw_memo1', MEMO_KEEP_RE = /\|(home_data|continue_reading|search_manga|get_manga|lib_list|reel_list|dm_list|notif_list)\|/;
+function memoSave() {
+  try {
+    const out = []; let size = 0;
+    memo.forEach((e, k) => { if (e.json !== null && MEMO_KEEP_RE.test(k) && size + e.json.length < 700000) { size += e.json.length; out.push([k, e.json]); } });
+    if (out.length) localStorage.setItem(MEMO_STORE, JSON.stringify({ at: Date.now(), out }));
+  } catch { }
+}
+function memoRestore() {
+  try {
+    const s = JSON.parse(localStorage.getItem(MEMO_STORE));
+    if (s && Date.now() - s.at < 86400000) s.out.forEach(([k, json]) => memo.set(k, { at: Date.now() - FRESH_MS, json, p: null, seen: true }));
+  } catch { }
+}
 function onWrite(fn) {
-  if (fn !== 'progress_save') return memoDrop();
+  if (fn !== 'progress_save') { memoDrop(); if (typeof warmSoon === 'function') warmSoon(1500); return; }
   // حفظ موضع القراءة يتكرر أثناء القراءة: لا نمسح، بل نعتبر صفحات التقدّم قديمة فتُقرأ من جديد
   memo.forEach((e, k) => { if (/\|(continue_reading|get_manga|lib_list)\|/.test(k)) e.at = Math.min(e.at, Date.now() - FRESH_MS); });
 }
@@ -1196,7 +1214,11 @@ function fetchMemo(fn, args) {
   return e.p;
 }
 // تحميل مسبق عند لمس الرابط (قبل أن يكتمل الضغط)
-function prefetch(fn, args = {}) { const e = memo.get(memoKey(fn, args)); if (e && e.json !== null && Date.now() - e.at < FRESH_MS) return; fetchMemo(fn, args).catch(() => { }); }
+function prefetch(fn, args = {}, warm) {
+  const k = memoKey(fn, args), e = memo.get(k); if (e && e.json !== null && Date.now() - e.at < FRESH_MS) return;
+  // التحميل الهادئ المسبق: يُعرض فوراً عند الفتح لكن يُراجَع دائماً مع الخادم
+  fetchMemo(fn, args).then(() => { const x = memo.get(k); if (warm && x) x.seen = true; }).catch(() => { });
+}
 const sameData = (a, b) => a.replace(/"views":\d+,?/g, '') === b.replace(/"views":\d+,?/g, '');
 // قراءة خاصة بصفحة معروضة
 async function load(ctx, fn, args = {}) {
@@ -1217,6 +1239,8 @@ function takeFresh(fn, args, ms = 20000) {
   if (e && e.json !== null && Date.now() - e.at < ms) { memo.delete(k); return Promise.resolve(JSON.parse(e.json)); }
   return rpc(fn, args);
 }
+
+memoRestore();
 
 async function loadMe() {
   if (!session) { me = null; return null; }
@@ -2305,7 +2329,7 @@ ACT.libPage = el => { const { q } = parseHash(); q.page = el.dataset.page; go('#
 route('/notifications', async ctx => {
   const page = Math.max(1, +ctx.q.page || 1);
   ctx.title('الإشعارات');
-  const d = await rpc('notif_list', { p_page: page });
+  const d = await load(ctx, 'notif_list', { p_page: page });
   if (me && me.unread !== d.unread) { me.unread = d.unread; chrome(); }
   const icon = { new_chapter: 'book', comment_reply: 'chat', review_result: 'shield', publisher_activity: 'users', system: 'bell' };
   ctx.show(H`<div class="page"><div class="wrap" style="max-width:720px"><div class="dash-top"><h1>الإشعارات</h1>${d.unread ? H`<button class="btn sm" data-act="notifAll">تعليم الكل كمقروء</button>` : ''}</div>
@@ -2349,7 +2373,7 @@ route('/settings', async ctx => {
 async function loadBlocked(ctx) {
   const box = $('#blk-body'); if (!box) return;
   try {
-    const list = await rpc('block_list'); if (!ctx.live()) return;
+    const list = await load(ctx, 'block_list'); if (!ctx.live()) return;
     box.innerHTML = list.length ? H`<p class="muted small" style="margin-bottom:8px">لا يستطيع هؤلاء مراسلتك، ولا تستطيع مراسلتهم.</p>${list.map(u => H`<div class="opt-row" style="align-items:center">${avatar(u)}<div class="tx"><a href="#/user/${u.username}"><b>${u.name}</b></a><div class="muted small">@${u.username}</div></div><button class="btn sm" data-act="unblock" data-id="${u.id}">إلغاء الحظر</button></div>`)}`
       : H`<p class="muted small">لم تحظر أحداً.</p>`;
   } catch (e) { if (ctx.live()) box.innerHTML = H`<p class="muted small">${e.message}</p>`; }
@@ -2431,7 +2455,7 @@ const dmSupportRow = s => H`<a class="dm-row dm-sup" ${s.thread ? H`href="#/mess
 route('/messages', async ctx => {
   const page = Math.max(1, +ctx.q.page || 1), filter = ctx.q.f === 'unread' ? 'unread' : 'all';
   ctx.title('الرسائل');
-  const d = await rpc('dm_list', { p_page: page, p_filter: filter });
+  const d = await load(ctx, 'dm_list', { p_page: page, p_filter: filter });
   setUnreadDm(d.unread);
   const inbox = x => x.items.length ? H`<div class="dm-list" id="dm-rows">${x.items.map(dmRow)}</div>${pager(page, x.total, 30, 'dmPage')}` : (filter === 'unread' ? empty('لا رسائل غير مقروءة', 'كل شيء مقروء 👌') : empty('لا توجد محادثات بعد', 'اضغط «محادثة جديدة» وابحث عن أي عضو لتبدأ.'));
   const tab = (f, t) => H`<a class="chip ${filter === f ? 'on' : ''}" href="#/messages${f === 'unread' ? '?f=unread' : ''}">${t}</a>`;
@@ -3162,7 +3186,7 @@ const lastEvent = (hist, ...evs) => (hist || []).find(h => evs.includes(h.event)
 
 route('/dash', async ctx => {
   ctx.title('لوحة الناشر');
-  const d = await rpc('pub_dashboard'); const s = d.stats; aiResume();
+  const d = await load(ctx, 'pub_dashboard'); const s = d.stats; aiResume();
   const att = d.mangas.filter(m => ['changes_requested'].includes(m.status) || (m.status === 'archived' && m.archive_kind === 'rejected') || m.pending_reason_chapters > 0);
   const tr = d.trust || 'white', rv = d.review || {};
   ctx.show(H`<div class="page"><div class="wrap">
@@ -3575,7 +3599,7 @@ ACT.aiRequeue = async el => {
 route('/review/notes', async ctx => {
   const f = ['open', 'done', 'all'].includes(ctx.q.f) ? ctx.q.f : 'open', page = Math.max(1, +ctx.q.page || 1);
   ctx.title('ملاحظات الذكاء الاصطناعي');
-  const d = await rpc('ai_note_list', { p_filter: f, p_page: page });
+  const d = await load(ctx, 'ai_note_list', { p_filter: f, p_page: page });
   const canTake = x => ['approved', 'published', 'pending'].includes(x.target_status);
   ctx.show(H`<div class="page"><div class="wrap"><h1>ملاحظات الذكاء الاصطناعي</h1>${revTabs('notes')}
     <div class="alert info small" style="margin-bottom:12px">يفحص الذكاء الاصطناعي كل مانجا وفصل. ما اجتاز الفحص يُنشر تلقائياً (إن لم يكن ناشره في المستوى الأحمر)، وهنا تصلك ملاحظاته حتى على المنشور: صفحات فارغة، علامات مائية، جودة منخفضة، أو ما يستحق نظرة. يمكنك «الاطلاع» أو سحب العمل من النشر مع سبب.</div>
@@ -3622,7 +3646,7 @@ route('/review', async ctx => {
   const type = ['manga', 'chapter'].includes(ctx.q.type) ? ctx.q.type : 'all'; const page = Math.max(1, +ctx.q.page || 1);
   const aiF = ['flagged', 'clean', 'manual'].includes(ctx.q.ai) ? ctx.q.ai : 'all';
   ctx.title('المراجعة');
-  const d = await rpc('rev_queue', { p_type: type, p_page: page, p_ai: aiF });
+  const d = await load(ctx, 'rev_queue', { p_type: type, p_page: page, p_ai: aiF });
   const qlink = (t, a) => '#/review' + qs({ type: t === 'all' ? '' : t, ai: a === 'all' ? '' : a });
   aiResume();
   ctx.show(H`<div class="page"><div class="wrap"><h1>لوحة المراجعة</h1>${revTabs('queue')}
@@ -3705,7 +3729,7 @@ ACT.lbClose = () => { if (lbEl) { document.removeEventListener('keydown', lbEl._
 route('/review/history', async ctx => {
   const dec = ctx.q.d || 'all', type = ctx.q.type || 'all', page = Math.max(1, +ctx.q.page || 1);
   ctx.title('سجل القرارات');
-  const d = await rpc('rev_history', { p_decision: dec, p_type: type, p_page: page });
+  const d = await load(ctx, 'rev_history', { p_decision: dec, p_type: type, p_page: page });
   ctx.show(H`<div class="page"><div class="wrap"><h1>سجل القرارات</h1>${revTabs('history')}
     <div class="row wrap-r" style="gap:8px;margin-bottom:12px"><select data-nav="d" style="width:auto"><option value="all">كل القرارات</option>${['approved', 'auto_approved', 'rejected', 'changes_requested', 'archived', 'restored'].map(k => H`<option value="${k}" ${dec === k ? 'selected' : ''}>${EV_AR[k]}</option>`)}</select>
     <select data-nav="type" style="width:auto"><option value="all">مانجا وفصول</option><option value="manga" ${type === 'manga' ? 'selected' : ''}>مانجا</option><option value="chapter" ${type === 'chapter' ? 'selected' : ''}>فصول</option></select></div>
@@ -3719,7 +3743,7 @@ document.addEventListener('change', e => { const el = e.target.closest('[data-na
 route('/review/reports', async ctx => {
   const st = ctx.q.s || 'open', type = ctx.q.type || 'all', page = Math.max(1, +ctx.q.page || 1);
   ctx.title('البلاغات');
-  const d = await rpc('report_list', { p_status: st, p_type: type, p_page: page });
+  const d = await load(ctx, 'report_list', { p_status: st, p_type: type, p_page: page });
   const tgt = r => r.type === 'manga' ? '#/manga/' + r.target_id : r.type === 'chapter' ? '#/read/' + r.target_id : r.type === 'publisher' ? '#/publisher/' + r.target_id : r.type === 'reel' ? '#/reel/' + r.target_id : r.type === 'message' ? '' : (r.manga_id ? '#/manga/' + r.manga_id : '#/review/comments');
   ctx.show(H`<div class="page"><div class="wrap"><h1>البلاغات</h1>${revTabs('reports')}
     <div class="row wrap-r" style="gap:8px;margin-bottom:12px"><select data-nav="s" style="width:auto"><option value="open">المفتوحة</option><option value="all" ${st === 'all' ? 'selected' : ''}>الكل</option>${Object.entries(REP_STATUS).map(([k, t]) => H`<option value="${k}" ${st === k ? 'selected' : ''}>${t}</option>`)}</select>
@@ -3743,7 +3767,7 @@ ACT.repSet = async el => {
 route('/review/comments', async ctx => {
   const f = ctx.q.f || 'reported', page = Math.max(1, +ctx.q.page || 1);
   ctx.title('إشراف التعليقات');
-  const d = await rpc('comment_mod_list', { p_filter: f, p_page: page });
+  const d = await load(ctx, 'comment_mod_list', { p_filter: f, p_page: page });
   ctx.show(H`<div class="page"><div class="wrap"><h1>إشراف التعليقات</h1>${revTabs('comments')}
     <div class="row wrap-r" style="gap:8px;margin-bottom:12px">${[['reported', 'عليها بلاغات'], ['hidden', 'المخفية'], ['all', 'الكل']].map(([k, t]) => H`<a class="chip ${f === k ? 'on' : ''}" href="#/review/comments?f=${k}">${t}</a>`)}</div>
     ${d.items.length ? d.items.map(c => H`<div class="panel" data-cid="${c.id}"><div class="row"><b>${c.user && c.user.name}</b><span class="faint tiny">${fmtDT(c.created_at)} · على <a href="#/manga/${c.manga_id}"><u>${c.manga_title}</u></a></span><span class="sp"></span>${c.reports ? H`<span class="chip on">${c.reports} بلاغ</span>` : ''}${c.hidden ? H`<span class="chip">مخفي</span>` : ''}</div>
@@ -3759,7 +3783,7 @@ ACT.cmUnhideMod = async el => { await rpc('comment_unhide', { p_id: el.closest('
 route('/review/archive', async ctx => {
   const kind = ctx.q.k || 'all', q = ctx.q.q || '', page = Math.max(1, +ctx.q.page || 1);
   ctx.title('الأرشيف');
-  const d = await rpc('archive_list', { p_q: q, p_kind: kind, p_page: page });
+  const d = await load(ctx, 'archive_list', { p_q: q, p_kind: kind, p_page: page });
   ctx.show(H`<div class="page"><div class="wrap"><h1>الأرشيف</h1>${revTabs('archive')}
     <div class="alert info small" style="margin-bottom:12px">الأعمال المرفوضة أو المحذوفة محفوظة هنا ومخفية عن الزوار تماماً (يُطبَّق الإخفاء داخل قاعدة البيانات). يمكن استعادتها، والحذف النهائي للمالك فقط.</div>
     <form class="row" data-form="archSearch" style="margin-bottom:12px"><input type="search" name="q" value="${q}" placeholder="بحث في الأرشيف"><select name="k" style="width:auto"><option value="all">الكل</option><option value="rejected" ${kind === 'rejected' ? 'selected' : ''}>مرفوضة</option><option value="deleted" ${kind === 'deleted' ? 'selected' : ''}>محذوفة</option></select><button class="btn">بحث</button></form>
@@ -3813,7 +3837,7 @@ async function tabOverview() {
 // ----- المستخدمون -----
 async function tabUsers(ctx) {
   const q = ctx.q.q || '', role = ctx.q.role || 'all', page = Math.max(1, +ctx.q.page || 1);
-  const d = await rpc('admin_users', { p_q: q, p_role: role, p_page: page });
+  const d = await load(ctx, 'admin_users', { p_q: q, p_role: role, p_page: page });
   return H`<form class="row wrap-r" data-form="admFilter" data-tab="users" style="margin-bottom:12px"><input type="search" name="q" value="${q}" placeholder="بحث بالاسم أو البريد" style="flex:1;min-width:180px"><select name="role" style="width:auto"><option value="all">كل الرتب</option>${Object.entries(ROLE_AR).map(([k, v]) => H`<option value="${k}" ${role === k ? 'selected' : ''}>${v}</option>`)}</select><button class="btn">بحث</button></form>
     <div class="tscroll"><table class="t"><thead><tr><th>العضو</th><th>الرتبة</th><th>الفئة العمرية</th><th>آخر ظهور</th><th>الحالة</th><th></th></tr></thead><tbody>${d.items.map(u => H`<tr data-uid="${u.id}" data-uname="${u.name}"><td><a href="#/user/${u.username}"><b>${u.name}</b></a><div class="faint tiny" dir="ltr" style="text-align:start">${u.email}</div></td><td><span class="chip">${ROLE_AR[u.role]}</span></td><td>${u.role === 'owner' ? H`<span class="muted small">يرى كل شيء</span>` : H`<button class="btn sm ${u.age_band && u.age_band !== 'unknown' ? '' : 'ghost'}" data-act="admAge" data-band="${u.age_band || 'unknown'}" title="تغيير الفئة العمرية">${AGE_BAND_AR[u.age_band] || AGE_BAND_AR.unknown}</button>`}</td><td class="faint small">${u.last_seen ? ago(u.last_seen) : '—'}</td>
       <td>${u.suspended ? H`<span class="chip" style="color:var(--bad)">موقوف</span><div class="faint tiny">${u.suspend_reason || ''}</div>` : H`<span class="muted small">نشط</span>`}</td>
@@ -3842,7 +3866,7 @@ ACT.admUnsuspend = async el => { await rpc('admin_suspend', { p_user: el.closest
 
 // ----- الدعوات -----
 async function tabInvites(ctx) {
-  const list = await rpc('invite_list');
+  const list = await load(ctx, 'invite_list');
   const stOf = i => i.used ? 'مستخدمة' : i.revoked ? 'ملغاة' : i.expired ? 'منتهية' : 'فعّالة';
   return H`<div class="split"><form class="panel" data-form="invCreate"><h2>دعوة جديدة</h2><p class="muted small">الحسابات في الموقع مغلقة. كل حساب يحتاج دعوة تحدد رتبته. يظهر الرمز مرة واحدة فقط، فانسخه عند إنشائه.</p>
       <div class="field"><label for="ir">الرتبة</label><select id="ir" name="role"><option value="publisher">ناشر</option><option value="reviewer">مراجع</option><option value="user">عضو</option></select></div>
@@ -3872,7 +3896,7 @@ ACT.reqReject = async el => { const r = await askText('رفض الطلب', { lab
 // ----- الناشرون والثقة -----
 async function tabPublishers(ctx) {
   const q = ctx.q.q || '', trust = ctx.q.trust || 'all', page = Math.max(1, +ctx.q.page || 1);
-  const d = await rpc('admin_publishers', { p_q: q, p_trust: trust, p_page: page });
+  const d = await load(ctx, 'admin_publishers', { p_q: q, p_trust: trust, p_page: page });
   return H`<div class="alert info small" style="margin-bottom:12px">يُحسب المستوى تلقائياً من قرارات المراجعة النهائية والبلاغات <b>المؤكدة</b> فقط. أي تعديل يدوي يتطلب سبباً ويُسجَّل. الزوار لا يرون إلا شارة التوثيق للناشر الأخضر.</div>
     <form class="row wrap-r" data-form="admFilter" data-tab="publishers" style="margin-bottom:12px"><input type="search" name="q" value="${q}" placeholder="بحث بالاسم" style="flex:1;min-width:160px"><select name="trust" style="width:auto"><option value="all">كل المستويات</option>${Object.entries(TRUST_AR).map(([k, v]) => H`<option value="${k}" ${trust === k ? 'selected' : ''}>${v}</option>`)}</select><button class="btn">بحث</button></form>
     ${d.items.length ? d.items.map(p => H`<div class="panel" data-uid="${p.id}" data-uname="${p.team || p.name}" data-auto="${p.trust_auto}" data-ovr="${p.trust_override || ''}"><div class="row wrap-r" style="gap:10px"><a href="#/publisher/${p.username}"><b>${p.team || p.name}</b></a>${trustChip(p.trust)}${p.trust_override ? H`<span class="chip">يدوي (تلقائي: ${TRUST_AR[p.trust_auto]})</span>` : ''}<span class="sp"></span><button class="btn sm" data-act="admTrust">تعديل المستوى</button></div>
@@ -3890,7 +3914,7 @@ ACT.admTrust = async el => {
 async function tabMangas(ctx) {
   if (ctx.q.m && UUID_RE.test(ctx.q.m)) return mangaChapters(ctx.q.m);
   const q = ctx.q.q || '', status = ctx.q.status || 'all', page = Math.max(1, +ctx.q.page || 1);
-  const d = await rpc('admin_manga_list', { p_q: q, p_status: status, p_page: page });
+  const d = await load(ctx, 'admin_manga_list', { p_q: q, p_status: status, p_page: page });
   return H`<form class="row wrap-r" data-form="admFilter" data-tab="mangas" style="margin-bottom:12px"><input type="search" name="q" value="${q}" placeholder="اسم المانجا" style="flex:1;min-width:160px"><select name="status" style="width:auto"><option value="all">كل الحالات</option>${['draft', 'pending', 'changes_requested', 'approved', 'archived'].map(k => H`<option value="${k}" ${status === k ? 'selected' : ''}>${STATUS_AR[k]}</option>`)}</select><button class="btn">بحث</button></form>
     ${d.items.length ? d.items.map(m => H`<div class="q-item" data-mid="${m.id}" data-title="${m.title}">${cover(m, { print: false })}<div class="grow"><b>${m.title}</b> ${stChip(m.status)}${m.featured ? H` <span class="chip on">مميزة</span>` : ''}<div class="muted small">${m.publisher} · ${m.chapters} فصل منشور${m.pending_chapters ? ' · ' + m.pending_chapters + ' بالمراجعة' : ''} · ${fmtN(m.views)} مشاهدة</div>
       <div class="row wrap-r" style="margin-top:6px;gap:6px"><a class="btn sm" href="#/admin?tab=mangas&m=${m.id}">الفصول</a><a class="btn sm ghost" href="#/${m.status === 'approved' ? 'manga' : 'review/manga'}/${m.id}">فتح</a>${m.status === 'approved' ? H`<button class="btn sm" data-act="admFeature" data-on="${m.featured ? 0 : 1}">${m.featured ? 'إلغاء التمييز' : 'تمييز في الرئيسية'}</button>` : ''}${m.status !== 'archived' ? H`<button class="btn sm bad" data-act="admArchive">أرشفة</button>` : ''}</div></div></div>`).map(x => H`<div style="margin-bottom:10px">${x}</div>`) : empty('لا أعمال', '')}${pager(page, d.total, 30, 'admPage')}`;
@@ -3997,7 +4021,7 @@ ACT.genreDel = async el => { if (!await confirmDlg('حذف التصنيف «' + 
 // ----- سجل الإدارة -----
 async function tabAudit(ctx) {
   const page = Math.max(1, +ctx.q.page || 1), a = ctx.q.a || '';
-  const d = await rpc('audit_list', { p_page: page, p_action: a });
+  const d = await load(ctx, 'audit_list', { p_page: page, p_action: a });
   return H`<p class="muted small">كل إجراء إداري يُسجَّل هنا تلقائياً مع الفاعل والسبب. لا يمكن تعديل السجل أو حذفه.</p>
     <form class="row" data-form="auditF" style="margin-bottom:12px"><input name="a" value="${a}" placeholder="فلترة بنوع الإجراء (مثل: trust أو invite)" dir="ltr"><button class="btn">تصفية</button></form>
     ${d.items.length ? H`<div class="hist">${d.items.map(x => H`<div class="h"><b>${actAr(x.action)}</b> <span class="faint tiny" dir="ltr">${x.action}</span><div class="small">${x.actor || '—'} (${ROLE_AR[x.role] || x.role || ''}) · ${fmtDT(x.at)}</div>${x.reason ? H`<div class="small">السبب: ${x.reason}</div>` : ''}${x.after ? H`<div class="faint tiny" dir="ltr" style="text-align:start;word-break:break-all">${JSON.stringify(x.after).slice(0, 200)}</div>` : ''}</div>`)}</div>${pager(page, d.total, 40, 'admPage')}` : empty('السجل فارغ', '')}`;
@@ -4557,7 +4581,7 @@ FORM.topsearch = (f, v) => { go('#/browse' + qs({ q: v.q })); const i = $('input
 
 // تغيّر حالة الدخول (دخول/خروج/انتهاء جلسة/تبويب آخر)
 function authChanged(reason) {
-  const uid = me ? me.id : null, changed = uid !== shownUid; shownUid = uid; if (changed || reason !== 'ext') memoDrop(); chrome();
+  const uid = me ? me.id : null, changed = uid !== shownUid; shownUid = uid; if (changed || reason !== 'ext') memoDrop(); chrome(); warmSoon(900);
   if (reason === 'expired') { toast('انتهت الجلسة. سجّل الدخول من جديد.', 'bad'); render(); }
   else if (reason === 'ext' && changed) render();
 }
@@ -4607,18 +4631,35 @@ function prefetchHref(h) {
   if (h === '#/') { prefetch('home_data'); if (me) prefetch('continue_reading', { p_limit: 10 }); }
   else if (h === '#/browse') prefetch('search_manga', browseArgs({}));
   else if (h === '#/library' && me) prefetch('lib_list', { p_shelf: 'all', p_page: 1 });
+  else if (h === '#/messages' && me) prefetch('dm_list', { p_page: 1, p_filter: 'all' });
+  else if (h === '#/notifications' && me) prefetch('notif_list', { p_page: 1 });
   else if (h === '#/reels') prefetch('reel_list', { p_sort: 'new', p_page: 1, p_mine: false, p_kind: 'pages' });
 }
 // بعد ظهور الرئيسية: نجهّز بهدوء الصفحات الأرجح فتحها (إلا إذا كان الجهاز بوضع توفير البيانات)
-function warmUp(works) {
-  if (navigator.connection && navigator.connection.saveData) return;
-  setTimeout(() => {
-    if (document.hidden) return;
-    prefetch('search_manga', browseArgs({}));
-    if (me) prefetch('lib_list', { p_shelf: 'all', p_page: 1 });
-    works.slice(0, 4).forEach(m => prefetch('get_manga', { p_id: m.id }));
-  }, 700);
+let warmTimer = null, warmWorks = [];
+function warmUp(works) { warmWorks = works.slice(0, 12).map(m => m.id); warmSoon(300); }
+// نجهّز كل الصفحات مسبقاً حتى يكون التنقل بلا انتظار
+function warmSoon(ms = 300) {
+  if (typeof setTimeout !== 'function') return;
+  clearTimeout(warmTimer);
+  warmTimer = setTimeout(() => {
+    if (document.hidden || !site || (navigator.connection && navigator.connection.saveData)) return;
+    const get = (fn, args) => prefetch(fn, args, true);
+    get('home_data');
+    get('search_manga', browseArgs({}));
+    if (reelsEnabled()) get('reel_list', { p_sort: 'new', p_page: 1, p_mine: false, p_kind: 'pages' });
+    if (me) {
+      get('continue_reading', { p_limit: 10 });
+      get('lib_list', { p_shelf: 'all', p_page: 1 });
+      get('dm_list', { p_page: 1, p_filter: 'all' });
+      get('notif_list', { p_page: 1 });
+    }
+    warmWorks.forEach(id => get('get_manga', { p_id: id }));
+    setTimeout(memoSave, 3000);
+  }, ms);
 }
+window.addEventListener('pagehide', () => memoSave());
+document.addEventListener('visibilitychange', () => { if (document.hidden) memoSave(); });
 
 // ---------- الإقلاع ----------
 let booted = false;
@@ -4649,6 +4690,7 @@ async function boot() {
     setInterval(refreshMe, 90000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshMe(); });
   }
+  warmSoon(600);
   window.__mwBooted = true;
 }
 

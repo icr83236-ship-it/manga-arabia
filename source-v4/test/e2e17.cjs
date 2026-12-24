@@ -125,6 +125,7 @@ const UA_REDMI = 'Mozilla/5.0 (Linux; Android 11; Redmi Note 8 Build/RKQ1) Apple
   ok(await hasText(g, 'مخصّص لعمر 18+'), 'شاشة القفل للعمل');
   await L.open(g, '#/read/' + ch1); ok(await hasText(g, 'مخصّص لعمر 18+'), 'شاشة القفل للفصل');
   await L.open(g, '#/browse'); await g.waitForSelector('.mcard, .empty');
+  await g.waitForFunction(id => !document.querySelector('.mcard[href="#/manga/' + id + '"]'), mid, { timeout: 8000 }).catch(() => { }); // النسخة المحفوظة تتحدّث بالخلفية
   ok(await g.locator(`.mcard[href="#/manga/${mid}"]`).count() === 0, 'لا يظهر في التصفح');
   await L.shot(g, 'a2_browse');
 

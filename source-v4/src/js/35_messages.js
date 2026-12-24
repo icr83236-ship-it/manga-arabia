@@ -33,7 +33,7 @@ const dmSupportRow = s => H`<a class="dm-row dm-sup" ${s.thread ? H`href="#/mess
 route('/messages', async ctx => {
   const page = Math.max(1, +ctx.q.page || 1), filter = ctx.q.f === 'unread' ? 'unread' : 'all';
   ctx.title('الرسائل');
-  const d = await rpc('dm_list', { p_page: page, p_filter: filter });
+  const d = await load(ctx, 'dm_list', { p_page: page, p_filter: filter });
   setUnreadDm(d.unread);
   const inbox = x => x.items.length ? H`<div class="dm-list" id="dm-rows">${x.items.map(dmRow)}</div>${pager(page, x.total, 30, 'dmPage')}` : (filter === 'unread' ? empty('لا رسائل غير مقروءة', 'كل شيء مقروء 👌') : empty('لا توجد محادثات بعد', 'اضغط «محادثة جديدة» وابحث عن أي عضو لتبدأ.'));
   const tab = (f, t) => H`<a class="chip ${filter === f ? 'on' : ''}" href="#/messages${f === 'unread' ? '?f=unread' : ''}">${t}</a>`;

@@ -11,7 +11,7 @@ route('/review', async ctx => {
   const type = ['manga', 'chapter'].includes(ctx.q.type) ? ctx.q.type : 'all'; const page = Math.max(1, +ctx.q.page || 1);
   const aiF = ['flagged', 'clean', 'manual'].includes(ctx.q.ai) ? ctx.q.ai : 'all';
   ctx.title('المراجعة');
-  const d = await rpc('rev_queue', { p_type: type, p_page: page, p_ai: aiF });
+  const d = await load(ctx, 'rev_queue', { p_type: type, p_page: page, p_ai: aiF });
   const qlink = (t, a) => '#/review' + qs({ type: t === 'all' ? '' : t, ai: a === 'all' ? '' : a });
   aiResume();
   ctx.show(H`<div class="page"><div class="wrap"><h1>لوحة المراجعة</h1>${revTabs('queue')}
@@ -94,7 +94,7 @@ ACT.lbClose = () => { if (lbEl) { document.removeEventListener('keydown', lbEl._
 route('/review/history', async ctx => {
   const dec = ctx.q.d || 'all', type = ctx.q.type || 'all', page = Math.max(1, +ctx.q.page || 1);
   ctx.title('سجل القرارات');
-  const d = await rpc('rev_history', { p_decision: dec, p_type: type, p_page: page });
+  const d = await load(ctx, 'rev_history', { p_decision: dec, p_type: type, p_page: page });
   ctx.show(H`<div class="page"><div class="wrap"><h1>سجل القرارات</h1>${revTabs('history')}
     <div class="row wrap-r" style="gap:8px;margin-bottom:12px"><select data-nav="d" style="width:auto"><option value="all">كل القرارات</option>${['approved', 'auto_approved', 'rejected', 'changes_requested', 'archived', 'restored'].map(k => H`<option value="${k}" ${dec === k ? 'selected' : ''}>${EV_AR[k]}</option>`)}</select>
     <select data-nav="type" style="width:auto"><option value="all">مانجا وفصول</option><option value="manga" ${type === 'manga' ? 'selected' : ''}>مانجا</option><option value="chapter" ${type === 'chapter' ? 'selected' : ''}>فصول</option></select></div>
@@ -108,7 +108,7 @@ document.addEventListener('change', e => { const el = e.target.closest('[data-na
 route('/review/reports', async ctx => {
   const st = ctx.q.s || 'open', type = ctx.q.type || 'all', page = Math.max(1, +ctx.q.page || 1);
   ctx.title('البلاغات');
-  const d = await rpc('report_list', { p_status: st, p_type: type, p_page: page });
+  const d = await load(ctx, 'report_list', { p_status: st, p_type: type, p_page: page });
   const tgt = r => r.type === 'manga' ? '#/manga/' + r.target_id : r.type === 'chapter' ? '#/read/' + r.target_id : r.type === 'publisher' ? '#/publisher/' + r.target_id : r.type === 'reel' ? '#/reel/' + r.target_id : r.type === 'message' ? '' : (r.manga_id ? '#/manga/' + r.manga_id : '#/review/comments');
   ctx.show(H`<div class="page"><div class="wrap"><h1>البلاغات</h1>${revTabs('reports')}
     <div class="row wrap-r" style="gap:8px;margin-bottom:12px"><select data-nav="s" style="width:auto"><option value="open">المفتوحة</option><option value="all" ${st === 'all' ? 'selected' : ''}>الكل</option>${Object.entries(REP_STATUS).map(([k, t]) => H`<option value="${k}" ${st === k ? 'selected' : ''}>${t}</option>`)}</select>
@@ -132,7 +132,7 @@ ACT.repSet = async el => {
 route('/review/comments', async ctx => {
   const f = ctx.q.f || 'reported', page = Math.max(1, +ctx.q.page || 1);
   ctx.title('إشراف التعليقات');
-  const d = await rpc('comment_mod_list', { p_filter: f, p_page: page });
+  const d = await load(ctx, 'comment_mod_list', { p_filter: f, p_page: page });
   ctx.show(H`<div class="page"><div class="wrap"><h1>إشراف التعليقات</h1>${revTabs('comments')}
     <div class="row wrap-r" style="gap:8px;margin-bottom:12px">${[['reported', 'عليها بلاغات'], ['hidden', 'المخفية'], ['all', 'الكل']].map(([k, t]) => H`<a class="chip ${f === k ? 'on' : ''}" href="#/review/comments?f=${k}">${t}</a>`)}</div>
     ${d.items.length ? d.items.map(c => H`<div class="panel" data-cid="${c.id}"><div class="row"><b>${c.user && c.user.name}</b><span class="faint tiny">${fmtDT(c.created_at)} · على <a href="#/manga/${c.manga_id}"><u>${c.manga_title}</u></a></span><span class="sp"></span>${c.reports ? H`<span class="chip on">${c.reports} بلاغ</span>` : ''}${c.hidden ? H`<span class="chip">مخفي</span>` : ''}</div>
@@ -148,7 +148,7 @@ ACT.cmUnhideMod = async el => { await rpc('comment_unhide', { p_id: el.closest('
 route('/review/archive', async ctx => {
   const kind = ctx.q.k || 'all', q = ctx.q.q || '', page = Math.max(1, +ctx.q.page || 1);
   ctx.title('الأرشيف');
-  const d = await rpc('archive_list', { p_q: q, p_kind: kind, p_page: page });
+  const d = await load(ctx, 'archive_list', { p_q: q, p_kind: kind, p_page: page });
   ctx.show(H`<div class="page"><div class="wrap"><h1>الأرشيف</h1>${revTabs('archive')}
     <div class="alert info small" style="margin-bottom:12px">الأعمال المرفوضة أو المحذوفة محفوظة هنا ومخفية عن الزوار تماماً (يُطبَّق الإخفاء داخل قاعدة البيانات). يمكن استعادتها، والحذف النهائي للمالك فقط.</div>
     <form class="row" data-form="archSearch" style="margin-bottom:12px"><input type="search" name="q" value="${q}" placeholder="بحث في الأرشيف"><select name="k" style="width:auto"><option value="all">الكل</option><option value="rejected" ${kind === 'rejected' ? 'selected' : ''}>مرفوضة</option><option value="deleted" ${kind === 'deleted' ? 'selected' : ''}>محذوفة</option></select><button class="btn">بحث</button></form>

@@ -81,7 +81,7 @@ FORM.topsearch = (f, v) => { go('#/browse' + qs({ q: v.q })); const i = $('input
 
 // تغيّر حالة الدخول (دخول/خروج/انتهاء جلسة/تبويب آخر)
 function authChanged(reason) {
-  const uid = me ? me.id : null, changed = uid !== shownUid; shownUid = uid; if (changed || reason !== 'ext') memoDrop(); chrome();
+  const uid = me ? me.id : null, changed = uid !== shownUid; shownUid = uid; if (changed || reason !== 'ext') memoDrop(); chrome(); warmSoon(900);
   if (reason === 'expired') { toast('انتهت الجلسة. سجّل الدخول من جديد.', 'bad'); render(); }
   else if (reason === 'ext' && changed) render();
 }
@@ -131,18 +131,35 @@ function prefetchHref(h) {
   if (h === '#/') { prefetch('home_data'); if (me) prefetch('continue_reading', { p_limit: 10 }); }
   else if (h === '#/browse') prefetch('search_manga', browseArgs({}));
   else if (h === '#/library' && me) prefetch('lib_list', { p_shelf: 'all', p_page: 1 });
+  else if (h === '#/messages' && me) prefetch('dm_list', { p_page: 1, p_filter: 'all' });
+  else if (h === '#/notifications' && me) prefetch('notif_list', { p_page: 1 });
   else if (h === '#/reels') prefetch('reel_list', { p_sort: 'new', p_page: 1, p_mine: false, p_kind: 'pages' });
 }
 // بعد ظهور الرئيسية: نجهّز بهدوء الصفحات الأرجح فتحها (إلا إذا كان الجهاز بوضع توفير البيانات)
-function warmUp(works) {
-  if (navigator.connection && navigator.connection.saveData) return;
-  setTimeout(() => {
-    if (document.hidden) return;
-    prefetch('search_manga', browseArgs({}));
-    if (me) prefetch('lib_list', { p_shelf: 'all', p_page: 1 });
-    works.slice(0, 4).forEach(m => prefetch('get_manga', { p_id: m.id }));
-  }, 700);
+let warmTimer = null, warmWorks = [];
+function warmUp(works) { warmWorks = works.slice(0, 12).map(m => m.id); warmSoon(300); }
+// نجهّز كل الصفحات مسبقاً حتى يكون التنقل بلا انتظار
+function warmSoon(ms = 300) {
+  if (typeof setTimeout !== 'function') return;
+  clearTimeout(warmTimer);
+  warmTimer = setTimeout(() => {
+    if (document.hidden || !site || (navigator.connection && navigator.connection.saveData)) return;
+    const get = (fn, args) => prefetch(fn, args, true);
+    get('home_data');
+    get('search_manga', browseArgs({}));
+    if (reelsEnabled()) get('reel_list', { p_sort: 'new', p_page: 1, p_mine: false, p_kind: 'pages' });
+    if (me) {
+      get('continue_reading', { p_limit: 10 });
+      get('lib_list', { p_shelf: 'all', p_page: 1 });
+      get('dm_list', { p_page: 1, p_filter: 'all' });
+      get('notif_list', { p_page: 1 });
+    }
+    warmWorks.forEach(id => get('get_manga', { p_id: id }));
+    setTimeout(memoSave, 3000);
+  }, ms);
 }
+window.addEventListener('pagehide', () => memoSave());
+document.addEventListener('visibilitychange', () => { if (document.hidden) memoSave(); });
 
 // ---------- الإقلاع ----------
 let booted = false;
@@ -173,6 +190,7 @@ async function boot() {
     setInterval(refreshMe, 90000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshMe(); });
   }
+  warmSoon(600);
   window.__mwBooted = true;
 }
 

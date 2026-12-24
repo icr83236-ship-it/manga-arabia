@@ -30,7 +30,7 @@ async function tabOverview() {
 // ----- المستخدمون -----
 async function tabUsers(ctx) {
   const q = ctx.q.q || '', role = ctx.q.role || 'all', page = Math.max(1, +ctx.q.page || 1);
-  const d = await rpc('admin_users', { p_q: q, p_role: role, p_page: page });
+  const d = await load(ctx, 'admin_users', { p_q: q, p_role: role, p_page: page });
   return H`<form class="row wrap-r" data-form="admFilter" data-tab="users" style="margin-bottom:12px"><input type="search" name="q" value="${q}" placeholder="بحث بالاسم أو البريد" style="flex:1;min-width:180px"><select name="role" style="width:auto"><option value="all">كل الرتب</option>${Object.entries(ROLE_AR).map(([k, v]) => H`<option value="${k}" ${role === k ? 'selected' : ''}>${v}</option>`)}</select><button class="btn">بحث</button></form>
     <div class="tscroll"><table class="t"><thead><tr><th>العضو</th><th>الرتبة</th><th>الفئة العمرية</th><th>آخر ظهور</th><th>الحالة</th><th></th></tr></thead><tbody>${d.items.map(u => H`<tr data-uid="${u.id}" data-uname="${u.name}"><td><a href="#/user/${u.username}"><b>${u.name}</b></a><div class="faint tiny" dir="ltr" style="text-align:start">${u.email}</div></td><td><span class="chip">${ROLE_AR[u.role]}</span></td><td>${u.role === 'owner' ? H`<span class="muted small">يرى كل شيء</span>` : H`<button class="btn sm ${u.age_band && u.age_band !== 'unknown' ? '' : 'ghost'}" data-act="admAge" data-band="${u.age_band || 'unknown'}" title="تغيير الفئة العمرية">${AGE_BAND_AR[u.age_band] || AGE_BAND_AR.unknown}</button>`}</td><td class="faint small">${u.last_seen ? ago(u.last_seen) : '—'}</td>
       <td>${u.suspended ? H`<span class="chip" style="color:var(--bad)">موقوف</span><div class="faint tiny">${u.suspend_reason || ''}</div>` : H`<span class="muted small">نشط</span>`}</td>
@@ -59,7 +59,7 @@ ACT.admUnsuspend = async el => { await rpc('admin_suspend', { p_user: el.closest
 
 // ----- الدعوات -----
 async function tabInvites(ctx) {
-  const list = await rpc('invite_list');
+  const list = await load(ctx, 'invite_list');
   const stOf = i => i.used ? 'مستخدمة' : i.revoked ? 'ملغاة' : i.expired ? 'منتهية' : 'فعّالة';
   return H`<div class="split"><form class="panel" data-form="invCreate"><h2>دعوة جديدة</h2><p class="muted small">الحسابات في الموقع مغلقة. كل حساب يحتاج دعوة تحدد رتبته. يظهر الرمز مرة واحدة فقط، فانسخه عند إنشائه.</p>
       <div class="field"><label for="ir">الرتبة</label><select id="ir" name="role"><option value="publisher">ناشر</option><option value="reviewer">مراجع</option><option value="user">عضو</option></select></div>
@@ -89,7 +89,7 @@ ACT.reqReject = async el => { const r = await askText('رفض الطلب', { lab
 // ----- الناشرون والثقة -----
 async function tabPublishers(ctx) {
   const q = ctx.q.q || '', trust = ctx.q.trust || 'all', page = Math.max(1, +ctx.q.page || 1);
-  const d = await rpc('admin_publishers', { p_q: q, p_trust: trust, p_page: page });
+  const d = await load(ctx, 'admin_publishers', { p_q: q, p_trust: trust, p_page: page });
   return H`<div class="alert info small" style="margin-bottom:12px">يُحسب المستوى تلقائياً من قرارات المراجعة النهائية والبلاغات <b>المؤكدة</b> فقط. أي تعديل يدوي يتطلب سبباً ويُسجَّل. الزوار لا يرون إلا شارة التوثيق للناشر الأخضر.</div>
     <form class="row wrap-r" data-form="admFilter" data-tab="publishers" style="margin-bottom:12px"><input type="search" name="q" value="${q}" placeholder="بحث بالاسم" style="flex:1;min-width:160px"><select name="trust" style="width:auto"><option value="all">كل المستويات</option>${Object.entries(TRUST_AR).map(([k, v]) => H`<option value="${k}" ${trust === k ? 'selected' : ''}>${v}</option>`)}</select><button class="btn">بحث</button></form>
     ${d.items.length ? d.items.map(p => H`<div class="panel" data-uid="${p.id}" data-uname="${p.team || p.name}" data-auto="${p.trust_auto}" data-ovr="${p.trust_override || ''}"><div class="row wrap-r" style="gap:10px"><a href="#/publisher/${p.username}"><b>${p.team || p.name}</b></a>${trustChip(p.trust)}${p.trust_override ? H`<span class="chip">يدوي (تلقائي: ${TRUST_AR[p.trust_auto]})</span>` : ''}<span class="sp"></span><button class="btn sm" data-act="admTrust">تعديل المستوى</button></div>
@@ -107,7 +107,7 @@ ACT.admTrust = async el => {
 async function tabMangas(ctx) {
   if (ctx.q.m && UUID_RE.test(ctx.q.m)) return mangaChapters(ctx.q.m);
   const q = ctx.q.q || '', status = ctx.q.status || 'all', page = Math.max(1, +ctx.q.page || 1);
-  const d = await rpc('admin_manga_list', { p_q: q, p_status: status, p_page: page });
+  const d = await load(ctx, 'admin_manga_list', { p_q: q, p_status: status, p_page: page });
   return H`<form class="row wrap-r" data-form="admFilter" data-tab="mangas" style="margin-bottom:12px"><input type="search" name="q" value="${q}" placeholder="اسم المانجا" style="flex:1;min-width:160px"><select name="status" style="width:auto"><option value="all">كل الحالات</option>${['draft', 'pending', 'changes_requested', 'approved', 'archived'].map(k => H`<option value="${k}" ${status === k ? 'selected' : ''}>${STATUS_AR[k]}</option>`)}</select><button class="btn">بحث</button></form>
     ${d.items.length ? d.items.map(m => H`<div class="q-item" data-mid="${m.id}" data-title="${m.title}">${cover(m, { print: false })}<div class="grow"><b>${m.title}</b> ${stChip(m.status)}${m.featured ? H` <span class="chip on">مميزة</span>` : ''}<div class="muted small">${m.publisher} · ${m.chapters} فصل منشور${m.pending_chapters ? ' · ' + m.pending_chapters + ' بالمراجعة' : ''} · ${fmtN(m.views)} مشاهدة</div>
       <div class="row wrap-r" style="margin-top:6px;gap:6px"><a class="btn sm" href="#/admin?tab=mangas&m=${m.id}">الفصول</a><a class="btn sm ghost" href="#/${m.status === 'approved' ? 'manga' : 'review/manga'}/${m.id}">فتح</a>${m.status === 'approved' ? H`<button class="btn sm" data-act="admFeature" data-on="${m.featured ? 0 : 1}">${m.featured ? 'إلغاء التمييز' : 'تمييز في الرئيسية'}</button>` : ''}${m.status !== 'archived' ? H`<button class="btn sm bad" data-act="admArchive">أرشفة</button>` : ''}</div></div></div>`).map(x => H`<div style="margin-bottom:10px">${x}</div>`) : empty('لا أعمال', '')}${pager(page, d.total, 30, 'admPage')}`;
@@ -214,7 +214,7 @@ ACT.genreDel = async el => { if (!await confirmDlg('حذف التصنيف «' + 
 // ----- سجل الإدارة -----
 async function tabAudit(ctx) {
   const page = Math.max(1, +ctx.q.page || 1), a = ctx.q.a || '';
-  const d = await rpc('audit_list', { p_page: page, p_action: a });
+  const d = await load(ctx, 'audit_list', { p_page: page, p_action: a });
   return H`<p class="muted small">كل إجراء إداري يُسجَّل هنا تلقائياً مع الفاعل والسبب. لا يمكن تعديل السجل أو حذفه.</p>
     <form class="row" data-form="auditF" style="margin-bottom:12px"><input name="a" value="${a}" placeholder="فلترة بنوع الإجراء (مثل: trust أو invite)" dir="ltr"><button class="btn">تصفية</button></form>
     ${d.items.length ? H`<div class="hist">${d.items.map(x => H`<div class="h"><b>${actAr(x.action)}</b> <span class="faint tiny" dir="ltr">${x.action}</span><div class="small">${x.actor || '—'} (${ROLE_AR[x.role] || x.role || ''}) · ${fmtDT(x.at)}</div>${x.reason ? H`<div class="small">السبب: ${x.reason}</div>` : ''}${x.after ? H`<div class="faint tiny" dir="ltr" style="text-align:start;word-break:break-all">${JSON.stringify(x.after).slice(0, 200)}</div>` : ''}</div>`)}</div>${pager(page, d.total, 40, 'admPage')}` : empty('السجل فارغ', '')}`;
