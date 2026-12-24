@@ -128,6 +128,11 @@
   /* يصغر الشريط عند النزول ويرجع عند الصعود */
   :root[data-os=ios] body.nav-min .bottom{transform:scale(.86) translateY(8px)}
   :root[data-os=ios] body.nav-min .bottom .cap a span:not(.badge-n){opacity:0}
+  /* عند التصغير تكبر الأيقونات وتتوسّط الشريط */
+  :root[data-os=ios] .bottom a .ic{transition:transform .35s cubic-bezier(.3,1.35,.5,1)}
+  :root[data-os=ios] body.nav-min .bottom .cap a:not(.b-search) .ic{transform:translateY(.55rem) scale(1.45)}
+  :root[data-os=ios] body.nav-min .bottom .b-search .ic{transform:scale(1.2)}
+  :root[data-os=ios] body.nav-min .bottom .badge-n{top:3px;inset-inline-end:calc(50% - 27px)}
 }
 /* ---- iPadOS 27: شريط جانبي كامل الحافة ---- */
 @media(min-width:768px){
