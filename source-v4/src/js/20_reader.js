@@ -6,7 +6,7 @@ const anonProg = { get(id) { const m = store.json('mw_prog', {}); return m[id]; 
 
 route('/read/:id', async ctx => {
   if (!UUID_RE.test(ctx.params.id)) throw mkErr('رابط غير صالح.', 'BAD_ID');
-  const d = await rpc('get_chapter', { p_id: ctx.params.id });
+  const d = await takeFresh('get_chapter', { p_id: ctx.params.id }, 120000);
   if (!d) { ctx.title('غير متاح'); return ctx.show(H`<div class="page"><div class="wrap">${empty('هذا الفصل غير متاح', 'قد يكون غير منشور أو أُزيل.', H`<a class="btn primary" href="#/">الرئيسية</a>`)}</div></div>`); }
   if (d.locked) { ctx.title('محتوى مقيّد'); return ctx.show(lockScreen(d.need)); }
   const ch = d.chapter, n = d.pages.length;
@@ -65,7 +65,17 @@ function paintReader(first) {
 const rdUrl = i => R.urls[R.pages[i].path];
 // صفحة مقيّدة بفئة عمرية: لا رابط ولا صورة، فقط بطاقة توضّح السبب
 function lockTile(p, i) { const n = +p.need === 2 ? 18 : 16; return H`<div class="lk-in">${ic('lock')}<b>الصفحة ${i + 1} مخصّصة لعمر ${n}+</b><span>${me ? ((me.age_band && me.age_band !== 'unknown') ? 'فئتك العمرية الحالية لا تسمح بعرضها.' : 'لم تُحدَّد فئتك العمرية بعد.') : 'سجّل الدخول وحدّد فئتك العمرية لعرضها.'}</span></div>`; }
-function updateCount() { const c = $('#rdcnt'); if (c && R) { c.textContent = (R.cur >= R.n ? R.n : R.cur + 1) + ' / ' + R.n; const r = $('#rdrange'); if (r) r.value = Math.min(R.cur + 1, R.n); } }
+// تجهيز الفصل (بياناته وأول صورتين) قبل أن يُفتح
+function prefetchChapter(id) {
+  const e = memo.get(memoKey('get_chapter', { p_id: id })); if (e && (e.p || (e.json !== null && Date.now() - e.at < 60000))) return;
+  fetchMemo('get_chapter', { p_id: id }).then(async j => {
+    const d = JSON.parse(j); if (!d || d.locked || (navigator.connection && navigator.connection.saveData)) return;
+    const first = (d.pages || []).slice(0, 2).filter(p => !p.locked), ext = first.filter(p => p.url && isExtUrl(p.url));
+    const own = await signUrls('pages', first.filter(p => !ext.includes(p)).map(p => p.path));
+    [...ext.map(p => p.url), ...Object.values(own)].forEach(src => { const im = new Image(); if (isExtUrl(src)) im.referrerPolicy = 'no-referrer'; im.src = src; });
+  }).catch(() => { });
+}
+function updateCount() { if (R && R.next && !R.preNext && R.cur >= R.n - 3) { R.preNext = true; prefetchChapter(R.next.id); } const c = $('#rdcnt'); if (c && R) { c.textContent = (R.cur >= R.n ? R.n : R.cur + 1) + ' / ' + R.n; const r = $('#rdrange'); if (r) r.value = Math.min(R.cur + 1, R.n); } }
 function setImg(img, i, box) {
   if (!img || (R.pages[i] && R.pages[i].locked)) return;
   const url = rdUrl(i); if (!url) return failImg(img, i, box);

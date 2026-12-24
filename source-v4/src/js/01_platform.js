@@ -47,6 +47,8 @@ function themeBar() {
 }
 function applySkin() {
   const p = skinPref(); document.documentElement.dataset.os = p === 'auto' ? skinAuto() : p; themeBar();
+  // يعاد وضع عدسة الشريط بعد تغيّر الشكل
+  if (typeof placeLens === 'function') { const l = document.querySelector('#bottom .lens'); if (l) delete l.dataset.set; placeLens(); }
 }
 // كروم وأندرويد يخفيان طراز الجهاز؛ نطلبه من Client Hints (داخل المتصفح فقط) ونحفظ النتيجة محلياً
 function refineSkin() {

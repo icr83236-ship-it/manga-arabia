@@ -1122,7 +1122,7 @@ svc('ai_record_test', { p_ok: true, p_model: 'gemini-test', p_msg: 'تم' });
 const hl = rpc(OWNER, 'admin_health', {});
 eq([hl.version, hl.ai.on, hl.ai.last_test.ok, hl.ai.last_test.model], ['4.1', true, true, 'gemini-test'], 'لوحة المالك: حالة الفحص وآخر اختبار');
 ok(hl.ai.today.passed > 0 && hl.ai.today.flagged > 0 && hl.ai.open_notes === rpc(REV, 'ai_note_list', {}).open, 'وإحصاءات اليوم');
-eq(rpc(null, 'site_info').version, '4.5', 'نسخة الموقع 4.5');
+eq(rpc(null, 'site_info').version, '4.6', 'نسخة الموقع 4.6');
 eq(rpc(null, 'site_info').skin_picker_all, false, 'تبديل الشكل مغلق للجميع افتراضياً');
 eq(rpc(OWNER, 'settings_get', {}).ai_last_test.ok, true, 'والمالك يقرأ آخر اختبار من الإعدادات');
 // --- حذف المانجا يحذف فحوصها (لا يتامى) ---

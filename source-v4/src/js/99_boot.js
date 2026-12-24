@@ -14,42 +14,65 @@ ACT.skip = () => { const v = $('#view'); if (v) { v.focus(); v.scrollIntoView();
 let curPath = '/', shownUid;
 const navOn = (path, list) => list.some(p => p === '/' ? path === '/' : (path === p || path.startsWith(p + '/')));
 function navMark(path) {
-  if (path) curPath = path;
+  if (path) { curPath = path; document.body.classList.remove('nav-min'); }
   $$('[data-m]').forEach(a => { if (navOn(curPath, a.dataset.m.split(','))) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  placeLens();
 }
+// العدسة المنزلقة تحت العنصر المختار في الشريط السفلي (تظهر في الأشكال التي تستعملها)
+function placeLens() {
+  const bot = $('#bottom'), lens = bot && $('.lens', bot); if (!lens) return;
+  const a = $('a[aria-current]', bot), host = lens.offsetParent;
+  if (!a || !host || (document.documentElement.dataset.os === 'ios' && a.classList.contains('b-search'))) { lens.style.opacity = '0'; return; }
+  const h = host.getBoundingClientRect(), r = a.getBoundingClientRect(); if (!r.width) return;
+  // قياس غير متأثر بتصغير الشريط
+  const k = h.width / (host.offsetWidth || h.width || 1);
+  const first = !lens.dataset.set; if (first) lens.style.transition = 'none';
+  lens.style.opacity = '1'; lens.style.width = (r.width / k - 4) + 'px'; lens.style.transform = `translateX(${(r.left - h.left) / k - host.clientLeft + 2}px)`;
+  if (first) { lens.dataset.set = '1'; void lens.offsetWidth; lens.style.transition = ''; }
+}
+window.addEventListener('resize', () => { const l = $('#bottom .lens'); if (l) delete l.dataset.set; placeLens(); });
+// الشريط يصغر عند النزول (آيفون)، والضوء يتبع موضع اللمس
+let lastNavY = 0;
+window.addEventListener('scroll', () => { const y = window.scrollY; if (Math.abs(y - lastNavY) < 14) return; document.body.classList.toggle('nav-min', y > lastNavY && y > 140); lastNavY = y; }, { passive: true });
+document.addEventListener('pointerdown', e => {
+  const el = e.target.closest && e.target.closest('.btn,.chip,#bottom'); if (!el) return;
+  const r = el.getBoundingClientRect(); el.style.setProperty('--tx', (e.clientX - r.left) + 'px'); el.style.setProperty('--ty', (e.clientY - r.top) + 'px');
+  el.classList.add('lit'); setTimeout(() => el.classList.remove('lit'), 450);
+}, { passive: true });
 function chrome() {
   const top = $('#top'), bot = $('#bottom'); if (!top || !bot) return;
   const name = (site && site.name) || 'عالم المانجا';
   const role = me && me.role;
-  const link = (href, label, m, extra) => H`<a href="${href}" data-m="${m}">${label}${extra || ''}</a>`;
+  const link = (href, label, m, extra, icon) => H`<a href="${href}" data-m="${m}">${icon ? ic(icon) : ''}${label}${extra || ''}</a>`;
   const reelsOn = !(site && site.reels_enabled === false);
   syncSkin();
   const nav = [
-    link('#/', 'الرئيسية', '/'), link('#/browse', 'تصفح', '/browse,/manga'), reelsOn ? link('#/reels', 'ريلز', '/reels,/reel') : '', me ? link('#/library', 'مكتبتي', '/library') : '',
-    me ? link('#/messages', 'الرسائل', '/messages', me.unread_dm ? H` <span class="badge-n" style="position:static;display:inline-grid;vertical-align:middle">${me.unread_dm}</span>` : '') : '',
-    role === 'publisher' || role === 'owner' ? link('#/dash', 'لوحة الناشر', '/dash') : '',
-    role === 'reviewer' || role === 'owner' ? link('#/review', 'المراجعة', '/review', (me.pending_reviews || 0) + (me.ai_notes || 0) ? H` <span class="badge-n" style="position:static;display:inline-grid;vertical-align:middle">${(me.pending_reviews || 0) + (me.ai_notes || 0)}</span>` : '') : '',
-    role === 'owner' ? link('#/admin', 'الإدارة', '/admin') : ''
+    link('#/', 'الرئيسية', '/', '', 'home'), link('#/browse', 'تصفح', '/browse,/manga', '', 'search'), reelsOn ? link('#/reels', 'ريلز', '/reels,/reel', '', 'reel') : '', me ? link('#/library', 'مكتبتي', '/library', '', 'bookmark') : '',
+    me ? link('#/messages', 'الرسائل', '/messages', me.unread_dm ? H` <span class="badge-n" style="position:static;display:inline-grid;vertical-align:middle">${me.unread_dm}</span>` : '', 'chat') : '',
+    role === 'publisher' || role === 'owner' ? link('#/dash', 'لوحة الناشر', '/dash', '', 'upload') : '',
+    role === 'reviewer' || role === 'owner' ? link('#/review', 'المراجعة', '/review', (me.pending_reviews || 0) + (me.ai_notes || 0) ? H` <span class="badge-n" style="position:static;display:inline-grid;vertical-align:middle">${(me.pending_reviews || 0) + (me.ai_notes || 0)}</span>` : '', 'shield') : '',
+    role === 'owner' ? link('#/admin', 'الإدارة', '/admin', '', 'gear') : ''
   ];
   top.innerHTML = String(H`<div class="wrap">
     <a class="logo" href="#/" aria-label="${name}"><i></i>${name}</a>
     <nav aria-label="التنقل الرئيسي">${nav}</nav>
     <form class="search-top" data-form="topsearch" role="search"><input type="search" name="q" placeholder="ابحث عن مانجا" aria-label="بحث" maxlength="80"></form>
     <span class="sp"></span>
-    ${skinAllowed() ? H`<button class="icon-btn" data-act="skinOpen" aria-label="شكل الواجهة" title="شكل الواجهة">${ic('phone')}</button>` : ''}
+    <div class="tools">${skinAllowed() ? H`<button class="icon-btn" data-act="skinOpen" aria-label="شكل الواجهة" title="شكل الواجهة">${ic('phone')}</button>` : ''}
     <button class="icon-btn" data-act="theme" aria-label="تبديل المظهر (فاتح / داكن)">${ic('moon')}</button>
     ${me ? H`<a class="icon-btn" href="#/notifications" aria-label="الإشعارات${me.unread ? ' (' + me.unread + ' جديد)' : ''}" data-m="/notifications">${ic('bell')}${me.unread ? H`<span class="badge-n">${me.unread > 99 ? '99+' : me.unread}</span>` : ''}</a>
       <a class="icon-btn" href="#/me" aria-label="حسابي" data-m="/me,/settings,/become-publisher">${avatar(me)}</a>`
-      : H`${site && site.open_signup ? H`<a class="btn sm join-top" href="#/join">حساب جديد</a>` : ''}<a class="btn sm primary" href="#/login">دخول</a>`}
+      : H`${site && site.open_signup ? H`<a class="btn sm join-top" href="#/join">حساب جديد</a>` : ''}<a class="btn sm primary" href="#/login">دخول</a>`}</div>
   </div>`);
-  const b = (href, icon, label, m, n) => H`<a href="${href}" data-m="${m}">${ic(icon)}<span>${label}</span>${n ? H`<span class="badge-n">${n > 99 ? '99+' : n}</span>` : ''}</a>`;
+  const b = (href, icon, label, m, n) => H`<a class="b-${icon}" href="${href}" data-m="${m}">${ic(icon)}<span>${label}</span>${n ? H`<span class="badge-n">${n > 99 ? '99+' : n}</span>` : ''}</a>`;
   const items = me
     ? [b('#/', 'home', 'الرئيسية', '/'), b('#/browse', 'search', 'تصفح', '/browse,/manga'), reelsOn ? b('#/reels', 'reel', 'ريلز', '/reels,/reel') : '', b('#/library', 'bookmark', 'مكتبتي', '/library'), b('#/messages', 'chat', 'الرسائل', '/messages', me.unread_dm || 0),
       b('#/me', 'user', 'حسابي', '/me,/settings,/become-publisher,/dash,/review,/admin,/notifications', (me.pending_reviews || 0) + (me.ai_notes || 0) + (me.unread || 0))]
     : [b('#/', 'home', 'الرئيسية', '/'), b('#/browse', 'search', 'تصفح', '/browse,/manga'), reelsOn ? b('#/reels', 'reel', 'ريلز', '/reels,/reel') : '', b('#/login', 'user', 'دخول', '/login,/join,/me')];
   const shown = items.filter(x => String(x));
   bot.style.gridTemplateColumns = `repeat(${shown.length},1fr)`;
-  bot.innerHTML = shown.map(String).join('');
+  bot.style.setProperty('--n', shown.length);
+  bot.innerHTML = '<div class="cap"><i class="lens" aria-hidden="true"></i>' + shown.map(String).join('') + '</div>';
   const bn = $('#banner');
   if (bn) bn.innerHTML = me && me.suspended ? String(H`<div class="wrap"><div class="alert bad" role="alert" style="margin-top:12px">حسابك موقوف ${suspUntilTxt(me.suspended_until)}. لا يمكنك التعليق أو النشر حالياً. السبب: ${me.suspend_reason || '—'}</div></div>`) : '';
   navMark();
@@ -58,7 +81,7 @@ FORM.topsearch = (f, v) => { go('#/browse' + qs({ q: v.q })); const i = $('input
 
 // تغيّر حالة الدخول (دخول/خروج/انتهاء جلسة/تبويب آخر)
 function authChanged(reason) {
-  const uid = me ? me.id : null, changed = uid !== shownUid; shownUid = uid; chrome();
+  const uid = me ? me.id : null, changed = uid !== shownUid; shownUid = uid; if (changed || reason !== 'ext') memoDrop(); chrome();
   if (reason === 'expired') { toast('انتهت الجلسة. سجّل الدخول من جديد.', 'bad'); render(); }
   else if (reason === 'ext' && changed) render();
 }
@@ -66,7 +89,7 @@ let lastMeAt = Date.now();
 async function refreshMe() {
   if (!session || document.hidden || !CONFIGURED) return;
   lastMeAt = Date.now();
-  try { const m = await rpc('my_profile'); if (m && me) { me = m; chrome(); } } catch { }
+  try { const m = await rpc('my_profile'); if (m && me) { if (m.role !== me.role || m.age_band !== me.age_band) memoDrop(); me = m; chrome(); } } catch { }
   aiResume();
 }
 
@@ -101,17 +124,42 @@ function bootFail(e) {
 }
 ACT.retryBoot = () => boot();
 
+// ---------- التحميل المسبق ----------
+function prefetchHref(h) {
+  const m = /^#\/(manga|read)\/([0-9a-f-]{36})/i.exec(h);
+  if (m) return m[1] === 'manga' ? prefetch('get_manga', { p_id: m[2] }) : prefetchChapter(m[2]);
+  if (h === '#/') { prefetch('home_data'); if (me) prefetch('continue_reading', { p_limit: 10 }); }
+  else if (h === '#/browse') prefetch('search_manga', browseArgs({}));
+  else if (h === '#/library' && me) prefetch('lib_list', { p_shelf: 'all', p_page: 1 });
+  else if (h === '#/reels') prefetch('reel_list', { p_sort: 'new', p_page: 1, p_mine: false, p_kind: 'pages' });
+}
+// بعد ظهور الرئيسية: نجهّز بهدوء الصفحات الأرجح فتحها (إلا إذا كان الجهاز بوضع توفير البيانات)
+function warmUp(works) {
+  if (navigator.connection && navigator.connection.saveData) return;
+  setTimeout(() => {
+    if (document.hidden) return;
+    prefetch('search_manga', browseArgs({}));
+    if (me) prefetch('lib_list', { p_shelf: 'all', p_page: 1 });
+    works.slice(0, 4).forEach(m => prefetch('get_manga', { p_id: m.id }));
+  }, 700);
+}
+
 // ---------- الإقلاع ----------
 let booted = false;
 async function boot() {
   chrome(); netState();
   if (!CONFIGURED) return bootFail();
-  showScreen(H`<div class="page"><div class="wrap">${spinner()}</div></div>`);
-  try { site = await rpcAnon('site_info'); } catch (e) { return bootFail(e); }
-  if (session) {
-    try { await loadMe(); } catch (e) {
-      if (e && e.code === 'NETWORK') return bootFail(e);
-      setSession(null); me = null;
+  showScreen(skeleton(parseHash().path));
+  // كل طلبات الإقلاع معاً (رحلة واحدة للخادم بدل ثلاث متتالية)
+  const pSite = rpcAnon('site_info');
+  const pMe = session ? loadMe().then(() => null, e => e) : null;
+  if (parseHash().path === '/') prefetch('home_data');
+  try { site = await pSite; } catch (e) { return bootFail(e); }
+  if (pMe) {
+    const e = await pMe;
+    if (e) {
+      if (e.code === 'NETWORK') return bootFail(e);
+      setSession(null); me = null; memoDrop();
     }
   }
   shownUid = me ? me.id : null; chrome();
@@ -131,6 +179,8 @@ async function boot() {
 (function init() {
   let t = store.get('mw_theme'); if (t !== 'light' && t !== 'dark') t = 'dark'; // الهوية الأساسية داكنة؛ الاختيار يُحفظ
   applyTheme(t);
+  // لمس الرابط يبدأ التحميل قبل أن يرفع المستخدم إصبعه
+  document.addEventListener('pointerdown', e => { const a = e.target.closest && e.target.closest('a[href^="#/"]'); if (a && site) prefetchHref(a.getAttribute('href')); }, { passive: true });
   try { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Lalezar&display=swap'; document.head.appendChild(l); } catch { }
   boot();
 })();

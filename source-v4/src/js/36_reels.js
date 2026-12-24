@@ -24,7 +24,7 @@ route('/reels', async ctx => {
   const mine = ctx.q.mine === '1', sort = ctx.q.sort === 'popular' ? 'popular' : 'new', page = Math.max(1, +ctx.q.page || 1), kind = ctx.q.kind === 'video' ? 'video' : 'pages';
   if (mine && !me) return go('#/login?next=' + encodeURIComponent(location.hash));
   ctx.title(mine ? 'ريلاتي' : 'ريلز');
-  const d = await rpc('reel_list', { p_sort: sort, p_page: page, p_mine: mine, p_kind: kind });
+  const d = await load(ctx, 'reel_list', { p_sort: sort, p_page: page, p_mine: mine, p_kind: kind });
   const isV = kind === 'video', lim = me ? RL() : null;
   const chip = (q, t, on) => H`<a class="chip ${on ? 'on' : ''}" href="#/reels${qs(q)}">${t}</a>`;
   ctx.show(H`<div class="page"><div class="wrap"><div class="dash-top"><h1>${mine ? 'ريلاتي' : 'ريلز'}</h1>${d.can_post ? H`<a class="btn primary" href="#/reels/new?kind=${kind}">${ic('plus')} ${isV ? 'فيديو جديد' : 'مانجا سريعة جديدة'}</a>` : ''}</div>
@@ -41,7 +41,7 @@ ACT.reelPage = el => { const { q } = parseHash(); q.page = el.dataset.page; go('
 async function loadHomeReels(ctx) {
   const box = $('#home-reels'); if (!box || !reelsEnabled()) return;
   try {
-    const d = await rpc('reel_list', { p_sort: 'new', p_page: 1 });
+    const d = await load(ctx, 'reel_list', { p_sort: 'new', p_page: 1 });
     if (!ctx.live() || d.enabled === false || !d.items.length) return;
     box.innerHTML = String(H`<div class="sechead"><h2>ريلز</h2><a href="#/reels">عرض الكل</a></div><div class="rail rrail">${d.items.slice(0, 10).map(reelCard)}</div>`);
   } catch { }

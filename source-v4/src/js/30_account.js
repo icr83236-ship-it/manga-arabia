@@ -105,7 +105,7 @@ const SHELVES = { all: 'الكل', reading: 'أقرأها', favorite: 'المف�
 route('/library', async ctx => {
   const shelf = SHELVES[ctx.q.shelf] ? ctx.q.shelf : 'all'; const page = Math.max(1, +ctx.q.page || 1);
   ctx.title('مكتبتي');
-  const d = await rpc('lib_list', { p_shelf: shelf, p_page: page });
+  const d = await load(ctx, 'lib_list', { p_shelf: shelf, p_page: page });
   ctx.show(H`<div class="page"><div class="wrap"><h1>مكتبتي</h1>
     <div class="tabs" role="tablist">${Object.entries(SHELVES).map(([k, v]) => H`<a role="tab" href="#/library${k === 'all' ? '' : '?shelf=' + k}" aria-selected="${k === shelf}">${v}${(d.counts && d.counts[k]) ? H`<span class="n">${d.counts[k]}</span>` : ''}</a>`)}</div>
     ${d.items.length ? H`<div class="grid">${d.items.map(it => H`<div><a class="mcard" href="#/manga/${it.manga.id}">${cover(it.manga)}<h3>${it.manga.title}</h3></a>

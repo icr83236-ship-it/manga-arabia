@@ -111,7 +111,8 @@ async function rawFetch(method, path, { body, token, noAuth, headers = {}, rawBo
   const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), timeout);
   try {
     const res = await fetch(BASE + path, {
-      method, signal: ctl.signal, cache: 'no-store',
+      // لا نضع cache:'no-store' على POST: كان يجبر المتصفح على طلب فحص (OPTIONS) قبل كل طلب فيتضاعف البطء
+      method, signal: ctl.signal, ...(method === 'GET' ? { cache: 'no-store' } : {}),
       headers: { apikey: CFG.key, ...(authValue(noAuth ? null : token) ? { authorization: authValue(noAuth ? null : token) } : {}), ...(rawBody ? {} : { 'content-type': 'application/json' }), ...headers },
       body: rawBody !== undefined ? rawBody : (body === undefined ? undefined : JSON.stringify(body))
     });
@@ -128,15 +129,25 @@ function setSession(s) {
 let refreshing = null;
 function refreshSession() {
   if (refreshing) return refreshing;
-  refreshing = (async () => {
+  const job = async () => {
     const st = store.json('mw_session', null);
-    if (st && session && st.refresh_token !== session.refresh_token && st.expires_at > nowS() + 30) { session = st; return session; } // تبويب آخر جدّد الجلسة
+    // تبويب آخر جدّد الجلسة: نأخذ رمزه الأحدث، ولا نجدّد ثانيةً إذا كان ما زال صالحاً
+    if (st && session && st.refresh_token !== session.refresh_token) { session = st; if (st.expires_at - 20 > nowS()) return session; }
     if (!session) return null;
-    const r = await rawFetch('POST', '/auth/v1/token?grant_type=refresh_token', { body: { refresh_token: session.refresh_token }, noAuth: true });
+    const sent = session.refresh_token;
+    const r = await rawFetch('POST', '/auth/v1/token?grant_type=refresh_token', { body: { refresh_token: sent }, noAuth: true });
     if (r.ok) { setSession(r.body); return session; }
-    if (r.status >= 400 && r.status < 500) { setSession(null); me = null; authChanged('expired'); return null; }
+    if (r.status >= 400 && r.status < 500) {
+      // قبل تسجيل الخروج: ربما سبقنا تبويب آخر بلحظة وحفظ رمزاً جديداً
+      await new Promise(done => setTimeout(done, 700));
+      const other = store.json('mw_session', null);
+      if (other && other.refresh_token !== sent) { session = other; return session; }
+      setSession(null); me = null; authChanged('expired'); return null;
+    }
     throw toErr(r);
-  })().finally(() => { refreshing = null; });
+  };
+  // قفل مشترك بين التبويبات حتى لا يجدّد اثنان بنفس الرمز معاً
+  refreshing = (navigator.locks ? navigator.locks.request('mw_refresh', job) : job()).finally(() => { refreshing = null; });
   return refreshing;
 }
 async function authToken() {
@@ -145,6 +156,11 @@ async function authToken() {
   return session.access_token;
 }
 async function rpc(fn, args = {}, opt = {}) {
+  const write = !READ_RE.test(fn) && !IGNORE_RE.test(fn);
+  if (write) onWrite(fn);
+  try { return await rpcSend(fn, args, opt); } finally { if (write) onWrite(fn); }
+}
+async function rpcSend(fn, args, opt) {
   for (let attempt = 0; attempt < 2; attempt++) {
     const token = opt.anon ? null : await authToken();
     const r = await rawFetch('POST', '/rest/v1/rpc/' + fn, { body: args, token });
@@ -154,6 +170,52 @@ async function rpc(fn, args = {}, opt = {}) {
   }
 }
 const rpcAnon = (fn, args) => rpc(fn, args, { anon: true });
+
+// ---------- ذاكرة القراءة السريعة (4.6) ----------
+// الصفحة التي سبق تحميلها تُعرض فوراً، ثم تُقرأ من جديد بالخلفية ويعاد رسمها فقط إذا تغيّر شيء.
+// الذاكرة داخل الصفحة فقط (لا تُحفظ على الجهاز)، مفتاحها يشمل العضو، وأي تعديل يمسحها.
+const READ_RE = /^(get_|home_data$|continue_reading$|search_manga$|site_info$|my_profile$|lib_list$|reel_list$|reel_get$|reel_comments$|list_comments$|notif_list$|ai_status$|ai_todo$|ai_note_list$|ai_key_status$|settings_get$|signup_status$|dm_list$|dm_messages$|dm_search$|block_list$|comment_mod_list$|invite_list$|report_list$|rev_queue$|rev_detail$|rev_history$|pubreq_list$|pub_dashboard$|pub_manga_detail$|pub_get_chapter$|admin_health$|admin_stats$|admin_users$|admin_publishers$|admin_manga_list$|archive_list$|audit_list$)/;
+const IGNORE_RE = /^(track_view|reel_view|notif_read)$/;
+const FRESH_MS = 8000, KEEP_MS = 30 * 60000, MEMO_MAX = 80;
+const memo = new Map(); let memoGen = 0;
+const memoKey = (fn, args) => ((session && session.uid) || '-') + '|' + fn + '|' + JSON.stringify(args || {});
+function memoDrop() { memoGen++; memo.clear(); }
+function onWrite(fn) {
+  if (fn !== 'progress_save') return memoDrop();
+  // حفظ موضع القراءة يتكرر أثناء القراءة: لا نمسح، بل نعتبر صفحات التقدّم قديمة فتُقرأ من جديد
+  memo.forEach((e, k) => { if (/\|(continue_reading|get_manga|lib_list)\|/.test(k)) e.at = Math.min(e.at, Date.now() - FRESH_MS); });
+}
+function fetchMemo(fn, args) {
+  const k = memoKey(fn, args); let e = memo.get(k);
+  if (e && e.p) return e.p;
+  if (!e) { e = { at: 0, json: null, p: null }; memo.set(k, e); if (memo.size > MEMO_MAX) memo.delete(memo.keys().next().value); }
+  const gen = memoGen;
+  e.p = rpc(fn, args).then(d => { e.p = null; const json = JSON.stringify(d === undefined ? null : d); if (gen === memoGen) { e.json = json; e.at = Date.now(); e.seen = false; } return json; },
+    err => { e.p = null; if (e.json === null && memo.get(k) === e) memo.delete(k); throw err; });
+  return e.p;
+}
+// تحميل مسبق عند لمس الرابط (قبل أن يكتمل الضغط)
+function prefetch(fn, args = {}) { const e = memo.get(memoKey(fn, args)); if (e && e.json !== null && Date.now() - e.at < FRESH_MS) return; fetchMemo(fn, args).catch(() => { }); }
+const sameData = (a, b) => a.replace(/"views":\d+,?/g, '') === b.replace(/"views":\d+,?/g, '');
+// قراءة خاصة بصفحة معروضة
+async function load(ctx, fn, args = {}) {
+  const e = memo.get(memoKey(fn, args));
+  if (e && e.json !== null) {
+    const age = Date.now() - e.at, old = e.json;
+    // نسخة وصلت للتو ولم تُعرض بعد (تحميل مسبق أو تحديث بالخلفية): تُعرض كما هي
+    if (!e.seen && age < FRESH_MS) { e.seen = true; return JSON.parse(old); }
+    if (age < KEEP_MS) { fetchMemo(fn, args).then(json => { if (!sameData(json, old)) softRender(ctx.tok); }).catch(() => { }); return JSON.parse(old); }
+  }
+  const json = await fetchMemo(fn, args); const got = memo.get(memoKey(fn, args)); if (got) got.seen = true;
+  return JSON.parse(json);
+}
+// للقارئ: يستعمل النسخة المحمّلة مسبقاً فقط إذا كانت قبل ثوانٍ (حتى لا يرجع لموضع قراءة قديم)
+function takeFresh(fn, args, ms = 20000) {
+  const k = memoKey(fn, args), e = memo.get(k);
+  if (e && e.p) return e.p.then(j => { memo.delete(k); return JSON.parse(j); });
+  if (e && e.json !== null && Date.now() - e.at < ms) { memo.delete(k); return Promise.resolve(JSON.parse(e.json)); }
+  return rpc(fn, args);
+}
 
 async function loadMe() {
   if (!session) { me = null; return null; }
@@ -434,20 +496,44 @@ function parseHash() { const h = location.hash.slice(1) || '/'; const i = h.inde
 const qs = o => { const p = new URLSearchParams(); for (const k in o) if (o[k] !== '' && o[k] != null && !(Array.isArray(o[k]) && !o[k].length)) p.set(k, Array.isArray(o[k]) ? o[k].join(',') : o[k]); const s = p.toString(); return s ? '?' + s : ''; };
 let leaveGuard = null; // دالة ترجع true إن كان هناك تغييرات غير محفوظة
 let lastHash = location.hash;
-async function render() {
+async function render(soft) {
+  soft = soft === true;
   const { path, q } = parseHash(); const tok = ++navTok; const view = $('#view');
+  busyBar(false);
   document.body.classList.remove('reading'); cleanupView();
   for (const r of routes) {
     const m = r.re.exec(path); if (!m) continue;
     const params = {}; r.keys.forEach((k, i) => { try { params[k] = decodeURIComponent(m[i + 1]); } catch { params[k] = m[i + 1]; } });
     if ((r.opts.auth || r.opts.role) && !me) { if (session) { try { await loadMe(); } catch { } } if (!me) return go('#/login?next=' + encodeURIComponent(location.hash)); }
     if (r.opts.role && !r.opts.role.includes(me.role)) { setTitle('غير مسموح'); view.innerHTML = H`<div class="page"><div class="wrap">${empty('هذه الصفحة غير متاحة لحسابك', 'لا تملك الصلاحية المطلوبة لفتحها.', H`<a class="btn primary" href="#/">العودة للرئيسية</a>`)}</div></div>`; navMark(path); return; }
-    const ctx = { tok, params, q, path, live: () => tok === navTok, show(h) { if (tok !== navTok) return false; view.innerHTML = String(h); if (!ctx.keepScroll) window.scrollTo(0, 0); return true; }, title: setTitle };
-    view.innerHTML = '<div class="page"><div class="wrap">' + spinner() + '</div></div>'; navMark(path);
-    try { await r.fn(ctx); } catch (e) { if (tok === navTok) renderError(e, view); }
+    const ctx = { tok, params, q, path, soft, live: () => tok === navTok, show(h) { if (tok !== navTok) return false; const y = window.scrollY; if (soft) { view.style.minHeight = view.offsetHeight + 'px'; setTimeout(() => { view.style.minHeight = ''; }, 1500); } else view.style.minHeight = ''; view.innerHTML = String(h); if (!ctx.keepScroll) window.scrollTo(0, soft ? y : 0); busyBar(false); return true; }, title: setTitle };
+    document.documentElement.classList.toggle('soft', soft);
+    if (!soft) { view.innerHTML = skeleton(path); busyBar(true); }
+    navMark(path);
+    try { await r.fn(ctx); } catch (e) { if (tok === navTok && !soft) renderError(e, view); }
+    if (tok === navTok) busyBar(false);
     return;
   }
   setTitle('الصفحة غير موجودة'); view.innerHTML = H`<div class="page"><div class="wrap">${empty('الصفحة غير موجودة', 'ربما حُذف الرابط أو كُتب بشكل خاطئ.', H`<a class="btn primary" href="#/">العودة للرئيسية</a>`)}</div></div>`; navMark(path);
+}
+// إعادة رسم هادئة بعد وصول بيانات أحدث: لا تقاطع من يكتب أو يختار، ولا تغيّر مكان التمرير
+function softRender(tok) {
+  if (tok !== navTok || modalEl) return;
+  const v = $('#view'), a = document.activeElement;
+  if (a && v.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+  const dirty = el => el.tagName === 'SELECT' ? ([...el.options].some(o => o.defaultSelected) ? !!el.selectedOptions[0] && !el.selectedOptions[0].defaultSelected : el.selectedIndex > 0) : el.type === 'checkbox' || el.type === 'radio' ? el.checked !== el.defaultChecked : el.value !== el.defaultValue;
+  if ($$('textarea,select,input:not([type=range]):not([type=file])', v).some(dirty) || $('details[open]', v)) return;
+  render(true);
+}
+const busyBar = on => { const b = $('#pbar'); if (b) b.classList.toggle('on', on); };
+function skeleton(path) {
+  const box = c => '<div class="skel ' + c + '"></div>';
+  let body;
+  if (path.startsWith('/read/')) return '<div class="page"><div class="wrap">' + spinner() + '</div></div>';
+  if (path.startsWith('/manga/')) body = '<div class="sk-head">' + box('sk-cover') + '<div>' + box('sk-title') + box('sk-line') + box('sk-btn') + '</div></div>' + box('sk-row').repeat(5);
+  else if (path === '/' || /^\/(browse|library|reels|publisher|user)\b/.test(path)) body = box('sk-title') + '<div class="sk-grid">' + ('<div>' + box('sk-cover') + box('sk-line') + '</div>').repeat(6) + '</div>';
+  else body = box('sk-title') + box('sk-row').repeat(5);
+  return '<div class="page sk-page" role="status" aria-label="جارٍ التحميل"><div class="wrap">' + body + '</div></div>';
 }
 let viewCleanups = [];
 const onCleanup = fn => viewCleanups.push(fn);

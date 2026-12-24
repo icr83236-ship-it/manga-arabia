@@ -5,58 +5,72 @@
 // ---------- الرئيسية ----------
 let featTimer = null;
 route('/', async ctx => {
-  const [d, cont] = await Promise.all([rpc('home_data'), me ? rpc('continue_reading', { p_limit: 10 }).catch(() => []) : Promise.resolve([])]);
+  const [d, cont] = await Promise.all([load(ctx, 'home_data'), me ? load(ctx, 'continue_reading', { p_limit: 10 }).catch(() => []) : Promise.resolve([])]);
   ctx.title('');
-  // اللافتة الكبيرة فقط لما ميّزه المالك بنفسه؛ وإلا تبدأ الرئيسية بقائمة المانجا مباشرة
-  const slides = d.featured || [];
-  const works = homeWorks(d);
+  const works = homeWorks(d), featured = d.featured || [];
+  // السلايدر: ما ميّزه المالك، وإلا أحدث الأعمال إذا كانت عملين أو أكثر (عمل واحد يجعل الرئيسية كأنها صفحته)
+  const slides = featured.length ? featured : works.length >= 2 ? works.slice(0, 5).map(w => w.m) : [];
   const nothing = !works.length && !slides.length;
   const many = ((d.stats && d.stats.mangas) || 0) > 6; // الأشرطة الإضافية تكرار للقائمة إذا الأعمال قليلة
-  const hero = slides.length ? H`<div class="hero"><div class="tone"></div><div class="wrap" id="feat">${featSlide(slides[0], true, slides.length, 0)}</div></div>`
-    : nothing ? H`<div class="hero"><div class="tone"></div><div class="wrap hero-plain"><h1>${(site && site.name) || 'عالم المانجا'}</h1><p>اقرأ المانجا بالعربية من ناشرين موثّقين، وتابع جديدك أولاً بأول.</p>
-      <form class="searchbar" data-form="homesearch" role="search"><input type="search" name="q" placeholder="ابحث عن مانجا" aria-label="بحث"><button class="btn primary">بحث</button></form></div></div>` : '';
   const joinCta = !me && site && site.open_signup ? H`<div class="panel join-cta"><div class="grow"><b>انضم لعالم المانجا</b><div class="muted small">أنشئ حساباً مجانياً لحفظ مكتبتك ومتابعة قراءتك من أي جهاز.</div></div><a class="btn primary" href="#/join">إنشاء حساب</a></div>` : '';
-  let body = '';
+  let head = '', body = '';
   if (nothing) {
     const role = me && me.role;
+    head = H`<div class="hero"><div class="tone"></div><div class="wrap hero-plain"><h1>${(site && site.name) || 'عالم المانجا'}</h1><p>اقرأ المانجا بالعربية من ناشرين موثّقين، وتابع جديدك أولاً بأول.</p>
+      <form class="searchbar" data-form="homesearch" role="search"><input type="search" name="q" placeholder="ابحث عن مانجا" aria-label="بحث"><button class="btn primary">بحث</button></form></div></div>`;
     body = H`${joinCta}${empty('لا توجد مانجا منشورة بعد', role === 'owner' ? 'ادعُ أول ناشر من لوحة الإدارة ← الدعوات، وسيظهر عمله هنا بعد المراجعة.' : role === 'publisher' ? 'ابدأ بإضافة أول عمل لك من لوحة الناشر.' : 'عُد قريباً. الأعمال تظهر هنا بعد مراجعتها.',
       role === 'owner' ? H`<a class="btn primary" href="#/admin?tab=invites">إنشاء دعوة</a>` : role === 'publisher' ? H`<a class="btn primary" href="#/dash/manga/new">إضافة مانجا</a>` : '')}`;
   } else {
+    const sec = (title, href, inner, lead) => H`<div class="sechead">${lead ? H`<h1>${title}</h1>` : H`<h2>${title}</h2>`}${href ? H`<a href="${href}">المزيد</a>` : ''}</div>${inner}`;
+    const rail = (list, rank) => H`<div class="rail">${list.map((m, i) => rank ? H`<div class="ranked"><span class="rank" aria-hidden="true">${i + 1}</span>${mcard(m)}</div>` : mcard(m))}</div>`;
+    head = slides.length ? H`<div class="slider" id="slider" aria-label="أعمال مختارة"><div class="track">${slides.map(bannerSlide)}</div>
+      ${slides.length > 1 ? H`<div class="feat-dots">${slides.map((m, i) => H`<button type="button" data-slide="${i}" ${i ? '' : raw('aria-current="true"')} aria-label="الشريحة ${i + 1}"></button>`)}</div>` : ''}</div>` : '';
     body = H`
+      <nav class="quick" aria-label="تصنيفات سريعة"><a class="chip" href="#/browse">كل المانجا</a><a class="chip" href="#/browse?sort=trending">الأكثر قراءة</a><a class="chip" href="#/browse?sort=rating">الأعلى تقييماً</a><a class="chip" href="#/browse?sort=new">الجديدة</a>${((site && site.genres) || []).map(g => H`<a class="chip" href="#/browse?g=${encodeURIComponent(g)}">${g}</a>`)}</nav>
       ${cont.length ? H`<div class="sechead"><h2>تابع القراءة</h2><a href="#/library">مكتبتي</a></div><div class="cont">${cont.map(c => H`<a href="#/read/${c.chapter_id}">${cover(c.manga, { print: false })}<div class="grow"><b>${c.manga.title}</b><div class="muted small">الفصل ${numStr(c.number)} · صفحة ${(c.page || 0) + 1}</div><div class="faint tiny">${ago(c.at)}</div></div></a>`)}</div>` : ''}
-      <div class="sechead"><h1>المانجا</h1><a href="#/browse?sort=updated">عرض الكل</a></div>
-      <div class="grid" id="home-works">${works.map(mcard)}</div>
+      ${sec('آخر التحديثات', '#/browse?sort=updated', H`<div class="ugrid" id="home-works">${works.map(ucard)}</div>`, true)}
       ${joinCta}
       <div id="home-reels"></div>
-      ${many && (d.trending || []).length ? H`<div class="sechead"><h2>الأكثر قراءة</h2><a href="#/browse?sort=trending">المزيد</a></div><div class="rail">${d.trending.map(mcard)}</div>` : ''}
-      ${many && (d.top || []).length ? H`<div class="sechead"><h2>الأعلى تقييماً</h2><a href="#/browse?sort=rating">المزيد</a></div><div class="rail">${d.top.map(mcard)}</div>` : ''}
-      ${many && (d.new || []).length ? H`<div class="sechead"><h2>أعمال جديدة</h2><a href="#/browse?sort=new">المزيد</a></div><div class="rail">${d.new.map(mcard)}</div>` : ''}
-      <div class="sechead"><h2>التصنيفات</h2></div><div class="row wrap-r" style="gap:8px">${((site && site.genres) || []).map(g => H`<a class="chip" href="#/browse?g=${encodeURIComponent(g)}">${g}</a>`)}</div>
+      ${many && (d.trending || []).length ? sec('الأكثر قراءة', '#/browse?sort=trending', rail(d.trending, true)) : ''}
+      ${many && (d.top || []).length ? sec('الأعلى تقييماً', '#/browse?sort=rating', rail(d.top)) : ''}
+      ${many && (d.new || []).length ? sec('أعمال جديدة', '#/browse?sort=new', rail(d.new)) : ''}
       ${d.stats ? H`<p class="muted small center" style="margin-top:34px">${d.stats.mangas} مانجا · ${d.stats.chapters} فصل · ${d.stats.publishers} ناشر</p>` : ''}`;
   }
-  if (!ctx.show(H`${hero}<div class="page"><div class="wrap">${body}</div></div>`)) return;
+  if (!ctx.show(H`${head}<div class="page home"><div class="wrap">${body}</div></div>`)) return;
   loadHomeReels(ctx);
-  if (slides.length > 1) {
-    let i = 0; const el = $('#feat');
-    const to = n => { i = (n + slides.length) % slides.length; el.innerHTML = featSlide(slides[i], false, slides.length, i); };
-    el.addEventListener('click', e => { const b = e.target.closest('[data-feat]'); if (b) { to(+b.dataset.feat); resetT(); } });
-    const resetT = () => { clearInterval(featTimer); featTimer = setInterval(() => { if (!document.hidden) to(i + 1); }, 7000); };
-    resetT(); onCleanup(() => clearInterval(featTimer));
-  }
+  if (!ctx.soft) warmUp(works.map(w => w.m));
+  const sl = $('#slider'); if (sl) sliderInit(sl);
 });
-// قائمة المانجا في الرئيسية: كل عمل مرة واحدة، الأحدث تحديثاً أولاً
+// قائمة المانجا في الرئيسية: كل عمل مرة واحدة مع أحدث فصل له، الأحدث تحديثاً أولاً
 function homeWorks(d) {
   const seen = new Map();
-  (d.latest || []).forEach(x => { if (!seen.has(x.manga.id)) seen.set(x.manga.id, x.manga); });
-  (d.new || []).forEach(m => { if (!seen.has(m.id)) seen.set(m.id, m); });
+  (d.latest || []).forEach(x => { if (!seen.has(x.manga.id)) seen.set(x.manga.id, { m: x.manga, ch: x.chapter }); });
+  (d.new || []).forEach(m => { if (!seen.has(m.id)) seen.set(m.id, { m }); });
   return [...seen.values()].slice(0, 24);
 }
-function featSlide(m, first, n, i) {
-  return H`<div class="feat ${first ? 'in' : ''}"><a href="#/manga/${m.id}" aria-label="${m.title}">${cover(m, { lazy: false })}</a>
-    <div><div class="meta">${(m.genres || []).slice(0, 3).map(g => H`<span class="chip">${g}</span>`)}${m.work_status ? H`<span class="chip">${WORK[m.work_status] || ''}</span>` : ''}</div>
-    <h1>${m.title}</h1><p class="muted">${m.team || m.publisher}${+m.rating > 0 ? ' · ★ ' + numStr(+m.rating) : ''} · ${m.chapters} فصل</p>
-    <div class="acts"><a class="btn primary" href="#/manga/${m.id}">افتح المانجا</a></div>
-    ${n > 1 ? H`<div class="feat-dots" role="tablist">${Array.from({ length: n }, (_, k) => H`<button data-feat="${k}" ${k === i ? raw('aria-current="true"') : ''} aria-label="الشريحة ${k + 1}"></button>`)}</div>` : ''}</div></div>`;
+// بطاقة «آخر التحديثات»: الغلاف كاملاً، رقم أحدث فصل عليه، والاسم فوق ظل في أسفله
+function ucard({ m, ch }) {
+  const fresh = ch && ch.published_at && Date.now() - new Date(ch.published_at).getTime() < 72 * 3600e3;
+  return H`<a class="mcard ucard" href="#/manga/${m.id}"><span class="art">${cover(m, { print: false })}${ch ? H`<span class="chbadge ${fresh ? 'fresh' : ''}">فصل ${numStr(ch.number)}</span>` : ''}${ageBadge(m.age)}<span class="shade"></span><h3>${m.title}</h3></span>
+    <span class="sub">${+m.rating > 0 ? raw(`<span class="r">${starSvg(1)}${numStr(+m.rating)}</span>`) : ''}<span>${ch && ch.published_at ? ago(ch.published_at) : (m.chapters || 0) + ' فصل'}</span></span></a>`;
+}
+function bannerSlide(m) {
+  return H`<a class="slide feat" href="#/manga/${m.id}"><span class="bg" aria-hidden="true">${cover(m, { print: false, lazy: false })}</span>
+    <span class="poster" aria-hidden="true">${cover(m, { print: false, lazy: false })}</span>
+    <span class="info"><h1>${m.title}</h1><span class="meta">${(m.genres || []).slice(0, 2).join(' · ')}</span><span class="meta">${+m.rating > 0 ? '★ ' + numStr(+m.rating) + ' · ' : ''}${m.chapters || 0} فصل</span><span class="go">اقرأ الآن</span></span></a>`;
+}
+function sliderInit(sl) {
+  const track = $('.track', sl), slides = $$('.slide', track), dots = $$('[data-slide]', sl); if (slides.length < 2) return;
+  let cur = 0, held = 0, raf = 0;
+  const offset = el => { const t = track.getBoundingClientRect(), r = el.getBoundingClientRect(); return (r.left + r.width / 2) - (t.left + t.width / 2); };
+  const to = i => { cur = (i + slides.length) % slides.length; track.scrollBy({ left: offset(slides[cur]), behavior: 'smooth' }); };
+  const mark = () => { raf = 0; let best = 0, d = Infinity; slides.forEach((s, i) => { const x = Math.abs(offset(s)); if (x < d) { d = x; best = i; } }); cur = best; dots.forEach((b, i) => { if (i === best) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); }); };
+  track.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(mark); }, { passive: true });
+  ['pointerdown', 'touchstart', 'wheel'].forEach(e => track.addEventListener(e, () => { held = Date.now(); }, { passive: true }));
+  dots.forEach(b => b.addEventListener('click', () => { held = Date.now(); to(+b.dataset.slide); }));
+  clearInterval(featTimer);
+  featTimer = setInterval(() => { if (!document.hidden && Date.now() - held > 8000 && sl.getBoundingClientRect().bottom > 80 && !matchMedia('(prefers-reduced-motion: reduce)').matches) to(cur + 1); }, 5500);
+  onCleanup(() => clearInterval(featTimer));
 }
 FORM.homesearch = (f, v) => go('#/browse' + qs({ q: v.q }));
 
@@ -65,7 +79,7 @@ const SORTS = { updated: 'الأحدث تحديثاً', new: 'الأحدث إض�
 route('/browse', async ctx => {
   const q = ctx.q; const genres = (q.g || '').split(',').filter(Boolean);
   const page = Math.max(1, +q.page || 1);
-  const args = { p_q: q.q || '', p_genres: genres, p_status: q.s || null, p_lang: q.l || null, p_min_chapters: +q.c || 0, p_min_rating: +q.r || 0, p_sort: q.sort || 'updated', p_page: page, p_per: 24 };
+  const args = browseArgs(q);
   ctx.title('تصفح');
   const frame = (inner) => H`<div class="page"><div class="wrap"><h1>تصفح المانجا</h1>
     <form class="col" data-form="browse" role="search" style="margin:14px 0">
@@ -81,14 +95,17 @@ route('/browse', async ctx => {
           <div class="field grow" style="min-width:140px"><label for="bo">الترتيب</label><select id="bo" name="sort">${Object.entries(SORTS).map(([k, v]) => H`<option value="${k}" ${(q.sort || 'updated') === k ? 'selected' : ''}>${v}</option>`)}</select></div>
         </div><div class="row"><button class="btn primary" type="submit">تطبيق</button><a class="btn ghost" href="#/browse">مسح الكل</a></div></div></details>
     </form><div id="br-res">${inner}</div></div></div>`;
-  if (!ctx.show(frame(spinner()))) return;
-  const d = await rpc('search_manga', args);
+  if (!ctx.soft && !ctx.show(frame(spinner()))) return;
+  const d = await load(ctx, 'search_manga', args);
   if (!ctx.live()) return;
-  const res = $('#br-res');
-  res.innerHTML = d.items.length ? H`<p class="muted small" style="margin-bottom:12px">${d.total} نتيجة</p><div class="grid">${d.items.map(mcard)}</div>${pager(page, d.total, d.per || 24, 'brPage')}`
+  const results = d.items.length ? H`<p class="muted small" style="margin-bottom:12px">${d.total} نتيجة</p><div class="grid">${d.items.map(mcard)}</div>${pager(page, d.total, d.per || 24, 'brPage')}`
     : empty('لا توجد نتائج', 'جرّب كلمات أخرى أو خفّف التصفية.', H`<a class="btn" href="#/browse">مسح البحث</a>`);
+  if (ctx.soft) ctx.show(frame(results)); else $('#br-res').innerHTML = results;
   $$('label.chip input[name=g]').forEach(i => i.addEventListener('change', () => i.parentElement.classList.toggle('on', i.checked)));
 });
+function browseArgs(q) {
+  return { p_q: q.q || '', p_genres: (q.g || '').split(',').filter(Boolean), p_status: q.s || null, p_lang: q.l || null, p_min_chapters: +q.c || 0, p_min_rating: +q.r || 0, p_sort: q.sort || 'updated', p_page: Math.max(1, +q.page || 1), p_per: 24 };
+}
 FORM.browse = (f, v) => {
   const g = $$('input[name=g]:checked', f).map(i => i.value);
   go('#/browse' + qs({ q: v.q, g, s: v.s, l: v.l, r: v.r, c: v.c, sort: v.sort && v.sort !== 'updated' ? v.sort : '' }));
@@ -98,7 +115,7 @@ ACT.brPage = el => { const { q } = parseHash(); q.page = el.dataset.page; go('#/
 // ---------- صفحة المانجا ----------
 route('/manga/:id', async ctx => {
   if (!UUID_RE.test(ctx.params.id)) throw mkErr('رابط غير صالح.', 'BAD_ID');
-  const d = await rpc('get_manga', { p_id: ctx.params.id });
+  const d = await load(ctx, 'get_manga', { p_id: ctx.params.id });
   if (!d) { ctx.title('غير موجودة'); return ctx.show(H`<div class="page"><div class="wrap">${empty('المانجا غير متاحة', 'قد تكون غير منشورة أو أُزيلت.', H`<a class="btn primary" href="#/browse">تصفح الأعمال</a>`)}</div></div>`); }
   if (d.locked) { ctx.title('محتوى مقيّد'); return ctx.show(lockScreen(d.need, '#/browse')); }
   paintManga(ctx, d);
@@ -219,7 +236,7 @@ ACT.cmUnhide = async el => { const box = cmBox(el); await rpc('comment_unhide', 
 
 // ---------- صفحة الناشر العامة ----------
 route('/publisher/:ref', async ctx => {
-  const d = await rpc('get_publisher', { p_ref: ctx.params.ref });
+  const d = await load(ctx, 'get_publisher', { p_ref: ctx.params.ref });
   if (!d) return ctx.show(H`<div class="page"><div class="wrap">${empty('الناشر غير موجود', 'تأكد من الرابط.', H`<a class="btn primary" href="#/">الرئيسية</a>`)}</div></div>`);
   ctx.title(d.team || d.name);
   const s = d.stats || {};
@@ -236,7 +253,7 @@ ACT.follow = async el => { const r = await rpc('follow_toggle', { p_user: el.dat
 
 // ---------- ملف عضو ----------
 route('/user/:ref', async ctx => {
-  const d = await rpc('get_profile', { p_ref: ctx.params.ref });
+  const d = await load(ctx, 'get_profile', { p_ref: ctx.params.ref });
   if (!d) return ctx.show(H`<div class="page"><div class="wrap">${empty('العضو غير موجود', '', H`<a class="btn primary" href="#/">الرئيسية</a>`)}</div></div>`);
   ctx.title(d.name); const s = d.stats;
   ctx.show(H`<div class="page"><div class="wrap">

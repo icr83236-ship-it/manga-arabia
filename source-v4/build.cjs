@@ -22,7 +22,7 @@ const csp = ["default-src 'none'", `script-src ${h(early)} ${h(js)}`, "style-src
   `img-src 'self' data: blob: https:${origin ? ' ' + origin : ''}`, `media-src 'self' blob:${origin ? ' ' + origin : ''}`, `connect-src ${conn || "'none'"}`, "base-uri 'none'", "object-src 'none'", "form-action 'none'"].join('; ');
 let html = fs.readFileSync(path.join(root, 'src/shell.html'), 'utf8');
 // ملاحظة: نستعمل دوال في replace حتى لا تُفسَّر الرموز $ داخل الشيفرة
-html = html.replace('__CSP__', () => csp).replace('__CSS__', () => css).replace('__EARLY__', () => early).replace('__JS__', () => js);
+html = html.replace('__PRECONNECT__', () => origin ? `<link rel="preconnect" href="${origin}" crossorigin>\n` : '').replace('__CSP__', () => csp).replace('__CSS__', () => css).replace('__EARLY__', () => early).replace('__JS__', () => js);
 fs.mkdirSync(path.dirname(out), { recursive: true });
 fs.writeFileSync(out, html);
 fs.writeFileSync(path.join(path.dirname(out), '.app.js'), js);

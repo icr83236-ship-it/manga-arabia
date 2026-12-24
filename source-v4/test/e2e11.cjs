@@ -48,7 +48,7 @@ const log = s => console.log('\n# ' + s);
   // ملف ليس صورة
   const bad = path.join('/tmp', 'not_image.txt'); fs.writeFileSync(bad, 'hello'); await rd1.setInputFiles('#avf', bad); ok(await toastHas(rd1, 'ليس صورة'), 'ملف غير صورة يُرفض برسالة واضحة'); ok(await rd1.locator('.modal').count() === 0, 'دون فتح نافذة القص');
   // لمس حقيقي: تحريك بإصبع (CDP)
-  await rd1.setInputFiles('#avf', IMG('cover1.jpg')); await rd1.waitForSelector('#cvp');
+  await rd1.setInputFiles('#avf', IMG('cover1.jpg')); await rd1.waitForSelector('#cvp'); await rd1.waitForTimeout(600); // حتى تنتهي حركة ظهور النافذة
   await rd1.evaluate(() => { const z = document.querySelector('#cz'); z.value = '2.5'; z.dispatchEvent(new Event('input', { bubbles: true })); });
   const b2 = await rd1.locator('#cvp').boundingBox(); const cdp = await c1.newCDPSession(rd1);
   const tp = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
