@@ -11,7 +11,7 @@ if (key && !/^[A-Za-z0-9._\-]+$/.test(key)) throw new Error('bad key');
 if (key && /^sb_secret_/.test(key)) throw new Error('هذا مفتاح سرّي (secret)! لا يوضع في الموقع أبداً. استعمل المفتاح العام فقط: «Publishable key» أو «anon public».');
 if (key && /service_role/.test(Buffer.from(key.split('.')[1] || '', 'base64').toString('utf8'))) throw new Error('هذا مفتاح service_role! لا يوضع في الموقع أبداً. استخدم anon public.');
 let origin = ''; try { origin = url ? new URL(url).origin : ''; } catch { throw new Error('bad url'); }
-const css = ['src/app.css', 'src/skins.css'].map(f => fs.readFileSync(path.join(root, f), 'utf8')).join('\n');
+const css = ['src/app.css', 'src/skins.css', 'src/fx.css'].map(f => fs.readFileSync(path.join(root, f), 'utf8')).join('\n');
 const files = fs.readdirSync(path.join(root, 'src/js')).filter(f => f.endsWith('.js')).sort();
 const js = '(function(){\n"use strict";\n' + files.map(f => '// ---- ' + f + '\n' + fs.readFileSync(path.join(root, 'src/js', f), 'utf8')).join('\n') + '\n})();\n';
 const early = 'window.MW_CONFIG=' + JSON.stringify({ url, key }).replace(/</g, '\\u003c') + ';try{var t=localStorage.getItem("mw_theme");if(t!=="light"&&t!=="dark")t="dark";document.documentElement.setAttribute("data-theme",t)}catch(e){}';
