@@ -10,7 +10,7 @@
     let svg = null;
     const mapUrl = (w, h) => {
       const c = document.createElement('canvas'); c.width = w; c.height = h;
-      const g = c.getContext('2d'), img = g.createImageData(w, h), r = Math.min(w, h) / 2, band = Math.min(26, r);
+      const g = c.getContext('2d'), img = g.createImageData(w, h), r = Math.min(w, h) / 2, band = Math.min(18, r * .6);
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
         const cx = Math.min(Math.max(x + .5, r), w - r), cy = Math.min(Math.max(y + .5, r), h - r);
         const dx = x + .5 - cx, dy = y + .5 - cy, d = Math.hypot(dx, dy);
@@ -24,7 +24,7 @@
       if (!svg) { svg = document.createElementNS(NS, 'svg'); svg.setAttribute('width', '0'); svg.setAttribute('height', '0'); svg.style.position = 'absolute'; document.body.appendChild(svg); }
       const f = document.createElementNS(NS, 'filter');
       for (const [k, v] of Object.entries({ id, x: 0, y: 0, width: w, height: h, filterUnits: 'userSpaceOnUse', 'color-interpolation-filters': 'sRGB' })) f.setAttribute(k, v);
-      f.innerHTML = `<feImage href="${mapUrl(w, h)}" x="0" y="0" width="${w}" height="${h}" result="m" preserveAspectRatio="none"/><feDisplacementMap in="SourceGraphic" in2="m" scale="60" xChannelSelector="R" yChannelSelector="G"/>`;
+      f.innerHTML = `<feImage href="${mapUrl(w, h)}" x="0" y="0" width="${w}" height="${h}" result="m" preserveAspectRatio="none"/><feDisplacementMap in="SourceGraphic" in2="m" scale="40" xChannelSelector="R" yChannelSelector="G"/>`;
       svg.appendChild(f); made.set(id, 1); if (made.size > 40) { const old = made.keys().next().value; made.delete(old); const n = document.getElementById(old); if (n) n.remove(); }
       return id;
     };
