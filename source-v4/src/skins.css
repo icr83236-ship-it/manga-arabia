@@ -309,7 +309,7 @@
   :root[data-os=huawei] body .bottom a[aria-current]::before{background:radial-gradient(closest-side,color-mix(in srgb,var(--pink) 48%,transparent),transparent);top:2px;bottom:2px;inset-inline:0}
 }
 /* الضوء يتبع الإصبع */
-:root[data-os=huawei] :is(.btn,.bottom,.chip).lit,:root[data-os=xiaomi] :is(.btn,.bottom,.chip).lit,:root[data-os=ios] :is(.btn,.chip).lit{background-image:radial-gradient(110px circle at var(--tx) var(--ty),rgba(255,255,255,.3),transparent 70%)}
+:root[data-os=huawei] :is(.btn,.bottom,.chip).lit,:root[data-os=xiaomi] :is(.btn,.bottom,.chip).lit{background-image:radial-gradient(110px circle at var(--tx) var(--ty),rgba(255,255,255,.3),transparent 70%)}
 @media(max-width:600px){
   :root[data-os=huawei] .modal-bg{padding:0 12px calc(12px + env(safe-area-inset-bottom))}
   :root[data-os=huawei] .modal{border-radius:30px;padding-bottom:20px;background:var(--glass);-webkit-backdrop-filter:blur(34px) saturate(170%);backdrop-filter:blur(34px) saturate(170%)}

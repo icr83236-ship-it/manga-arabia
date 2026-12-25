@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-jK55fgDBGB1NU/CbQOQ0sxfCMbRbllAwK5XBgb8mZbc=' 'sha256-k42S/uuOXOp62li6ci1YUHGppflTaxBic2E8jLluDqA='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https: https://qdtibsevlttwwbqyuqia.supabase.co; media-src 'self' blob: https://qdtibsevlttwwbqyuqia.supabase.co; connect-src https://qdtibsevlttwwbqyuqia.supabase.co; base-uri 'none'; object-src 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-jK55fgDBGB1NU/CbQOQ0sxfCMbRbllAwK5XBgb8mZbc=' 'sha256-brnhh6CuWBYK41LZYdE2/pP6Opu6ivFYSDFQ11WsvTs='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https: https://qdtibsevlttwwbqyuqia.supabase.co; media-src 'self' blob: https://qdtibsevlttwwbqyuqia.supabase.co; connect-src https://qdtibsevlttwwbqyuqia.supabase.co; base-uri 'none'; object-src 'none'; form-action 'none'">
 <meta name="theme-color" content="#0d1230">
 <meta name="color-scheme" content="dark light">
 <meta name="referrer" content="strict-origin-when-cross-origin">
@@ -942,7 +942,7 @@ html.soft #view *{animation:none!important}
   :root[data-os=huawei] body .bottom a[aria-current]::before{background:radial-gradient(closest-side,color-mix(in srgb,var(--pink) 48%,transparent),transparent);top:2px;bottom:2px;inset-inline:0}
 }
 /* الضوء يتبع الإصبع */
-:root[data-os=huawei] :is(.btn,.bottom,.chip).lit,:root[data-os=xiaomi] :is(.btn,.bottom,.chip).lit,:root[data-os=ios] :is(.btn,.chip).lit{background-image:radial-gradient(110px circle at var(--tx) var(--ty),rgba(255,255,255,.3),transparent 70%)}
+:root[data-os=huawei] :is(.btn,.bottom,.chip).lit,:root[data-os=xiaomi] :is(.btn,.bottom,.chip).lit{background-image:radial-gradient(110px circle at var(--tx) var(--ty),rgba(255,255,255,.3),transparent 70%)}
 @media(max-width:600px){
   :root[data-os=huawei] .modal-bg{padding:0 12px calc(12px + env(safe-area-inset-bottom))}
   :root[data-os=huawei] .modal{border-radius:30px;padding-bottom:20px;background:var(--glass);-webkit-backdrop-filter:blur(34px) saturate(170%);backdrop-filter:blur(34px) saturate(170%)}
@@ -1025,24 +1025,18 @@ body.reading .rd-cm textarea,body.reading .rd-cm select{background-color:var(--s
   :root[data-os=vivo]{--in:in-grow .42s cubic-bezier(.3,1.3,.5,1);--pop:pop-spin .55s ease}
   :root[data-os=huawei]{--in:in-depth .55s cubic-bezier(.2,.8,.2,1);--pop:pop-glow .7s ease}
   :root[data-os=material]{--in:in-md .4s cubic-bezier(.2,0,0,1);--pop:pop-s .45s cubic-bezier(.2,0,0,1)}
-  html:not(.soft) #view>.page{animation:var(--in) backwards}
-  html:not(.soft) #view .ugrid>*,html:not(.soft) #view .ch-list>*,html:not(.soft) #view .q-item,html:not(.soft) #view .dm-row,html:not(.soft) #view .quick>*{animation:var(--in) backwards}
-  html:not(.soft) #view :is(.ugrid,.ch-list,.quick)>:nth-child(2),html:not(.soft) #view :is(.q-item,.dm-row):nth-child(2){animation-delay:.05s}
-  html:not(.soft) #view :is(.ugrid,.ch-list,.quick)>:nth-child(3),html:not(.soft) #view :is(.q-item,.dm-row):nth-child(3){animation-delay:.1s}
-  html:not(.soft) #view :is(.ugrid,.ch-list,.quick)>:nth-child(4),html:not(.soft) #view :is(.q-item,.dm-row):nth-child(4){animation-delay:.15s}
-  html:not(.soft) #view :is(.ugrid,.ch-list,.quick)>:nth-child(n+5),html:not(.soft) #view :is(.q-item,.dm-row):nth-child(n+5){animation-delay:.2s}
+  html:not(.soft) #view>.page:not(.sk-page){animation:var(--in) backwards}
   .bottom a[aria-current] .ic,.top nav a[aria-current] .ic{animation:var(--pop)}
-  .modal{animation:var(--in)}
   .ucard,.mcard,.ch-list a,.q-item,.dm-row,.chip,.icon-btn{transition:transform .3s cubic-bezier(.34,1.56,.64,1),background-color .2s}
   :is(.ucard,.mcard,.ch-list a,.q-item,.dm-row,.chip,.icon-btn):active{transform:scale(.95)}
 }
 @keyframes in-fade{from{opacity:0}}
-@keyframes in-ios{from{opacity:0;translate:-34px 0}}
+@keyframes in-ios{from{opacity:0;translate:-24px 0}}
 @keyframes in-rise{from{opacity:0;translate:0 46px}}
 @keyframes in-zoom{from{opacity:0;scale:.88}}
-@keyframes in-up{from{opacity:0;translate:0 80px;scale:.96}}
+@keyframes in-up{from{opacity:0;translate:0 48px;scale:.98}}
 @keyframes in-grow{from{opacity:0;scale:.93;translate:0 18px}}
-@keyframes in-depth{from{opacity:0;scale:1.06;filter:blur(8px)}}
+@keyframes in-depth{from{opacity:0;scale:.965}}
 @keyframes in-md{from{opacity:0;translate:0 14px;scale:.98}}
 @keyframes pop-s{40%{scale:1.22}}
 @keyframes pop-squish{30%{scale:1.25 .8}60%{scale:.9 1.12}}
@@ -1061,15 +1055,6 @@ body.reading .rd-cm textarea,body.reading .rd-cm select{background-color:var(--s
   :root[data-os=samsung] body .bottom a[aria-current]::before{display:none}
   :root:is([data-os=samsung],[data-os=xiaomi]) body .bottom a[aria-current] .ic{fill:color-mix(in srgb,var(--pink) 55%,transparent)}
 }
-
-/* ---- زجاج سائل بانكسار حقيقي (متصفحات كروم فقط) ---- */
-:root.lg-real[data-os=ios]{--lg-bg:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.01) 45%,rgba(255,255,255,.07)),rgba(28,28,34,.32)}
-:root.lg-real[data-os=ios][data-theme=light]{--lg-bg:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,.12) 45%,rgba(255,255,255,.4))}
-/* حافة زجاجية بلمعة ملوّنة (كل المتصفحات) */
-:root[data-os=ios] .bottom .cap::after,:root[data-os=ios] .bottom .b-search::after{content:"";position:absolute;inset:0;border-radius:999px;padding:1.5px;pointer-events:none;background:conic-gradient(from 200deg,rgba(255,255,255,.75),rgba(120,200,255,.25),rgba(255,255,255,.08),rgba(255,140,200,.35),rgba(255,255,255,.7),rgba(255,255,255,.08),rgba(255,255,255,.75));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
-@media(min-width:768px){:root[data-os=ios] .bottom .cap::after,:root[data-os=ios] .bottom .b-search::after{display:none}}
-/* أشرطة القارئ فوق صفحات بيضاء: صبغة أغمق حتى يبقى النص مقروءاً */
-:root:root[data-os] body.reading .rd-bar,:root:root[data-os] body.reading .rd-foot,:root:root[data-os] body.reading .rd-fabs button:not(.on){background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.03)),rgba(20,20,26,.68);color:#fff}
 
 /* ---- المحادثة: رأس وحقل كتابة عائمان بستايل النظام ---- */
 :root[data-os]:not([data-os=classic]) .dm-wrap{border:0;background:radial-gradient(70% 30% at 100% 0%,color-mix(in srgb,var(--pink) 14%,transparent),transparent),radial-gradient(70% 34% at 0% 100%,color-mix(in srgb,var(--blue) 14%,transparent),transparent),var(--bg)}
@@ -1091,9 +1076,46 @@ body.reading .rd-cm textarea,body.reading .rd-cm select{background-color:var(--s
 :root[data-os=xiaomi] .cm{box-shadow:var(--soft-edge)}
 :root[data-os=ios] .cm{border-radius:22px}
 @media(prefers-reduced-motion:no-preference){
-  .dm-m:last-child .dm-b{animation:in-up .35s cubic-bezier(.3,1.4,.5,1)}
-  html:not(.soft) .cm{animation:in-md .35s ease backwards}
 }
+
+/* ============ زجاج آيفون وآيباد: صافٍ مثل قطرة الماء — بلا تغبيش ولا لمعات، والانكسار على الحواف فقط ============ */
+/* سفاري لا يدعم الانكسار، فتبقى صبغة مسطّحة حتى يبقى النص مقروءاً */
+:root:root:root[data-os=ios]{--gf:none;--lg-bg:linear-gradient(rgba(30,30,36,.74),rgba(30,30,36,.74));--lg-edge:inset 0 0 0 .5px rgba(255,255,255,.14),0 8px 22px rgba(0,0,0,.34)}
+:root:root:root[data-os=ios][data-theme=light]{--lg-bg:linear-gradient(rgba(255,255,255,.8),rgba(255,255,255,.8));--lg-edge:inset 0 0 0 .5px rgba(0,0,0,.09),0 8px 22px rgba(30,30,70,.14)}
+:root:root:root.lg-real[data-os=ios]{--lg-bg:linear-gradient(rgba(20,20,26,.16),rgba(20,20,26,.16))}
+:root:root:root.lg-real[data-os=ios][data-theme=light]{--lg-bg:linear-gradient(rgba(255,255,255,.2),rgba(255,255,255,.2))}
+:root:root[data-os=ios] body .bottom .cap::after,:root:root[data-os=ios] body .bottom .b-search::after{display:none}
+:root:root[data-os=ios] body .bottom .lens{background:rgba(255,255,255,.14);box-shadow:none}
+:root:root[data-os=ios][data-theme=light] body .bottom .lens{background:rgba(90,90,110,.14)}
+:root:root[data-os=ios] body .bottom .ic{filter:drop-shadow(0 1px 2px rgba(0,0,0,.55))}
+:root:root[data-os=ios] body .bottom a{text-shadow:0 1px 3px rgba(0,0,0,.7)}
+:root:root[data-os=ios][data-theme=light] body .bottom a{text-shadow:0 1px 3px rgba(255,255,255,.8)}
+:root:root[data-os=ios][data-theme=light] body .bottom .ic{filter:drop-shadow(0 1px 2px rgba(255,255,255,.8))}
+:root:root[data-os=ios] .top::before{-webkit-backdrop-filter:none;backdrop-filter:none;-webkit-mask-image:none;mask-image:none;background:linear-gradient(to bottom,var(--bg) 30%,transparent)}
+:root:root[data-os=ios] :is(.btn,.chip,.slide,.tabs,.rtabs,.sw){box-shadow:none}
+:root:root[data-os=ios] :is(.btn.primary,.slide .go,.quick .chip:first-child){box-shadow:0 6px 16px color-mix(in srgb,var(--pink) 32%,transparent)}
+:root:root[data-os=ios] :is(.tabs [aria-selected=true],.rtabs a.on){box-shadow:none}
+:root:root[data-os=ios] .chbadge:not(.fresh){background:rgba(20,20,24,.72);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}
+:root:root[data-os=ios] .toast:not(.bad):not(.ok){background:var(--surface2);box-shadow:var(--shadow)}
+:root:root[data-os=ios] .modal{background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}
+:root:root[data-os=ios] .modal-bg{-webkit-backdrop-filter:none;backdrop-filter:none}
+:root:root:root[data-os=ios] body.reading .rd-bar,:root:root:root[data-os=ios] body.reading .rd-foot,:root:root:root[data-os=ios] body.reading .rd-fabs button:not(.on){background:rgba(20,20,26,.72);box-shadow:var(--lg-edge);border:0;-webkit-backdrop-filter:none;backdrop-filter:none}
+@media(min-width:768px){:root:root[data-os=ios] body .top{background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}}
+
+/* حركة دخول الصفحة لا تسبب تمريراً جانبياً */
+#view{overflow-x:clip}
+
+/* ============ الشريط العلوي جزء من الصفحة: بلا خلفية ولا طبقة منفصلة، ويصعد مع المحتوى ============ */
+:root:root:root:not([data-os=ios]) body .top{position:relative;background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+:root:root:root:not([data-os=ios]) body .netbar{top:0}
+@media(max-width:767px){
+  :root:root:root[data-os=ios] body .top{position:relative;background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+  :root:root:root[data-os=ios] body .netbar{top:0}
+}
+:root:root:root body .top::before{display:none}
+/* صفوف التمرير الجانبي: مكان كافٍ لظل الأزرار والبطاقات حتى لا يبدو مقطوعاً */
+.quick{padding:6px 14px 22px;margin-top:8px;margin-bottom:-14px}
+.slider .track{padding-block:4px 28px;margin-bottom:-18px}
 </style>
 </head>
 <body>
@@ -1268,7 +1290,10 @@ async function authToken() {
 async function rpc(fn, args = {}, opt = {}) {
   const write = !READ_RE.test(fn) && !IGNORE_RE.test(fn);
   if (write) onWrite(fn);
-  try { return await rpcSend(fn, args, opt); } finally { if (write) onWrite(fn); }
+  // «تعليم كمقروء» لا يمسح كل المحفوظ، بل قائمة الإشعارات فقط حتى لا تظهر النسخة القديمة
+  const dropNotifs = () => { if (fn === 'notif_read') memo.forEach((e, k) => { if (k.includes('|notif_list|')) memo.delete(k); }); };
+  dropNotifs();
+  try { return await rpcSend(fn, args, opt); } finally { if (write) onWrite(fn); dropNotifs(); }
 }
 async function rpcSend(fn, args, opt) {
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -1650,7 +1675,8 @@ async function render(soft) {
 // إعادة رسم هادئة بعد وصول بيانات أحدث: لا تقاطع من يكتب أو يختار، ولا تغيّر مكان التمرير
 function softRender(tok) {
   if (tok !== navTok || modalEl) return;
-  const v = $('#view'), a = document.activeElement;
+  const v = $('#view'), a = document.activeElement, pg = v.firstElementChild;
+  if (pg && pg.getAnimations && pg.getAnimations().some(x => x.playState === 'running')) return setTimeout(() => softRender(tok), 250);
   if (a && v.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
   const dirty = el => el.tagName === 'SELECT' ? ([...el.options].some(o => o.defaultSelected) ? !!el.selectedOptions[0] && !el.selectedOptions[0].defaultSelected : el.selectedIndex > 0) : el.type === 'checkbox' || el.type === 'radio' ? el.checked !== el.defaultChecked : el.value !== el.defaultValue;
   if ($$('textarea,select,input:not([type=range]):not([type=file])', v).some(dirty) || $('details[open]', v)) return;
@@ -1721,7 +1747,7 @@ function skinAuto() {
   return detectSkin(navigator.userAgent, '', navigator.platform, navigator.maxTouchPoints || 0);
 }
 const THEME_BAR = {
-  classic: ['#0d1230', '#eef0f7'], ios: ['#000000', '#f2f2f7'], samsung: ['#000000', '#f2f2f4'], xiaomi: ['#000000', '#f7f7f7'],
+  classic: ['#0d1230', '#eef0f7'], ios: ['#000000', '#f2f2f7'], samsung: ['#000000', '#f2f2f4'], xiaomi: ['#07070a', '#eef0f6'],
   oppo: ['#08090b', '#f4f5f7'], vivo: ['#0a0b10', '#f3f4f8'], huawei: ['#000000', '#f1f3f5'], material: ['#161215', '#fff7f9']
 };
 function themeBar() {
@@ -4616,7 +4642,7 @@ async function qkCover(mangaId, g) {
     let svg = null;
     const mapUrl = (w, h) => {
       const c = document.createElement('canvas'); c.width = w; c.height = h;
-      const g = c.getContext('2d'), img = g.createImageData(w, h), r = Math.min(w, h) / 2, band = Math.min(22, r);
+      const g = c.getContext('2d'), img = g.createImageData(w, h), r = Math.min(w, h) / 2, band = Math.min(26, r);
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
         const cx = Math.min(Math.max(x + .5, r), w - r), cy = Math.min(Math.max(y + .5, r), h - r);
         const dx = x + .5 - cx, dy = y + .5 - cy, d = Math.hypot(dx, dy);
@@ -4630,7 +4656,7 @@ async function qkCover(mangaId, g) {
       if (!svg) { svg = document.createElementNS(NS, 'svg'); svg.setAttribute('width', '0'); svg.setAttribute('height', '0'); svg.style.position = 'absolute'; document.body.appendChild(svg); }
       const f = document.createElementNS(NS, 'filter');
       for (const [k, v] of Object.entries({ id, x: 0, y: 0, width: w, height: h, filterUnits: 'userSpaceOnUse', 'color-interpolation-filters': 'sRGB' })) f.setAttribute(k, v);
-      f.innerHTML = `<feImage href="${mapUrl(w, h)}" x="0" y="0" width="${w}" height="${h}" result="m" preserveAspectRatio="none"/><feDisplacementMap in="SourceGraphic" in2="m" scale="38" xChannelSelector="R" yChannelSelector="G"/>`;
+      f.innerHTML = `<feImage href="${mapUrl(w, h)}" x="0" y="0" width="${w}" height="${h}" result="m" preserveAspectRatio="none"/><feDisplacementMap in="SourceGraphic" in2="m" scale="60" xChannelSelector="R" yChannelSelector="G"/>`;
       svg.appendChild(f); made.set(id, 1); if (made.size > 40) { const old = made.keys().next().value; made.delete(old); const n = document.getElementById(old); if (n) n.remove(); }
       return id;
     };
@@ -4640,7 +4666,7 @@ async function qkCover(mangaId, g) {
       const on = root.dataset.os === 'ios' && !document.body.classList.contains('reading'); root.classList.toggle('lg-real', on);
       document.querySelectorAll(SEL).forEach(el => {
         const w = el.offsetWidth, h = el.offsetHeight;
-        if (on && w > 20 && h > 20 && w < 1000) el.style.setProperty('--gf', `url(#${filterFor(w, h)}) blur(1.5px) saturate(190%) brightness(1.08)`);
+        if (on && w > 20 && h > 20 && w < 1000) el.style.setProperty('--gf', `url(#${filterFor(w, h)})`);
         else el.style.removeProperty('--gf');
       });
     };
@@ -4661,10 +4687,10 @@ async function qkCover(mangaId, g) {
     if (!['material', 'samsung', 'xiaomi', 'oppo'].includes(root.dataset.os)) return;
     const el = e.target.closest && e.target.closest('.btn,.chip,.q-item,.dm-row,.ch-list a'); if (!el) return;
     const r = el.getBoundingClientRect(), s = Math.max(r.width, r.height) * 2, i = document.createElement('i');
-    if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
+    const prev = el.style.cssText; if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
     el.style.overflow = 'hidden'; i.className = 'ripple';
     i.style.cssText = `width:${s}px;height:${s}px;left:${e.clientX - r.left - s / 2}px;top:${e.clientY - r.top - s / 2}px`;
-    el.appendChild(i); setTimeout(() => i.remove(), 600);
+    el.appendChild(i); setTimeout(() => { i.remove(); if (!el.querySelector('.ripple')) el.style.cssText = prev; }, 600);
   }, { passive: true });
 
   // ---------- القارئ: شريط التقدم، تمرير تلقائي، مشاركة، ونقرتان للمفضلة ----------

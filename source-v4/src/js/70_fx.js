@@ -10,7 +10,7 @@
     let svg = null;
     const mapUrl = (w, h) => {
       const c = document.createElement('canvas'); c.width = w; c.height = h;
-      const g = c.getContext('2d'), img = g.createImageData(w, h), r = Math.min(w, h) / 2, band = Math.min(22, r);
+      const g = c.getContext('2d'), img = g.createImageData(w, h), r = Math.min(w, h) / 2, band = Math.min(26, r);
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
         const cx = Math.min(Math.max(x + .5, r), w - r), cy = Math.min(Math.max(y + .5, r), h - r);
         const dx = x + .5 - cx, dy = y + .5 - cy, d = Math.hypot(dx, dy);
@@ -24,7 +24,7 @@
       if (!svg) { svg = document.createElementNS(NS, 'svg'); svg.setAttribute('width', '0'); svg.setAttribute('height', '0'); svg.style.position = 'absolute'; document.body.appendChild(svg); }
       const f = document.createElementNS(NS, 'filter');
       for (const [k, v] of Object.entries({ id, x: 0, y: 0, width: w, height: h, filterUnits: 'userSpaceOnUse', 'color-interpolation-filters': 'sRGB' })) f.setAttribute(k, v);
-      f.innerHTML = `<feImage href="${mapUrl(w, h)}" x="0" y="0" width="${w}" height="${h}" result="m" preserveAspectRatio="none"/><feDisplacementMap in="SourceGraphic" in2="m" scale="38" xChannelSelector="R" yChannelSelector="G"/>`;
+      f.innerHTML = `<feImage href="${mapUrl(w, h)}" x="0" y="0" width="${w}" height="${h}" result="m" preserveAspectRatio="none"/><feDisplacementMap in="SourceGraphic" in2="m" scale="60" xChannelSelector="R" yChannelSelector="G"/>`;
       svg.appendChild(f); made.set(id, 1); if (made.size > 40) { const old = made.keys().next().value; made.delete(old); const n = document.getElementById(old); if (n) n.remove(); }
       return id;
     };
@@ -34,7 +34,7 @@
       const on = root.dataset.os === 'ios' && !document.body.classList.contains('reading'); root.classList.toggle('lg-real', on);
       document.querySelectorAll(SEL).forEach(el => {
         const w = el.offsetWidth, h = el.offsetHeight;
-        if (on && w > 20 && h > 20 && w < 1000) el.style.setProperty('--gf', `url(#${filterFor(w, h)}) blur(1.5px) saturate(190%) brightness(1.08)`);
+        if (on && w > 20 && h > 20 && w < 1000) el.style.setProperty('--gf', `url(#${filterFor(w, h)})`);
         else el.style.removeProperty('--gf');
       });
     };
@@ -55,10 +55,10 @@
     if (!['material', 'samsung', 'xiaomi', 'oppo'].includes(root.dataset.os)) return;
     const el = e.target.closest && e.target.closest('.btn,.chip,.q-item,.dm-row,.ch-list a'); if (!el) return;
     const r = el.getBoundingClientRect(), s = Math.max(r.width, r.height) * 2, i = document.createElement('i');
-    if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
+    const prev = el.style.cssText; if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
     el.style.overflow = 'hidden'; i.className = 'ripple';
     i.style.cssText = `width:${s}px;height:${s}px;left:${e.clientX - r.left - s / 2}px;top:${e.clientY - r.top - s / 2}px`;
-    el.appendChild(i); setTimeout(() => i.remove(), 600);
+    el.appendChild(i); setTimeout(() => { i.remove(); if (!el.querySelector('.ripple')) el.style.cssText = prev; }, 600);
   }, { passive: true });
 
   // ---------- القارئ: شريط التقدم، تمرير تلقائي، مشاركة، ونقرتان للمفضلة ----------

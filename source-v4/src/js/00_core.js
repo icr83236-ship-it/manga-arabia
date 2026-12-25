@@ -158,7 +158,10 @@ async function authToken() {
 async function rpc(fn, args = {}, opt = {}) {
   const write = !READ_RE.test(fn) && !IGNORE_RE.test(fn);
   if (write) onWrite(fn);
-  try { return await rpcSend(fn, args, opt); } finally { if (write) onWrite(fn); }
+  // «تعليم كمقروء» لا يمسح كل المحفوظ، بل قائمة الإشعارات فقط حتى لا تظهر النسخة القديمة
+  const dropNotifs = () => { if (fn === 'notif_read') memo.forEach((e, k) => { if (k.includes('|notif_list|')) memo.delete(k); }); };
+  dropNotifs();
+  try { return await rpcSend(fn, args, opt); } finally { if (write) onWrite(fn); dropNotifs(); }
 }
 async function rpcSend(fn, args, opt) {
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -540,7 +543,8 @@ async function render(soft) {
 // إعادة رسم هادئة بعد وصول بيانات أحدث: لا تقاطع من يكتب أو يختار، ولا تغيّر مكان التمرير
 function softRender(tok) {
   if (tok !== navTok || modalEl) return;
-  const v = $('#view'), a = document.activeElement;
+  const v = $('#view'), a = document.activeElement, pg = v.firstElementChild;
+  if (pg && pg.getAnimations && pg.getAnimations().some(x => x.playState === 'running')) return setTimeout(() => softRender(tok), 250);
   if (a && v.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
   const dirty = el => el.tagName === 'SELECT' ? ([...el.options].some(o => o.defaultSelected) ? !!el.selectedOptions[0] && !el.selectedOptions[0].defaultSelected : el.selectedIndex > 0) : el.type === 'checkbox' || el.type === 'radio' ? el.checked !== el.defaultChecked : el.value !== el.defaultValue;
   if ($$('textarea,select,input:not([type=range]):not([type=file])', v).some(dirty) || $('details[open]', v)) return;
