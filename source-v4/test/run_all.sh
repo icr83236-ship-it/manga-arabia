@@ -10,7 +10,7 @@ run edge node test/test_edge.cjs
 run edge_signup node test/test_edge_signup.cjs
 bash test/up.sh reset >/dev/null 2>&1
 run static node test/static.cjs
-for i in 1 2 3 4 5 6 7 8 10 11 12 13 15 16 17; do run e2e$i node test/e2e$i.cjs; done
+for i in 1 2 3 4 5 6 7 8 10 11 12 13 15 16 17 18; do run e2e$i node test/e2e$i.cjs; done
 JWT_TTL=30 bash test/up.sh reset >/dev/null 2>&1
 run e2e1_ttl node test/e2e1.cjs
 run e2e9 node test/e2e9.cjs

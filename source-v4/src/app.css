@@ -572,6 +572,16 @@ body.reading .rv{position:fixed;inset:0;z-index:70;background:#05071a;display:fl
 .mcard{position:relative}
 .agebadge{position:absolute;top:8px;inset-inline-end:8px;z-index:4;font-size:.7rem;font-weight:800;padding:1px 7px;border-radius:99px;color:#14081f;background:var(--yellow);direction:ltr}
 .agebadge.a2,.agechip.a2{background:var(--bad);color:#fff}
+/* 4.7: اشتراك Pro */
+.probadge{position:absolute;top:8px;inset-inline-start:8px;z-index:4;display:inline-flex;align-items:center;gap:3px;font-size:.7rem;font-weight:800;padding:2px 8px;border-radius:99px;color:#241600;background:linear-gradient(135deg,#ffe27a,#ffb21f);direction:ltr;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.probadge .ic{width:12px;height:12px}
+.ucard .art .chbadge~.probadge{top:40px}
+.prochip{color:#ffc84a}.prochip .ic{width:14px;height:14px}
+.lk-ic.pro{color:#ffc84a}
+.prohead{display:flex;align-items:center;gap:12px;margin-bottom:14px}.prohead .lk-ic{display:grid;place-items:center}.prohead .ic{width:34px;height:34px}
+.proprice{font-size:1.9rem;font-weight:800;margin:0 0 14px}.proprice span{font-size:1rem;font-weight:500}
+.prohow{white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text;border:1px dashed var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
+.proreq{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
 .agechip{direction:ltr;font-weight:800;background:var(--yellow);color:#14081f;border-color:transparent}
 .lk-in,.lkp .lk-in{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:30px 20px;min-height:220px;color:#c9cffa;background:#10143a}
 .lk-in .ic,.lk-ic .ic{width:34px;height:34px}

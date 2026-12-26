@@ -23,6 +23,7 @@ begin
   begin v_chapter := seg::uuid; exception when others then return false; end;
   select true into ok from public.chapters c join public.mangas m on m.id = c.manga_id
    where c.id = v_chapter and c.status = 'published' and m.status = 'approved' and m.age_rating <= v_lvl
+     and public._pro_ok(m)  -- 4.7: صفحات Pro لا تُقرأ بلا اشتراك حتى لو عُرف مسارها
      -- 4.3: صفحة بفئة عمرية أعلى من فئة القارئ لا تُقرأ حتى لو عُرف مسارها
      and not exists (select 1 from public.chapter_pages cp where cp.chapter_id = c.id and cp.path = p_name and cp.age_rating > v_lvl);
   if ok then return true; end if;

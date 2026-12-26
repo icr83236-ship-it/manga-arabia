@@ -8,6 +8,7 @@ route('/read/:id', async ctx => {
   if (!UUID_RE.test(ctx.params.id)) throw mkErr('رابط غير صالح.', 'BAD_ID');
   const d = await takeFresh('get_chapter', { p_id: ctx.params.id }, 120000);
   if (!d) { ctx.title('غير متاح'); return ctx.show(H`<div class="page"><div class="wrap">${empty('هذا الفصل غير متاح', 'قد يكون غير منشور أو أُزيل.', H`<a class="btn primary" href="#/">الرئيسية</a>`)}</div></div>`); }
+  if (d.locked && d.pro) { ctx.title('مانجا Pro'); return ctx.show(proLock(d)); }
   if (d.locked) { ctx.title('محتوى مقيّد'); return ctx.show(lockScreen(d.need)); }
   const ch = d.chapter, n = d.pages.length;
   if (!n) { ctx.title('بدون صفحات'); return ctx.show(H`<div class="page"><div class="wrap">${empty('هذا الفصل بلا صفحات', '', H`<a class="btn primary" href="#/manga/${d.manga.id}">العودة للمانجا</a>`)}</div></div>`); }

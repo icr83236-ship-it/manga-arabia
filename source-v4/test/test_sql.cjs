@@ -1122,7 +1122,7 @@ svc('ai_record_test', { p_ok: true, p_model: 'gemini-test', p_msg: 'تم' });
 const hl = rpc(OWNER, 'admin_health', {});
 eq([hl.version, hl.ai.on, hl.ai.last_test.ok, hl.ai.last_test.model], ['4.1', true, true, 'gemini-test'], 'لوحة المالك: حالة الفحص وآخر اختبار');
 ok(hl.ai.today.passed > 0 && hl.ai.today.flagged > 0 && hl.ai.open_notes === rpc(REV, 'ai_note_list', {}).open, 'وإحصاءات اليوم');
-eq(rpc(null, 'site_info').version, '4.6', 'نسخة الموقع 4.6');
+eq(rpc(null, 'site_info').version, '4.7', 'نسخة الموقع 4.7');
 eq(rpc(null, 'site_info').skin_picker_all, false, 'تبديل الشكل مغلق للجميع افتراضياً');
 eq(rpc(OWNER, 'settings_get', {}).ai_last_test.ok, true, 'والمالك يقرأ آخر اختبار من الإعدادات');
 // --- حذف المانجا يحذف فحوصها (لا يتامى) ---
@@ -1494,7 +1494,7 @@ ok(+admin('select count(*) from public.mangas') === nM0 + 3, 'عدد المان�
 
 // ===================================================================
 section('28. صلاحيات الدوال بعد 4.2');
-eq(+admin("select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and has_function_privilege('anon', p.oid, 'execute')"), 20, 'دوال anon: 20 (أضيفت reel_comments فقط)');
+eq(+admin("select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and has_function_privilege('anon', p.oid, 'execute')"), 21, 'دوال anon: 21 (أضيفت reel_comments ثم pro_info)');
 ok(admin("select has_function_privilege('anon', 'public.reel_comments(uuid,int,text)', 'execute')") === 't', 'الزائر يقرأ تعليقات الريل');
 for (const f of ['reel_comment_add(uuid,text,uuid)', 'dm_edit_message(uuid,text)', 'dm_search(text,int)', 'owner_import_manga(jsonb)', 'reel_limits()'])
   ok(admin(`select has_function_privilege('anon', 'public.${f}', 'execute')`) === 'f' && admin(`select has_function_privilege('authenticated', 'public.${f}', 'execute')`) === 't', `${f}: للمسجلين فقط`);
@@ -1711,5 +1711,100 @@ admin(`delete from public.rate_events where true`);
   ok(hi.chapters[0].state === 'new' && typeof hi.used_bytes === 'number', 'يرجع المساحة المستعملة');
   ok(Number(admin(`select count(*) from public.audit_log where action='manga.quick'`)) === 2, 'يُسجَّل في سجل الإدارة');
 }
+
+
+section('31. اشتراك Pro (4.7)');
+rpc(OWNER, 'settings_set', { p_key: 'open_signup', p_value: true });
+const PSUB = signup('prosub@x.com', { name: 'مشترك' }), PFREE = signup('profree@x.com', { name: 'بلا اشتراك' }), PPUB = signup('propub@x.com', { name: 'ناشر برو', username: 'propub' });
+rpc(OWNER, 'admin_set_role', { p_user: PPUB, p_role: 'publisher' });
+admin(`update public.profiles set username='prosubuser' where id='${PSUB}'`);
+const pw = mkWork(PPUB, 'عمل مدفوع', 1, 2, 'pro');
+const pch = pw.chs[0].id;
+admin(`update public.mangas set status='approved', chapters_count=1, published_at=now(), last_chapter_at=now() where id='${pw.id}'`);
+admin(`update public.chapters set status='published', published_at=now() where id='${pch}'`);
+const ppath = admin(`select path from public.chapter_pages where chapter_id='${pch}' order by position limit 1`);
+const canRead2 = who => { const r = sqlAs(who, `select public._st_can_read('pages', '${ppath}')`); return String(r.out ?? r).trim().split('\n').filter(x => x === 't' || x === 'f').pop(); };
+eq(rpc(PFREE, 'get_chapter', { p_id: pch }).pages.length, 2, 'قبل التفعيل: المانجا العادية تُقرأ');
+expectErr(() => rpc(PFREE, 'manga_set_pro', { p_manga: pw.id, p_on: true }), 'FORBIDDEN', 'العضو لا يجعل مانجا Pro');
+expectErr(() => rpc(PPUB, 'manga_set_pro', { p_manga: pw.id, p_on: true }), 'FORBIDDEN', 'ولا الناشر');
+expectErr(() => rpc(null, 'manga_set_pro', { p_manga: pw.id, p_on: true }), 'permission denied', 'ولا الزائر');
+rpc(OWNER, 'manga_set_pro', { p_manga: pw.id, p_on: true });
+eq(rpc(PFREE, 'get_chapter', { p_id: pch }).pages.length, 2, 'الاشتراك متوقف: تبقى مفتوحة للجميع');
+eq(rpc(PFREE, 'get_manga', { p_id: pw.id }).manga.pro, false, 'وبلا شارة');
+expectErr(() => rpc(PFREE, 'pro_request', { p_method: 'x', p_ref: '12345' }), 'PRO_OFF', 'ولا طلبات اشتراك وهو متوقف');
+expectErr(() => rpc(PFREE, 'settings_set', { p_key: 'pro_on', p_value: true }), 'FORBIDDEN', 'العضو لا يفعّل الاشتراك');
+expectErr(() => rpc(OWNER, 'settings_set', { p_key: 'pro_on', p_value: 'yes' }), 'BAD_VALUE', 'قيمة غير صالحة مرفوضة');
+expectErr(() => rpc(OWNER, 'settings_set', { p_key: 'pro_price', p_value: 'x'.repeat(41) }), 'BAD_VALUE', 'سعر طويل مرفوض');
+rpc(OWNER, 'settings_set', { p_key: 'pro_on', p_value: true });
+rpc(OWNER, 'settings_set', { p_key: 'pro_price', p_value: '5000 دينار' });
+rpc(OWNER, 'settings_set', { p_key: 'pro_howto', p_value: 'حوّل على الرقم 0700' });
+eq(rpc(null, 'site_info').pro_on, true, 'site_info يعرف أن الاشتراك مفعّل');
+for (const [who, label] of [[PFREE, 'بلا اشتراك'], [null, 'زائر']]) {
+  const r = rpc(who, 'get_chapter', { p_id: pch });
+  eq([r.locked, r.pro, r.pages === undefined], [true, true, true], label + ': الفصل مقفل بلا أي صفحات');
+  ok(!JSON.stringify(r).includes('webp'), label + ': لا مسار صورة في الرد');
+  eq(canRead2(who), 'f', label + ': والتخزين يرفض قراءة الصورة حتى لو عُرف مسارها');
+}
+const gm = rpc(PFREE, 'get_manga', { p_id: pw.id });
+eq([gm.manga.pro, gm.pro_access], [true, false], 'صفحة المانجا: Pro وبلا صلاحية');
+eq(rpc(PPUB, 'get_chapter', { p_id: pch }).pages.length, 2, 'صاحب العمل يقرأ عمله');
+eq(rpc(OWNER, 'get_chapter', { p_id: pch }).pages.length, 2, 'والمالك');
+eq(rpc(REV, 'get_chapter', { p_id: pch }).pages.length, 2, 'والمراجع');
+eq(canRead2(PPUB), 't', 'وصاحب العمل يقرأ الصور');
+const pi0 = rpc(null, 'pro_info');
+eq([pi0.on, pi0.price, pi0.howto, pi0.active, pi0.items.length >= 1], [true, '5000 دينار', '', false, true], 'الزائر: السعر والأعمال بدون رقم الدفع');
+eq(rpc(PFREE, 'pro_info').howto, 'حوّل على الرقم 0700', 'المسجّل يرى طريقة الدفع');
+// أكواد التفعيل
+expectErr(() => rpc(PFREE, 'pro_codes_create', { p_count: 1 }), 'FORBIDDEN', 'العضو لا يولّد أكواداً');
+const cds = rpc(OWNER, 'pro_codes_create', { p_count: 3, p_days: 30, p_note: 'دفعة 1' });
+eq([cds.codes.length, new Set(cds.codes).size], [3, 3], 'ثلاثة أكواد مختلفة');
+ok(/^[0-9A-F]{4}(-[0-9A-F]{4}){3}$/.test(cds.codes[0]), 'شكل الكود');
+ok(+admin(`select count(*) from public.pro_codes where code_hash = '${cds.codes[0]}'`) === 0, 'الكود لا يُخزّن كنص');
+expectErr(() => rpc(null, 'pro_redeem', { p_code: cds.codes[0] }), 'permission denied', 'الزائر لا يفعّل');
+expectErr(() => rpc(PSUB, 'pro_redeem', { p_code: 'AAAA-BBBB-CCCC-DDDD' }), 'BAD_CODE', 'كود خاطئ');
+eq(rpc(PSUB, 'pro_redeem', { p_code: ' ' + cds.codes[0].toLowerCase() + ' ' }).days, 30, 'التفعيل بالكود (حتى بأحرف صغيرة)');
+eq(rpc(PSUB, 'get_chapter', { p_id: pch }).pages.length, 2, 'المشترك يقرأ');
+eq(canRead2(PSUB), 't', 'ويقرأ الصور');
+eq(rpc(PSUB, 'get_manga', { p_id: pw.id }).pro_access, true, 'وصفحة المانجا تعرف');
+expectErr(() => rpc(PFREE, 'pro_redeem', { p_code: cds.codes[0] }), 'USED_CODE', 'الكود لمرة واحدة');
+const daysLeft = u => Math.round(+admin(`select extract(epoch from (until - now()))/86400 from public.pro_subs where user_id='${u}'`));
+rpc(PSUB, 'pro_redeem', { p_code: cds.codes[1] });
+eq(daysLeft(PSUB), 60, 'كود ثانٍ يُضاف فوق المدة الباقية');
+const pa0 = rpc(OWNER, 'pro_admin');
+eq([pa0.codes.length, pa0.subs_count], [1, 1], 'لوحة المالك: كود واحد باقٍ ومشترك واحد');
+rpc(OWNER, 'pro_code_revoke', { p_id: pa0.codes[0].id });
+expectErr(() => rpc(PFREE, 'pro_redeem', { p_code: cds.codes[2] }), 'BAD_CODE', 'الكود الملغى لا يعمل');
+// انتهاء المدة
+admin(`update public.pro_subs set until = now() - interval '1 minute' where user_id='${PSUB}'`);
+eq(rpc(PSUB, 'get_chapter', { p_id: pch }).locked, true, 'انتهى الاشتراك: يُقفل من جديد');
+eq(canRead2(PSUB), 'f', 'والصور كذلك');
+// طلب الدفع
+expectErr(() => rpc(PFREE, 'pro_request', { p_method: 'x', p_ref: '1' }), 'BAD_REF', 'رقم عملية قصير');
+const rq = rpc(PFREE, 'pro_request', { p_method: 'زين كاش', p_ref: 'TX-998877' });
+expectErr(() => rpc(PFREE, 'pro_request', { p_method: 'x', p_ref: '555555' }), 'PENDING', 'طلب واحد بالانتظار');
+ok(rpc(OWNER, 'notif_list', {}).items.some(n => n.title === 'طلب اشتراك Pro'), 'المالك يصله تنبيه');
+eq(rpc(OWNER, 'pro_admin').pending.map(x => x.ref), ['TX-998877'], 'ويظهر في لوحته');
+expectErr(() => rpc(PFREE, 'pro_admin'), 'FORBIDDEN', 'العضو لا يرى الطلبات');
+expectErr(() => rpc(PFREE, 'pro_decide', { p_id: rq.id, p_approve: true }), 'FORBIDDEN', 'ولا يوافق على نفسه');
+rpc(OWNER, 'pro_decide', { p_id: rq.id, p_approve: false, p_reason: 'الرقم غير موجود' });
+eq([rpc(PFREE, 'pro_info').request.status, rpc(PFREE, 'pro_info').request.reason, rpc(PFREE, 'pro_info').active], ['rejected', 'الرقم غير موجود', false], 'الرفض يصل مع سببه');
+const rq2 = rpc(PFREE, 'pro_request', { p_method: 'زين كاش', p_ref: 'TX-112233' });
+rpc(OWNER, 'pro_decide', { p_id: rq2.id, p_approve: true, p_days: 30 });
+eq([rpc(PFREE, 'pro_info').active, daysLeft(PFREE)], [true, 30], 'القبول يفعّل 30 يوماً');
+expectErr(() => rpc(OWNER, 'pro_decide', { p_id: rq2.id, p_approve: true }), 'DECIDED', 'لا يُقبل الطلب مرتين');
+ok(rpc(PFREE, 'notif_list', {}).items.some(n => n.title === 'تفعّل اشتراكك Pro'), 'والمشترك يصله تنبيه');
+// منح وإيقاف
+expectErr(() => rpc(PFREE, 'pro_grant', { p_username: 'prosubuser', p_days: 30 }), 'FORBIDDEN', 'العضو لا يمنح');
+expectErr(() => rpc(OWNER, 'pro_grant', { p_username: 'nobody_here', p_days: 30 }), 'NOT_FOUND', 'اسم غير موجود');
+rpc(OWNER, 'pro_grant', { p_username: '@prosubuser', p_days: 7 });
+eq(daysLeft(PSUB), 7, 'المنح بعد انتهاء المدة يبدأ من اليوم');
+rpc(OWNER, 'pro_grant', { p_username: 'prosubuser', p_days: 0 });
+eq(rpc(PSUB, 'pro_info').active, false, 'الإيقاف');
+for (const t of ['pro_subs', 'pro_codes', 'pro_requests']) expectErr(() => sqlAs(PFREE, `select * from public.${t}`), 'permission denied', 'الجدول ' + t + ' لا يُقرأ مباشرة');
+expectErr(() => sqlAs(PFREE, `insert into public.pro_subs(user_id, until) values ('${PFREE}', now() + interval '9 years')`), 'permission denied', 'ولا يُكتب');
+expectErr(() => rpc(PFREE, '_pro_extend', { p_uid: PFREE, p_days: 999 }), 'permission denied', 'ودالة التمديد الداخلية مقفلة');
+rpc(OWNER, 'manga_set_pro', { p_manga: pw.id, p_on: false });
+eq(rpc(PSUB, 'get_chapter', { p_id: pch }).pages.length, 2, 'إلغاء Pro عن المانجا يفتحها للجميع');
+rpc(OWNER, 'settings_set', { p_key: 'pro_on', p_value: false });
 
 H.summary();

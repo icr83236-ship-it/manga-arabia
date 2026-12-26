@@ -132,10 +132,10 @@ begin
                    'trust_purple_min', 'trust_green_min', 'trust_purple_rate', 'trust_green_rate', 'trust_red_strikes',
                    'messages_enabled', 'reels_enabled', 'reels_who', 'reels_per_day', 'ai_review', 'ai_autopublish', 'ai_daily_pages',
                    'reel_pages_user', 'reel_pages_pub', 'reel_pages_top', 'reel_video_user', 'reel_video_mid', 'reel_video_top', 'reel_video_mb', 'reel_videos_per_day', 'owner_team_name',
-                   'age_gate_on', 'age_unverified_level', 'wm_on', 'wm_scope', 'wm_text', 'wm_image', 'wm_pos', 'wm_opacity', 'wm_size', 'profanity_words', 'skin_picker_all') then
+                   'age_gate_on', 'age_unverified_level', 'wm_on', 'wm_scope', 'wm_text', 'wm_image', 'wm_pos', 'wm_opacity', 'wm_size', 'profanity_words', 'skin_picker_all', 'pro_on', 'pro_price', 'pro_howto') then
     perform public._fail('BAD_KEY', 'إعداد غير معروف.');
   end if;
-  if p_key in ('open_signup', 'comments_enabled', 'messages_enabled', 'reels_enabled', 'ai_autopublish', 'age_gate_on', 'wm_on', 'skin_picker_all') and jsonb_typeof(v) <> 'boolean' then perform public._fail('BAD_VALUE', 'القيمة يجب أن تكون تشغيل أو إيقاف.'); end if;
+  if p_key in ('open_signup', 'comments_enabled', 'messages_enabled', 'reels_enabled', 'ai_autopublish', 'age_gate_on', 'wm_on', 'skin_picker_all', 'pro_on') and jsonb_typeof(v) <> 'boolean' then perform public._fail('BAD_VALUE', 'القيمة يجب أن تكون تشغيل أو إيقاف.'); end if;
   if p_key = 'review_chapters' and (v #>> '{}') not in ('all', 'new_only') then perform public._fail('BAD_VALUE', 'قيمة غير صالحة.'); end if;
   if p_key = 'reels_who' and (jsonb_typeof(v) <> 'string' or (v #>> '{}') not in ('everyone', 'publishers')) then perform public._fail('BAD_VALUE', 'قيمة غير صالحة.'); end if;
   if p_key = 'ai_review' and (jsonb_typeof(v) <> 'string' or (v #>> '{}') not in ('on', 'off')) then perform public._fail('BAD_VALUE', 'قيمة غير صالحة.'); end if;
@@ -163,6 +163,8 @@ begin
       or exists (select 1 from jsonb_array_elements(v) e where jsonb_typeof(e) <> 'string' or char_length(e #>> '{}') not between 2 and 30)) then
     perform public._fail('BAD_VALUE', 'قائمة كلمات (حتى 500 كلمة، كل كلمة من 2 إلى 30 حرفاً).');
   end if;
+  if p_key = 'pro_price' and (jsonb_typeof(v) <> 'string' or char_length(v #>> '{}') > 40) then perform public._fail('BAD_VALUE', 'السعر 40 حرفاً كحد أقصى.'); end if;
+  if p_key = 'pro_howto' and (jsonb_typeof(v) <> 'string' or char_length(v #>> '{}') > 600) then perform public._fail('BAD_VALUE', 'طريقة الدفع 600 حرف كحد أقصى.'); end if;
   select value into old from public.site_settings where key = p_key;
   insert into public.site_settings(key, value, updated_by) values (p_key, v, uid)
   on conflict (key) do update set value = excluded.value, updated_at = now(), updated_by = uid;

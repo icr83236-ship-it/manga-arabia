@@ -333,6 +333,38 @@ create table if not exists public.publisher_requests(
   created_at timestamptz not null default now()
 );
 
+-- ---------- 4.7: اشتراك Pro ----------
+alter table public.mangas add column if not exists is_pro boolean not null default false;
+create table if not exists public.pro_subs(
+  user_id uuid primary key references public.profiles(id) on delete cascade,
+  until timestamptz not null,
+  updated_at timestamptz not null default now()
+);
+create table if not exists public.pro_codes(
+  id uuid primary key default gen_random_uuid(),
+  code_hash text not null unique,
+  days int not null check (days between 1 and 3660),
+  note text not null default '',
+  created_by uuid,
+  created_at timestamptz not null default now(),
+  used_by uuid references public.profiles(id) on delete set null,
+  used_at timestamptz,
+  revoked_at timestamptz
+);
+create table if not exists public.pro_requests(
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  method text not null default '' check (char_length(method) <= 40),
+  ref text not null check (char_length(ref) between 3 and 120),
+  status text not null default 'pending' check (status in ('pending','approved','rejected')),
+  days int,
+  reason text,
+  decided_by uuid,
+  decided_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create unique index if not exists pro_requests_one_pending on public.pro_requests(user_id) where status = 'pending';
+
 -- ---------- قفل الجداول: لا وصول مباشر أبداً، كل شيء عبر دوال محمية ----------
 do $$
 declare t text;

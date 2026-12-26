@@ -51,7 +51,7 @@ function homeWorks(d) {
 // بطاقة «آخر التحديثات»: الغلاف كاملاً، رقم أحدث فصل عليه، والاسم فوق ظل في أسفله
 function ucard({ m, ch }) {
   const fresh = ch && ch.published_at && Date.now() - new Date(ch.published_at).getTime() < 72 * 3600e3;
-  return H`<a class="mcard ucard" href="#/manga/${m.id}"><span class="art">${cover(m, { print: false })}${ch ? H`<span class="chbadge ${fresh ? 'fresh' : ''}">فصل ${numStr(ch.number)}</span>` : ''}${ageBadge(m.age)}<span class="shade"></span><h3>${m.title}</h3></span>
+  return H`<a class="mcard ucard" href="#/manga/${m.id}"><span class="art">${cover(m, { print: false })}${ch ? H`<span class="chbadge ${fresh ? 'fresh' : ''}">فصل ${numStr(ch.number)}</span>` : ''}${ageBadge(m.age)}${m.pro ? proBadge() : ''}<span class="shade"></span><h3>${m.title}</h3></span>
     <span class="sub">${+m.rating > 0 ? raw(`<span class="r">${starSvg(1)}${numStr(+m.rating)}</span>`) : ''}<span>${ch && ch.published_at ? ago(ch.published_at) : (m.chapters || 0) + ' فصل'}</span></span></a>`;
 }
 function bannerSlide(m) {
@@ -128,6 +128,8 @@ function paintManga(ctx, d) {
   let cta = null;
   if (mine.progress && mine.progress.chapter_id && readable.find(c => c.id === mine.progress.chapter_id)) { const pc = readable.find(c => c.id === mine.progress.chapter_id); cta = { href: '#/read/' + pc.id, label: 'تابع القراءة — فصل ' + numStr(pc.number) }; }
   else if (readable.length) { const f = [...readable].sort((a, b) => a.number - b.number)[0]; cta = { href: '#/read/' + f.id, label: 'ابدأ القراءة — فصل ' + numStr(f.number) }; }
+  const proNo = m.pro && !d.pro_access; // مانجا Pro والقارئ غير مشترك
+  if (proNo) cta = { href: me ? '#/pro' : '#/login?next=' + encodeURIComponent('#/pro'), label: 'اشترك لقراءتها' };
   const ex = m.extra || {};
   const notPublic = m.status !== 'approved';
   const kv = [['المؤلف', m.author], ['الرسام', m.artist], ['الحالة', WORK[m.work_status]], ['اللغة', LANGS[m.language] || m.language], ['الاسم الأصلي', ex.original_title], ['سنة الإصدار', ex.year], ['المصدر', ex.source], ['آخر تحديث', m.last_at ? ago(m.last_at) : null]].filter(x => x[1]);
@@ -136,8 +138,9 @@ function paintManga(ctx, d) {
     <div class="mhead">${cover(m, { lazy: false })}<div>
       <h1>${m.title}</h1>${(m.alt_titles || []).length ? H`<div class="alt">${m.alt_titles.join(' · ')}</div>` : ''}
       <div class="row wrap-r" style="gap:8px;margin-bottom:10px">${stars(m.rating)}<b>${+m.rating > 0 ? numStr(+m.rating) : '—'}</b><span class="muted small">(${m.votes} تقييم)</span><span class="muted small">· ${fmtN(m.views)} مشاهدة</span></div>
-      <div class="row wrap-r" style="gap:6px;margin-bottom:12px">${+m.age ? H`<span class="chip agechip a${+m.age}" title="الفئة العمرية">${AGE_TXT[+m.age]}</span>` : ''}${(m.genres || []).map(g => H`<a class="chip" href="#/browse?g=${encodeURIComponent(g)}">${g}</a>`)}</div>
+      <div class="row wrap-r" style="gap:6px;margin-bottom:12px">${m.pro ? H`<span class="chip prochip">${ic('crown')} Pro</span>` : ''}${+m.age ? H`<span class="chip agechip a${+m.age}" title="الفئة العمرية">${AGE_TXT[+m.age]}</span>` : ''}${(m.genres || []).map(g => H`<a class="chip" href="#/browse?g=${encodeURIComponent(g)}">${g}</a>`)}</div>
       ${d.is_staff ? H`<div class="row wrap-r small" style="gap:8px;margin:-4px 0 10px"><label for="mrate" class="muted">الفئة العمرية (للمراجعين):</label><select id="mrate" data-change="mangaRating" style="width:auto;min-height:36px">${[[0, 'للجميع'], [1, 'من 16'], [2, 'من 18']].map(([k, v]) => H`<option value="${k}" ${+m.age === k ? 'selected' : ''}>${v}</option>`)}</select></div>` : ''}
+      ${me && me.role === 'owner' ? H`<label class="check small" style="margin:-4px 0 10px"><input type="checkbox" data-pro-manga="${m.id}" ${m.is_pro ? 'checked' : ''}> مانجا Pro (للمشتركين)${site && !site.pro_on ? H` <a class="muted" href="#/admin?tab=pro">— الاشتراك متوقف، فعّله</a>` : ''}</label>` : ''}
       <div class="row" style="margin-bottom:10px"><a class="row" href="#/publisher/${d.publisher.username}">${avatar(d.publisher)}<b>${m.team || d.publisher.team || d.publisher.name}</b></a>${d.publisher.verified ? verifiedBadge() : ''}</div>
       ${ex.source ? H`<div class="muted small" style="margin:-4px 0 10px">المصدر والترخيص: ${ex.source}</div>` : ''}
       <div class="row wrap-r" style="gap:8px;margin:14px 0">
@@ -152,7 +155,7 @@ function paintManga(ctx, d) {
     </div></div>
     ${m.description ? H`<div class="panel"><div class="desc ${m.description.length > 280 ? 'clamp' : ''}" id="desc">${m.description}</div>${m.description.length > 280 ? H`<button class="btn sm ghost" data-act="descMore">عرض المزيد</button>` : ''}${kv.length ? H`<dl class="kv">${kv.map(([k, v]) => H`<dt>${k}</dt><dd>${v}</dd>`)}</dl>` : ''}${ex.notes ? H`<p class="muted small">${ex.notes}</p>` : ''}</div>` : ''}
     <div class="sechead"><h2>الفصول <span class="muted small">(${chs.length})</span></h2></div>
-    ${chs.length ? H`<div class="ch-list">${chs.map(c => H`<a href="#/read/${c.id}" class="${readSet.has(c.id) ? 'read' : ''}"><span class="num">${numStr(c.number)}</span><span class="grow"><b>${c.title}</b>${c.status !== 'published' ? H` ${stChip(c.status)}` : ''}</span><span class="faint tiny">${c.pages} صفحة</span><span class="faint tiny">${ago(c.published_at)}</span>${readSet.has(c.id) ? H`<span title="قُرئ" class="muted">${ic('check')}</span>` : ''}</a>`)}</div>` : empty('لا توجد فصول بعد', 'سيظهر هنا كل فصل بعد مراجعته ونشره.')}
+    ${chs.length ? H`<div class="ch-list">${chs.map(c => H`<a href="#/read/${c.id}" class="${readSet.has(c.id) ? 'read' : ''}"><span class="num">${numStr(c.number)}</span><span class="grow"><b>${c.title}</b>${c.status !== 'published' ? H` ${stChip(c.status)}` : ''}</span><span class="faint tiny">${c.pages} صفحة</span>${proNo ? H`<span title="للمشتركين" class="muted">${ic('lock')}</span>` : ''}<span class="faint tiny">${ago(c.published_at)}</span>${readSet.has(c.id) ? H`<span title="قُرئ" class="muted">${ic('check')}</span>` : ''}</a>`)}</div>` : empty('لا توجد فصول بعد', 'سيظهر هنا كل فصل بعد مراجعته ونشره.')}
     <div class="sechead"><h2>التقييم</h2></div>
     <div class="panel rate-box"><div class="center"><div class="rate-big">${+m.rating > 0 ? numStr(+m.rating) : '—'}</div>${stars(m.rating, true)}<div class="muted small">${m.votes} تقييم</div></div>
       <div><div class="dist">${[5, 4, 3, 2, 1].map(n => { const c = (d.rating_dist || {})[n] || 0; const pc = m.votes ? Math.round(c / m.votes * 100) : 0; return H`<div class="row"><span style="width:14px">${n}</span><div class="bar"><i style="width:${pc}%"></i></div><span style="width:30px;text-align:end">${c}</span></div>`; })}</div>

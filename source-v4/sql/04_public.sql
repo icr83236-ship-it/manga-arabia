@@ -124,7 +124,9 @@ begin
       'archive_kind', case when v_staff or v_mine then m.archive_kind end,
       'archive_reason', case when v_staff or v_mine then m.archive_reason end,
       'rating', m.rating_avg, 'votes', m.rating_count, 'views', m.views, 'chapters', m.chapters_count,
-      'last_at', m.last_chapter_at, 'published_at', m.published_at, 'created_at', m.created_at, 'featured', m.featured),
+      'last_at', m.last_chapter_at, 'published_at', m.published_at, 'created_at', m.created_at, 'featured', m.featured,
+      'pro', m.is_pro and public._setting_bool('pro_on', false), 'is_pro', m.is_pro),
+    'pro_access', public._pro_ok(m),
     'publisher', jsonb_build_object('id', pub.id, 'username', pub.username, 'name', pub.display_name, 'avatar', pub.avatar_path,
       'team', pub.team_name, 'verified', public._trust_eff(pub.id) = 'green'),
     'chapters', ch, 'rating_dist', dist, 'similar', sim, 'me', me,
@@ -147,6 +149,11 @@ begin
   if not v_vis and not v_staff and not (v_mine and c.status <> 'archived') then return null; end if;
   if v_mine then v_lvl := 2; end if;
   if m.age_rating > v_lvl then return jsonb_build_object('locked', true, 'need', m.age_rating); end if;
+  -- 4.7: مانجا Pro بدون اشتراك: لا صفحات ولا روابط
+  if not public._pro_ok(m) then
+    return jsonb_build_object('locked', true, 'pro', true, 'manga', jsonb_build_object('id', m.id, 'title', m.title),
+      'chapter', jsonb_build_object('id', c.id, 'number', c.number));
+  end if;
   -- صفحة أعلى من فئة القارئ: تُرسل بلا مسار ولا رابط (ولا يسمح التخزين بقراءتها أصلاً)
   select coalesce(jsonb_agg(case when age_rating > v_lvl then jsonb_build_object('path', 'locked/' || position, 'locked', true, 'need', age_rating, 'w', width, 'h', height)
       else jsonb_build_object('path', path, 'w', width, 'h', height, 'url', url, 'age', age_rating) end order by position), '[]') into pages

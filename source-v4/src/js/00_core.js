@@ -63,6 +63,7 @@ const ICONS = {
   chevL: 'M15 5l-7 7 7 7', chevR: 'M9 5l7 7-7 7', chevD: 'M5 9l7 7 7-7', up: 'M12 19V5M5 12l7-7 7 7', down: 'M12 5v14M5 12l7 7 7-7', edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4', trash: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13',
   eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z', flag: 'M5 21V4M5 4h11l-2 4 2 4H5', sun: 'M12 16a4 4 0 100-8 4 4 0 000 8zM12 2v2M12 20v2M4 12H2M22 12h-2M5 5l1.5 1.5M17.500 17.500L19 19M5 19l1.500-1.500M17.500 6.500L19 5',
   moon: 'M21 13a9 9 0 11-10-10 7 7 0 0010 10z', upload: 'M12 16V4M7 9l5-5 5 5M4 20h16', image: 'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6M9 9.500a1 1 0 100-2 1 1 0 000 2z',
+  crown: 'M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 10H5z',
   lock: 'M6 11h12v9H6zM8 11V8a4 4 0 018 0v3', gear: 'M12 15a3 3 0 100-6 3 3 0 000 6zM19 12l2-1-1-3-2 .5-1.500-1.500.5-2-3-1-1 2h-2l-1-2-3 1 .5 2L6 8.500 4 8l-1 3 2 1v2l-2 1 1 3 2-.5L7.500 19l-.5 2 3 1 1-2h2l1 2 3-1-.5-2 1.500-1.500 2 .5 1-3-2-1z',
   shield: 'M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z', list: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01', grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   chat: 'M4 5h16v11H9l-5 4z', reply: 'M10 8L4 13l6 5M4 13h10a6 6 0 016 6', bookmark: 'M6 3h12v18l-6-4-6 4z', logout: 'M10 4H5v16h5M15 8l4 4-4 4M19 12H9',
@@ -177,7 +178,7 @@ const rpcAnon = (fn, args) => rpc(fn, args, { anon: true });
 // ---------- ذاكرة القراءة السريعة (4.6) ----------
 // الصفحة التي سبق تحميلها تُعرض فوراً، ثم تُقرأ من جديد بالخلفية ويعاد رسمها فقط إذا تغيّر شيء.
 // الذاكرة داخل الصفحة فقط (لا تُحفظ على الجهاز)، مفتاحها يشمل العضو، وأي تعديل يمسحها.
-const READ_RE = /^(get_|home_data$|continue_reading$|search_manga$|site_info$|my_profile$|lib_list$|reel_list$|reel_get$|reel_comments$|list_comments$|notif_list$|ai_status$|ai_todo$|ai_note_list$|ai_key_status$|settings_get$|signup_status$|dm_list$|dm_messages$|dm_search$|block_list$|comment_mod_list$|invite_list$|report_list$|rev_queue$|rev_detail$|rev_history$|pubreq_list$|pub_dashboard$|pub_manga_detail$|pub_get_chapter$|admin_health$|admin_stats$|admin_users$|admin_publishers$|admin_manga_list$|archive_list$|audit_list$)/;
+const READ_RE = /^(get_|home_data$|continue_reading$|search_manga$|site_info$|my_profile$|lib_list$|reel_list$|reel_get$|reel_comments$|list_comments$|notif_list$|ai_status$|ai_todo$|ai_note_list$|ai_key_status$|settings_get$|signup_status$|dm_list$|dm_messages$|dm_search$|block_list$|comment_mod_list$|invite_list$|report_list$|rev_queue$|rev_detail$|rev_history$|pubreq_list$|pub_dashboard$|pub_manga_detail$|pub_get_chapter$|admin_health$|admin_stats$|admin_users$|admin_publishers$|admin_manga_list$|archive_list$|audit_list$|pro_info$|pro_admin$)/;
 const IGNORE_RE = /^(track_view|reel_view|notif_read)$/;
 const FRESH_MS = 8000, KEEP_MS = 30 * 60000, MEMO_MAX = 80;
 const memo = new Map(); let memoGen = 0;
@@ -412,7 +413,7 @@ const AGE_TXT = { 1: '16+', 2: '18+' };
 const AGE_BAND_AR = { unknown: 'غير محدّدة', under16: 'تحت 16', teen: '16 – 17', adult: '18 فما فوق' };
 const ageBadge = a => (+a === 1 || +a === 2) ? raw(`<span class="agebadge a${+a}" title="مناسب لعمر ${AGE_TXT[+a]} فما فوق">${AGE_TXT[+a]}</span>`) : '';
 function mcard(m) {
-  return H`<a class="mcard" href="#/manga/${m.id}">${ageBadge(m.age)}${cover(m)}<h3>${m.title}</h3><div class="sub">${+m.rating > 0 ? raw(`<span class="r">${starSvg(1)}${numStr(+m.rating)}</span>`) : ''}<span>${m.chapters || 0} فصل</span></div></a>`;
+  return H`<a class="mcard" href="#/manga/${m.id}">${ageBadge(m.age)}${m.pro ? proBadge() : ''}${cover(m)}<h3>${m.title}</h3><div class="sub">${+m.rating > 0 ? raw(`<span class="r">${starSvg(1)}${numStr(+m.rating)}</span>`) : ''}<span>${m.chapters || 0} فصل</span></div></a>`;
 }
 // ---------- طبقة العلامة المائية (4.3) ----------
 // عنصر منفصل فوق الصورة لا يُدمج في بكسلاتها: يتحكم به إعداد واحد في الموقع (site.wm)، فتغيير الشعار/النص/المكان يسري على كل الفصول فوراً.

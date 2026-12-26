@@ -188,6 +188,18 @@ begin
   insert into public.notifications(user_id, type, title, body, link) values (p_user, p_type, p_title, coalesce(p_body, ''), p_link);
 end $$;
 
+-- ---------- 4.7: من يقرأ مانجا Pro؟ ----------
+-- الاشتراك متوقف أو المانجا عادية: الكل. وإلا: المالك والمراجعون وصاحب العمل ومن اشتراكه فعّال.
+create or replace function public._has_sub(p_uid uuid) returns boolean
+language sql stable security definer set search_path = public, extensions, pg_temp as $$
+  select exists (select 1 from public.pro_subs where user_id = p_uid and until > now())
+$$;
+create or replace function public._pro_ok(m public.mangas) returns boolean
+language sql stable security definer set search_path = public, extensions, pg_temp as $$
+  select not m.is_pro or not public._setting_bool('pro_on', false)
+      or (auth.uid() is not null and (m.publisher_id = auth.uid() or public._is_staff() or public._has_sub(auth.uid())))
+$$;
+
 -- ---------- بطاقة مانجا مختصرة (JSON) ----------
 create or replace function public._mcard(m public.mangas) returns jsonb
 language sql stable security definer set search_path = public, extensions, pg_temp as $$
@@ -196,7 +208,8 @@ language sql stable security definer set search_path = public, extensions, pg_te
     'work_status', m.work_status, 'chapters', m.chapters_count, 'rating', m.rating_avg, 'votes', m.rating_count,
     'views', m.views, 'last_at', m.last_chapter_at, 'publisher_id', m.publisher_id,
     'publisher', (select display_name from public.profiles where id = m.publisher_id),
-    'team', m.team_name, 'language', m.language, 'featured', m.featured, 'age', m.age_rating)
+    'team', m.team_name, 'language', m.language, 'featured', m.featured, 'age', m.age_rating,
+    'pro', m.is_pro and public._setting_bool('pro_on', false))
 $$;
 
 -- نفس البطاقة لكن من المعرّف (للاستعلامات التي تضيف أعمدة إضافية)
