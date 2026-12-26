@@ -21,14 +21,15 @@
     };
     const filterFor = (w, h) => {
       const id = 'lg-' + w + 'x' + h; if (made.has(id)) return id;
+      const r = Math.min(w, h) / 2;
       if (!svg) { svg = document.createElementNS(NS, 'svg'); svg.setAttribute('width', '0'); svg.setAttribute('height', '0'); svg.style.position = 'absolute'; document.body.appendChild(svg); }
       const f = document.createElementNS(NS, 'filter');
       for (const [k, v] of Object.entries({ id, x: 0, y: 0, width: w, height: h, filterUnits: 'userSpaceOnUse', 'color-interpolation-filters': 'sRGB' })) f.setAttribute(k, v);
-      f.innerHTML = `<feImage href="${mapUrl(w, h)}" x="0" y="0" width="${w}" height="${h}" result="m" preserveAspectRatio="none"/><feDisplacementMap in="SourceGraphic" in2="m" scale="40" xChannelSelector="R" yChannelSelector="G"/>`;
+      f.innerHTML = `<feImage href="${mapUrl(w, h)}" x="0" y="0" width="${w}" height="${h}" result="m" preserveAspectRatio="none"/><feDisplacementMap in="SourceGraphic" in2="m" scale="${Math.min(40, Math.round(r * 1.2))}" xChannelSelector="R" yChannelSelector="G"/>`;
       svg.appendChild(f); made.set(id, 1); if (made.size > 40) { const old = made.keys().next().value; made.delete(old); const n = document.getElementById(old); if (n) n.remove(); }
       return id;
     };
-    const SEL = '#bottom .cap,#bottom .b-search,#top .icon-btn';
+    const SEL = '#bottom .cap,#bottom .b-search,#top .icon-btn,#top .logo';
     let t = null;
     const apply = () => {
       const on = root.dataset.os === 'ios' && !document.body.classList.contains('reading'); root.classList.toggle('lg-real', on);

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-jK55fgDBGB1NU/CbQOQ0sxfCMbRbllAwK5XBgb8mZbc=' 'sha256-sKjjH1ouJkG3BU0EqYR+4tHHu+3cqLSqdTM6YNTXlaE='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https: https://qdtibsevlttwwbqyuqia.supabase.co; media-src 'self' blob: https://qdtibsevlttwwbqyuqia.supabase.co; connect-src https://qdtibsevlttwwbqyuqia.supabase.co; base-uri 'none'; object-src 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-jK55fgDBGB1NU/CbQOQ0sxfCMbRbllAwK5XBgb8mZbc=' 'sha256-qeVGLPJYkm8yS45Z/IaqN1yFU5Msr8BlQUOxaRhwUPE='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https: https://qdtibsevlttwwbqyuqia.supabase.co; media-src 'self' blob: https://qdtibsevlttwwbqyuqia.supabase.co; connect-src https://qdtibsevlttwwbqyuqia.supabase.co; base-uri 'none'; object-src 'none'; form-action 'none'">
 <meta name="theme-color" content="#0d1230">
 <meta name="color-scheme" content="dark light">
 <meta name="referrer" content="strict-origin-when-cross-origin">
@@ -1032,12 +1032,12 @@ body.reading .rd-cm textarea,body.reading .rd-cm select{background-color:var(--s
 }
 @keyframes in-fade{from{opacity:0}}
 @keyframes in-ios{from{opacity:0;translate:-24px 0}}
-@keyframes in-rise{from{opacity:0;translate:0 46px}}
-@keyframes in-zoom{from{opacity:0;scale:.88}}
+@keyframes in-rise{from{opacity:0;translate:0 52px;scale:.95}}
+@keyframes in-zoom{from{opacity:0;scale:.84}}
 @keyframes in-up{from{opacity:0;translate:0 48px;scale:.98}}
 @keyframes in-grow{from{opacity:0;scale:.93;translate:0 18px}}
 @keyframes in-depth{from{opacity:0;scale:.965}}
-@keyframes in-md{from{opacity:0;translate:0 14px;scale:.98}}
+@keyframes in-md{from{opacity:0;translate:0 64px;scale:.92}}
 @keyframes pop-s{40%{scale:1.22}}
 @keyframes pop-squish{30%{scale:1.25 .8}60%{scale:.9 1.12}}
 @keyframes pop-jump{35%{translate:0 -9px;scale:1.15}}
@@ -1105,17 +1105,142 @@ body.reading .rd-cm textarea,body.reading .rd-cm select{background-color:var(--s
 /* حركة دخول الصفحة لا تسبب تمريراً جانبياً */
 #view{overflow-x:clip}
 
-/* ============ الشريط العلوي جزء من الصفحة: بلا خلفية ولا طبقة منفصلة، ويصعد مع المحتوى ============ */
-:root:root:root:not([data-os=ios]) body .top{position:relative;background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
-:root:root:root:not([data-os=ios]) body .netbar{top:0}
+/* ============ أزرار أعلى الصفحة عائمة وتنزل ويا المستخدم، بلا شريط ولا خلفية ============ */
+:root{--float:color-mix(in srgb,var(--surface) 88%,transparent);--float-f:blur(18px) saturate(170%);--float-edge:inset 0 0 0 1px var(--line),0 6px 18px rgba(0,0,0,.26);--spring:linear(0,.36 8%,.78 17%,1.04 27%,1.12 35%,1.09 44%,1.01 58%,.985 70%,1)}
+:root:root:root:not([data-os=ios]) body .top{position:sticky;top:env(safe-area-inset-top);background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;pointer-events:none}
+:root:root:root:not([data-os=ios]) body .top :is(a,button,input){pointer-events:auto}
+:root:root body .top :is(.logo,.icon-btn){background:var(--float);box-shadow:var(--float-edge);-webkit-backdrop-filter:var(--float-f);backdrop-filter:var(--float-f)}
+:root:root body .top .logo{border-radius:999px;height:42px;padding-inline:12px 14px;min-width:0;flex:0 1 auto;overflow:hidden}
+@media(max-width:600px){:root:root body .top .wrap{gap:6px;padding-inline:10px} :root:root body .top .logo{font-size:1.08rem}}
 @media(max-width:767px){
-  :root:root:root[data-os=ios] body .top{position:relative;background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
-  :root:root:root[data-os=ios] body .netbar{top:0}
+  :root:root:root[data-os=ios] body .top{position:sticky;top:env(safe-area-inset-top);background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;pointer-events:none}
+  :root:root:root[data-os=ios] body .top :is(a,button,input){pointer-events:auto}
 }
+/* --gf يُضبط على العنصر نفسه (عدسة الانكسار)، فلا يمرّ عبر متغير وسيط */
+:root:root:root[data-os=ios] body .top :is(.logo,.icon-btn){background:var(--lg-bg);box-shadow:var(--lg-edge);-webkit-backdrop-filter:var(--gf);backdrop-filter:var(--gf)}
 :root:root:root body .top::before{display:none}
+@media(min-width:860px){:root:root body .top nav{background:var(--float);box-shadow:var(--float-edge);-webkit-backdrop-filter:var(--float-f);backdrop-filter:var(--float-f);border-radius:999px;padding:3px;pointer-events:auto}}
+/* أزرار التصنيف تبقى تحتها */
+:root body .page .quick{position:sticky;top:calc(var(--top-h) - 8px + env(safe-area-inset-top));z-index:45}
+:root:root body .page .quick .chip:not(:first-child){background:var(--float);box-shadow:var(--float-edge);-webkit-backdrop-filter:var(--float-f);backdrop-filter:var(--float-f)}
+:root:root:root[data-os=ios] body .page .quick .chip:not(:first-child){background:var(--lg-bg);box-shadow:var(--lg-edge);-webkit-backdrop-filter:none;backdrop-filter:none}
+@media(min-width:768px){:root:root[data-os=ios] body .page .quick{top:8px}}
+
 /* صفوف التمرير الجانبي: مكان كافٍ لظل الأزرار والبطاقات حتى لا يبدو مقطوعاً */
 .quick{padding:6px 14px 22px;margin-top:8px;margin-bottom:-14px}
 .slider .track{padding-block:4px 28px;margin-bottom:-18px}
+
+/* ============ لا تمرير جانبي داخل النوافذ مهما كبر الخط أو صغرت الشاشة ============ */
+.modal{overflow-x:hidden;overflow-wrap:break-word}
+.skinlist{grid-template-columns:repeat(2,minmax(0,1fr))}
+.skinlist .btn{min-width:0;white-space:normal;padding-inline:10px;overflow-wrap:anywhere}
+
+/* ============ بكسل: Material 3 Expressive — ألوان نغمية، شريط أدوات حيوي، أشكال تتحوّل، وحركة نابضة ============ */
+:root[data-os=material]{--pink:#ffb0c8;--pink-ink:#5e1133;--bg:#191114;--bg2:#1f171a;--surface:#261d20;--surface2:#372c2f;
+  --md-bar:#7b2949;--md-on-bar:#ffd9e2;--md-on-bg:#ffd9e2;--md-on-fg:#5e1133;
+  --float:var(--surface2);--float-f:none;--float-edge:0 3px 10px rgba(0,0,0,.34)}
+:root[data-os=material][data-theme=light]{--pink:#8f4a60;--pink-ink:#fff;--bg:#fff8f8;--surface:#fcebef;--surface2:#f5dfe4;--md-bar:#ffd9e2;--md-on-bar:#5e1133;--md-on-bg:#8f4a60;--md-on-fg:#fff;--float-edge:0 3px 10px rgba(90,40,55,.16)}
+:root[data-os=material] .sechead h2{font-size:1.55rem;font-weight:800}
+:root[data-os=material] .sechead h2::before{display:none}
+:root[data-os=material] .sechead a{background:var(--surface2);color:var(--text);padding:5px 16px;border-radius:999px;font-weight:600}
+:root[data-os=material] :is(.icon-btn,.btn,.chip,.cont a,.q-item,.ucard .art,.mcard .cover){transition:border-radius .4s var(--spring),transform .45s var(--spring),padding .45s var(--spring)}
+:root[data-os=material] :is(.icon-btn,.btn):active{border-radius:12px}
+:root:root[data-os=material] body .page .quick{gap:3px}
+:root:root[data-os=material] body .page .quick .chip{border-radius:9px;min-height:44px;font-weight:600}
+:root:root[data-os=material] body .page .quick .chip:first-child{border-radius:999px;margin-inline-end:4px;padding-inline:24px;box-shadow:var(--float-edge)}
+:root:root[data-os=material] body .page .quick .chip:nth-child(2){border-start-start-radius:999px;border-end-start-radius:999px}
+:root:root[data-os=material] body .page .quick .chip:last-child{border-start-end-radius:999px;border-end-end-radius:999px}
+:root:root[data-os=material] body .page .quick .chip:active{border-radius:999px;padding-inline:26px}
+:root[data-os=material] .ch-list{background:none;border:0;border-radius:26px;overflow:hidden;display:flex;flex-direction:column;gap:3px}
+:root[data-os=material] .ch-list a{background:var(--surface2);border:0;border-radius:6px}
+:root[data-os=material] .spin{border:0;width:40px;height:40px;background:var(--pink);animation:md-load 2s var(--spring) infinite}
+@keyframes md-load{0%{border-radius:50%;rotate:0deg}25%{border-radius:28%;rotate:130deg;scale:.82}50%{border-radius:50% 12%;rotate:245deg;scale:1.08}75%{border-radius:20%;rotate:315deg}100%{border-radius:50%;rotate:360deg}}
+/* خط التقدم المتموّج */
+:root[data-os=material] :is(.rd-prog,.pbar){height:8px;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='8'%3E%3Cpath d='M0 4Q6 0 12 4T24 4' fill='none' stroke='%23000' stroke-width='3'/%3E%3C/svg%3E") repeat-x;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='8'%3E%3Cpath d='M0 4Q6 0 12 4T24 4' fill='none' stroke='%23000' stroke-width='3'/%3E%3C/svg%3E") repeat-x}
+:root[data-os=material] .opt-row input[type=checkbox]{width:52px;height:32px;border-radius:16px;background:var(--surface2);box-shadow:inset 0 0 0 2px var(--faint)}
+:root[data-os=material] .opt-row input[type=checkbox]::after{width:16px;height:16px;top:8px;inset-inline-start:8px;background:var(--faint);box-shadow:none;transition:all .4s var(--spring)}
+:root[data-os=material] .opt-row input[type=checkbox]:checked{background:var(--pink);box-shadow:none}
+:root[data-os=material] .opt-row input[type=checkbox]:checked::after{width:24px;height:24px;top:4px;inset-inline-start:24px;background:var(--pink-ink)}
+@media(max-width:859px){
+  :root:root[data-os=material] body .bottom{display:flex;align-items:center;gap:2px;width:calc(100% - 24px);max-width:440px;margin-inline:auto;height:66px;padding:0 8px;border:0;background:var(--md-bar);box-shadow:0 10px 26px rgba(0,0,0,.36);-webkit-backdrop-filter:none;backdrop-filter:none}
+  :root:root[data-os=material] body .bottom a{flex:1 1 0;min-width:0;padding:0;height:50px;color:var(--md-on-bar);justify-content:center}
+  :root:root[data-os=material] body .bottom a[aria-current]{flex:0 0 auto;padding:0 18px;background:var(--md-on-bg);color:var(--md-on-fg)}
+  :root:root[data-os=material] body .bottom a:active{border-radius:14px;transform:scale(.92)}
+  :root:root[data-os=material] body .bottom a[aria-current] .ic{fill:color-mix(in srgb,currentColor 30%,transparent)}
+}
+
+/* ============ سامسونج: One UI — زجاج بحافة لامعة، أزرار مجمّعة بكبسولة، وتصنيفات داخل شريط عائم ============ */
+:root[data-os=samsung]{--float:color-mix(in srgb,#2c2c33 74%,transparent);--float-f:blur(22px) saturate(190%);
+  --float-edge:inset 1.5px 1.5px 0 -.3px rgba(255,255,255,.38),inset -1.5px -1.5px 0 -.3px rgba(255,255,255,.22),inset 0 0 0 .5px rgba(255,255,255,.12),0 10px 26px rgba(0,0,0,.5)}
+:root[data-os=samsung][data-theme=light]{--float:rgba(255,255,255,.78);--float-edge:inset 1.5px 1.5px 0 #fff,inset -1px -1px 0 #fff,inset 0 0 0 .5px rgba(0,0,0,.07),0 8px 22px rgba(30,30,60,.16)}
+:root:root[data-os=samsung] body .top .tools{display:flex;align-items:center;gap:2px;padding:3px;border-radius:999px;background:var(--float);box-shadow:var(--float-edge);-webkit-backdrop-filter:var(--float-f);backdrop-filter:var(--float-f);pointer-events:auto}
+:root:root[data-os=samsung] body .top .tools .icon-btn{width:40px;height:40px;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+:root:root[data-os=samsung] body .page .quick{margin:8px -4px -8px;padding:5px;gap:2px;border-radius:999px;background:var(--float);box-shadow:var(--float-edge);-webkit-backdrop-filter:var(--float-f);backdrop-filter:var(--float-f)}
+:root:root[data-os=samsung] body .page .quick .chip{border-radius:999px;min-height:40px}
+:root:root[data-os=samsung] body .page .quick .chip:not(:first-child){background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;color:var(--text)}
+:root[data-os=samsung] :is(.panel,.cont a,.q-item,.wcard,.stat,.ch-list){box-shadow:inset 1px 1px 0 rgba(255,255,255,.08),inset -1px -1px 0 rgba(255,255,255,.04)}
+@media(max-width:859px){
+  :root:root[data-os=samsung] body .bottom{border:0;background:var(--float);box-shadow:var(--float-edge);-webkit-backdrop-filter:var(--float-f);backdrop-filter:var(--float-f)}
+  :root:root[data-os=samsung] body .bottom .lens{background:rgba(255,255,255,.13);box-shadow:inset 1px 1px 0 rgba(255,255,255,.24),inset -1px -1px 0 rgba(255,255,255,.12)}
+  :root:root[data-os=samsung][data-theme=light] body .bottom .lens{background:rgba(40,40,60,.09)}
+}
+
+/* ============ شاومي: HyperOS 4 — زجاج الضوء الناعم: مضيء وشفاف وحوافه تلمع، لا رمادي مطفي ============ */
+:root[data-os=xiaomi]{
+  --soft:linear-gradient(155deg,rgba(255,255,255,.24),rgba(255,255,255,.08) 36%,rgba(255,255,255,.07) 64%,rgba(255,255,255,.19)),rgba(120,124,180,.15);
+  --soft-edge:inset 1.5px 1.5px 0 -.4px rgba(255,255,255,.62),inset -1.5px -1.5px 0 -.4px rgba(255,255,255,.42),inset 0 0 18px rgba(255,255,255,.11),0 12px 30px rgba(0,0,0,.3);
+  --float:var(--soft);--float-f:blur(12px) saturate(240%) brightness(1.35);--float-edge:var(--soft-edge)}
+:root[data-os=xiaomi][data-theme=light]{
+  --soft:linear-gradient(155deg,rgba(255,255,255,.95),rgba(255,255,255,.52) 40%,rgba(255,255,255,.55) 62%,rgba(255,255,255,.9));
+  --soft-edge:inset 1.5px 1.5px 0 #fff,inset -1.5px -1.5px 0 #fff,0 10px 26px rgba(80,90,170,.18);--float-f:blur(12px) saturate(220%)}
+:root:root[data-os=xiaomi] body::before{background:
+  radial-gradient(70% 34% at 88% 2%,rgba(255,150,80,.42),transparent 70%),
+  radial-gradient(75% 40% at 0% 26%,rgba(96,110,255,.44),transparent 72%),
+  radial-gradient(60% 34% at 100% 58%,rgba(40,200,230,.26),transparent 70%),
+  radial-gradient(90% 40% at 40% 104%,color-mix(in srgb,var(--pink) 48%,transparent),transparent 72%)}
+:root:root[data-os=xiaomi][data-theme=light] body::before{opacity:.6}
+@media(max-width:859px){
+  :root:root[data-os=xiaomi] body .bottom{border:0;background:var(--soft);box-shadow:var(--soft-edge);-webkit-backdrop-filter:var(--float-f);backdrop-filter:var(--float-f)}
+  :root:root[data-os=xiaomi] body .bottom .lens{background:linear-gradient(155deg,rgba(255,255,255,.42),rgba(255,255,255,.1) 55%,rgba(255,255,255,.28));box-shadow:inset 1px 1px 0 rgba(255,255,255,.75),inset -1px -1px 0 rgba(255,255,255,.4),0 0 22px color-mix(in srgb,var(--pink) 55%,transparent)}
+  :root:root[data-os=xiaomi] body .bottom a[aria-current]{color:var(--text)}
+}
+@media(max-width:600px){
+  :root:root[data-os=xiaomi] .modal{background:var(--soft),color-mix(in srgb,var(--surface) 52%,transparent);box-shadow:var(--soft-edge);-webkit-backdrop-filter:blur(24px) saturate(240%) brightness(1.25);backdrop-filter:blur(24px) saturate(240%) brightness(1.25)}
+  :root:root[data-os=xiaomi] .modal-bg{background:rgba(6,8,24,.4);-webkit-backdrop-filter:none;backdrop-filter:none}
+}
+
+/* ============ حركة كل نظام أوضح ============ */
+@media(prefers-reduced-motion:no-preference){
+  :root[data-os=material]{--in:in-md .6s var(--spring);--pop:pop-md .6s var(--spring)}
+  :root[data-os=samsung]{--in:in-rise .55s cubic-bezier(.22,1.22,.36,1)}
+  :root[data-os=xiaomi]{--in:in-zoom .55s var(--spring)}
+  :root:root[data-os=material] body .bottom a[aria-current]{animation:md-grow .55s var(--spring)}
+  :root[data-os=samsung] :is(.icon-btn,.btn,.chip,.cont a,.q-item,.mcard,.ucard):active{transform:scale(.93);filter:brightness(1.25)}
+  :root[data-os=xiaomi] :is(.icon-btn,.btn,.chip,.cont a,.q-item,.mcard,.ucard):active{transform:scale(.92);filter:brightness(1.3)}
+}
+@keyframes md-grow{from{padding-inline:4px;opacity:.4}}
+@keyframes pop-md{0%{scale:.6;rotate:-20deg}100%{scale:1;rotate:0deg}}
+/* أزرار التصنيف تمر فوق الصور: الكتابة تبقى مقروءة */
+:root:root body .page .quick .chip:not(:first-child){color:var(--text)}
+:root:root:root[data-os=ios] body .page .quick .chip:not(:first-child){background:linear-gradient(rgba(20,20,26,.56),rgba(20,20,26,.56))}
+:root:root:root[data-os=ios][data-theme=light] body .page .quick .chip:not(:first-child){background:linear-gradient(rgba(255,255,255,.72),rgba(255,255,255,.72))}
+:root:root[data-os=ios] body .top .logo{text-shadow:0 1px 3px rgba(0,0,0,.8)}
+:root:root[data-os=ios] body .top .icon-btn .ic{filter:drop-shadow(0 1px 2px rgba(0,0,0,.7))}
+:root:root[data-os=ios][data-theme=light] body .top .logo{text-shadow:0 1px 3px rgba(255,255,255,.85)}
+:root:root[data-os=ios][data-theme=light] body .top .icon-btn .ic{filter:drop-shadow(0 1px 2px rgba(255,255,255,.85))}
+/* شاومي: ما يطفو فوق المحتوى يأخذ عمقاً داكناً خفيفاً تحت الضوء حتى لا يبيضّ */
+:root:root[data-os=xiaomi]{--float:linear-gradient(155deg,rgba(255,255,255,.22),rgba(255,255,255,.05) 38%,rgba(255,255,255,.04) 64%,rgba(255,255,255,.17)),rgba(26,26,44,.46);--float-f:blur(14px) saturate(230%) brightness(1.12)}
+:root:root[data-os=xiaomi][data-theme=light]{--float:linear-gradient(155deg,rgba(255,255,255,.96),rgba(255,255,255,.72) 40%,rgba(255,255,255,.75) 62%,rgba(255,255,255,.94));--float-f:blur(14px) saturate(200%)}
+:root:root[data-os=xiaomi] body .top .logo,:root:root[data-os=xiaomi] body .page .quick .chip{text-shadow:0 1px 2px rgba(0,0,0,.45)}
+:root:root[data-os=xiaomi][data-theme=light] body .top .logo,:root:root[data-os=xiaomi][data-theme=light] body .page .quick .chip{text-shadow:none}
+/* القطع الصغيرة أعلى الصفحة: صبغة صافية أغمق قليلاً (بلا تغبيش) لتبقى واضحة فوق الصور */
+:root:root:root.lg-real[data-os=ios] body .top :is(.logo,.icon-btn){background:linear-gradient(rgba(20,20,26,.4),rgba(20,20,26,.4))}
+:root:root:root.lg-real[data-os=ios][data-theme=light] body .top :is(.logo,.icon-btn){background:linear-gradient(rgba(255,255,255,.55),rgba(255,255,255,.55))}
+@media(max-width:859px){
+  :root:root[data-os=xiaomi] body .bottom{background:var(--float);-webkit-backdrop-filter:var(--float-f);backdrop-filter:var(--float-f)}
+  :root:root[data-os=xiaomi] body .bottom a:not([aria-current]){color:color-mix(in srgb,var(--text) 80%,transparent);text-shadow:0 1px 2px rgba(0,0,0,.5)}
+  :root:root[data-os=xiaomi][data-theme=light] body .bottom a:not([aria-current]){text-shadow:none}
+}
 </style>
 </head>
 <body>
@@ -4653,14 +4778,15 @@ async function qkCover(mangaId, g) {
     };
     const filterFor = (w, h) => {
       const id = 'lg-' + w + 'x' + h; if (made.has(id)) return id;
+      const r = Math.min(w, h) / 2;
       if (!svg) { svg = document.createElementNS(NS, 'svg'); svg.setAttribute('width', '0'); svg.setAttribute('height', '0'); svg.style.position = 'absolute'; document.body.appendChild(svg); }
       const f = document.createElementNS(NS, 'filter');
       for (const [k, v] of Object.entries({ id, x: 0, y: 0, width: w, height: h, filterUnits: 'userSpaceOnUse', 'color-interpolation-filters': 'sRGB' })) f.setAttribute(k, v);
-      f.innerHTML = `<feImage href="${mapUrl(w, h)}" x="0" y="0" width="${w}" height="${h}" result="m" preserveAspectRatio="none"/><feDisplacementMap in="SourceGraphic" in2="m" scale="40" xChannelSelector="R" yChannelSelector="G"/>`;
+      f.innerHTML = `<feImage href="${mapUrl(w, h)}" x="0" y="0" width="${w}" height="${h}" result="m" preserveAspectRatio="none"/><feDisplacementMap in="SourceGraphic" in2="m" scale="${Math.min(40, Math.round(r * 1.2))}" xChannelSelector="R" yChannelSelector="G"/>`;
       svg.appendChild(f); made.set(id, 1); if (made.size > 40) { const old = made.keys().next().value; made.delete(old); const n = document.getElementById(old); if (n) n.remove(); }
       return id;
     };
-    const SEL = '#bottom .cap,#bottom .b-search,#top .icon-btn';
+    const SEL = '#bottom .cap,#bottom .b-search,#top .icon-btn,#top .logo';
     let t = null;
     const apply = () => {
       const on = root.dataset.os === 'ios' && !document.body.classList.contains('reading'); root.classList.toggle('lg-real', on);
