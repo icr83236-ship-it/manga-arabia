@@ -66,7 +66,7 @@ body.reading .rd-cm textarea,body.reading .rd-cm select{background-color:var(--s
 }
 
 /* ---- المحادثة: رأس وحقل كتابة عائمان بستايل النظام ---- */
-:root[data-os]:not([data-os=classic]) .dm-wrap{border:0;background:radial-gradient(70% 30% at 100% 0%,color-mix(in srgb,var(--pink) 14%,transparent),transparent),radial-gradient(70% 34% at 0% 100%,color-mix(in srgb,var(--blue) 14%,transparent),transparent),var(--bg)}
+:root[data-os]:not([data-os=classic]) .dm-wrap{border:0;background:var(--bg)}
 :root[data-os]:not([data-os=classic]) .dm-head{margin:calc(8px + env(safe-area-inset-top)) 8px 0;padding:7px 10px;border:1px solid var(--glass-line);border-radius:var(--r-lg);background:var(--glass);box-shadow:var(--glass-shadow)}
 :root[data-os]:not([data-os=classic]) .dm-foot{background:transparent;border-top:0;padding:6px 8px calc(8px + env(safe-area-inset-bottom))}
 :root[data-os]:not([data-os=classic]) .dm-wrap.kb .dm-foot{padding-bottom:8px}
@@ -202,12 +202,6 @@ body.reading .rd-cm textarea,body.reading .rd-cm select{background-color:var(--s
 :root[data-os=xiaomi][data-theme=light]{
   --soft:linear-gradient(155deg,rgba(255,255,255,.95),rgba(255,255,255,.52) 40%,rgba(255,255,255,.55) 62%,rgba(255,255,255,.9));
   --soft-edge:inset 1.5px 1.5px 0 #fff,inset -1.5px -1.5px 0 #fff,0 10px 26px rgba(80,90,170,.18);--float-f:blur(12px) saturate(220%)}
-:root:root[data-os=xiaomi] body::before{background:
-  radial-gradient(70% 34% at 88% 2%,rgba(255,150,80,.42),transparent 70%),
-  radial-gradient(75% 40% at 0% 26%,rgba(96,110,255,.44),transparent 72%),
-  radial-gradient(60% 34% at 100% 58%,rgba(40,200,230,.26),transparent 70%),
-  radial-gradient(90% 40% at 40% 104%,color-mix(in srgb,var(--pink) 48%,transparent),transparent 72%)}
-:root:root[data-os=xiaomi][data-theme=light] body::before{opacity:.6}
 @media(max-width:859px){
   :root:root[data-os=xiaomi] body .bottom{border:0;background:var(--soft);box-shadow:var(--soft-edge);-webkit-backdrop-filter:var(--float-f);backdrop-filter:var(--float-f)}
   :root:root[data-os=xiaomi] body .bottom .lens{background:linear-gradient(155deg,rgba(255,255,255,.42),rgba(255,255,255,.1) 55%,rgba(255,255,255,.28));box-shadow:inset 1px 1px 0 rgba(255,255,255,.75),inset -1px -1px 0 rgba(255,255,255,.4),0 0 22px color-mix(in srgb,var(--pink) 55%,transparent)}
@@ -250,3 +244,61 @@ body.reading .rd-cm textarea,body.reading .rd-cm select{background-color:var(--s
   :root:root[data-os=xiaomi] body .bottom a:not([aria-current]){color:color-mix(in srgb,var(--text) 80%,transparent);text-shadow:0 1px 2px rgba(0,0,0,.5)}
   :root:root[data-os=xiaomi][data-theme=light] body .bottom a:not([aria-current]){text-shadow:none}
 }
+
+/* ============ الخلفية: سودة صافية بلا نقاط ولا توهج، مع خلفيات يختارها المستخدم ============ */
+:root:root:root:not([data-theme=light]){--bg:#000}
+:root:root:root{--dot:transparent;
+  --w-lights:radial-gradient(60% 40% at 90% 2%,rgba(255,79,163,.46),transparent 70%),radial-gradient(70% 42% at 0% 42%,rgba(60,110,255,.42),transparent 72%),radial-gradient(80% 40% at 60% 104%,rgba(170,80,255,.44),transparent 72%);
+  --w-night:radial-gradient(1.4px 1.4px at 20px 30px,#fff,transparent 60%) 0 0/140px 170px,radial-gradient(1px 1px at 90px 110px,rgba(255,255,255,.75),transparent 60%) 0 0/170px 210px,radial-gradient(1.2px 1.2px at 60px 70px,rgba(180,200,255,.8),transparent 60%) 0 0/110px 130px,linear-gradient(180deg,#040618,#0c1442 70%,#1c1244);
+  --w-sakura:radial-gradient(60% 40% at 85% 8%,rgba(255,110,175,.5),transparent 70%),radial-gradient(55% 38% at 8% 62%,rgba(255,170,205,.3),transparent 70%),radial-gradient(70% 36% at 70% 104%,rgba(214,23,111,.42),transparent 72%),linear-gradient(#1c0813,#0a0307);
+  --w-ocean:radial-gradient(70% 36% at 20% 0%,rgba(40,210,230,.34),transparent 70%),linear-gradient(170deg,#001b2e,#003c4e 55%,#000f16);
+  --w-sunset:linear-gradient(180deg,#12061f,#461142 45%,#96362a 80%,#230b07);
+  --w-dots:radial-gradient(rgba(255,255,255,.17) 1.3px,transparent 1.6px) 0 0/10px 10px;
+  --w-speed:radial-gradient(circle at 50% 36%,#000 0 20%,transparent 68%),repeating-conic-gradient(from 0deg at 50% 36%,rgba(255,255,255,.17) 0deg .5deg,transparent .5deg 3.4deg)}
+:root[data-wall=lights]{--wall:var(--w-lights)} :root[data-wall=night]{--wall:var(--w-night)} :root[data-wall=sakura]{--wall:var(--w-sakura)} :root[data-wall=ocean]{--wall:var(--w-ocean)}
+:root[data-wall=sunset]{--wall:var(--w-sunset)} :root[data-wall=dots]{--wall:var(--w-dots)} :root[data-wall=speed]{--wall:var(--w-speed)}
+:root[data-wall=custom]{--wall:linear-gradient(rgba(0,0,0,var(--wall-dim,.6)),rgba(0,0,0,var(--wall-dim,.6))),var(--wall-img) center/cover no-repeat}
+:root[data-wall=custom][data-theme=light]{--wall:linear-gradient(rgba(255,255,255,var(--wall-dim,.6)),rgba(255,255,255,var(--wall-dim,.6))),var(--wall-img) center/cover no-repeat}
+:root:root:root:root body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:1;background:var(--wall,none)}
+:root:root:root:root[data-theme=light][data-wall]:not([data-wall=custom]) body::before{opacity:.32}
+:root:root:root:root[data-theme=light]:is([data-wall=dots],[data-wall=speed]) body::before{filter:invert(1);opacity:.6}
+:root:root:root:root body.reading::before{display:none}
+:root:root:root[data-wall] body .dm-wrap{background:var(--wall),var(--bg)}
+.walls{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:10px;margin-top:10px}
+.wsw{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0;font-size:.76rem;color:var(--muted);line-height:1.4;text-align:center}
+.wsw i{display:block;width:100%;aspect-ratio:3/4;border-radius:14px;border:2px solid var(--line2);background:#000;overflow:hidden}
+.wsw[aria-pressed=true]{color:var(--text);font-weight:700} .wsw[aria-pressed=true] i{border-color:var(--pink);box-shadow:0 0 0 2px var(--pink)}
+.wsw[data-k=lights] i{background:var(--w-lights),#000} .wsw[data-k=night] i{background:var(--w-night)} .wsw[data-k=sakura] i{background:var(--w-sakura)} .wsw[data-k=ocean] i{background:var(--w-ocean)}
+.wsw[data-k=sunset] i{background:var(--w-sunset)} .wsw[data-k=dots] i{background:var(--w-dots),#000} .wsw[data-k=speed] i{background:var(--w-speed),#000} .wsw[data-k=custom] i{background:var(--wall-img) center/cover}
+#walld{width:100%;accent-color:var(--pink)}
+/* الكتابة المكشوفة فوق الخلفية تبقى واضحة */
+:root[data-wall] body #view :is(h1,h2,h3,p,.hint,.muted,.meta,.sec-head a){text-shadow:0 1px 3px rgba(0,0,0,.9),0 0 10px rgba(0,0,0,.6)}
+:root[data-wall][data-theme=light] body #view :is(h1,h2,h3,p,.hint,.muted,.meta,.sec-head a){text-shadow:0 0 3px #fff,0 0 10px rgba(255,255,255,.9)}
+
+/* ============ آيفون: الأزرار الوردية زجاج شفاف بنفس خامة أزرار الزجاج ============ */
+:root:root:root:root[data-os=ios] :is(.btn.primary,.chip.on,button.chip[aria-pressed=true],.quick .chip:first-child,.slide .go,.rd-fabs button.on,.rv-like.on,.vp-btn.on){
+  background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,0) 52%,rgba(255,255,255,.07)),linear-gradient(color-mix(in srgb,var(--pink) 46%,transparent),color-mix(in srgb,var(--pink) 46%,transparent));color:#fff;border:0;
+  box-shadow:inset 0 1px .5px rgba(255,255,255,.5),inset 0 -1px .5px rgba(255,255,255,.18),inset 0 0 0 1px color-mix(in srgb,var(--pink) 55%,transparent),0 4px 10px rgba(0,0,0,.28);
+  -webkit-backdrop-filter:none;backdrop-filter:none;text-shadow:0 1px 2px rgba(0,0,0,.45)}
+:root:root:root:root:root[data-os=ios] body .page .quick .chip:first-child{box-shadow:inset 0 1px .5px rgba(255,255,255,.5),inset 0 -1px .5px rgba(255,255,255,.18),inset 0 0 0 1px color-mix(in srgb,var(--pink) 55%,transparent),0 4px 10px rgba(0,0,0,.26)}
+:root:root:root:root[data-os=ios][data-theme=light] :is(.btn.primary,.chip.on,button.chip[aria-pressed=true],.quick .chip:first-child,.slide .go,.rd-fabs button.on,.rv-like.on,.vp-btn.on){
+  background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,0) 52%),linear-gradient(color-mix(in srgb,var(--pink) 80%,transparent),color-mix(in srgb,var(--pink) 80%,transparent));text-shadow:0 1px 2px rgba(90,0,40,.35)}
+
+/* ============ السحب بالإصبع على الشريط السفلي: الزجاج يتبع الإصبع ============ */
+:root:is([data-os=ios],[data-os=samsung],[data-os=xiaomi],[data-os=oppo],[data-os=vivo],[data-os=huawei]) body .bottom{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.bottom a{-webkit-user-drag:none}
+@media(max-width:859px){
+  :root:root:root:root body .bottom.scrub{isolation:isolate}
+  :root:root:root:root body .bottom.scrub .lens{display:block;position:absolute;left:0;top:4px;bottom:4px;z-index:-1;border-radius:999px;background:rgba(255,255,255,.17);box-shadow:inset 0 0 0 1px rgba(255,255,255,.45),0 8px 22px rgba(0,0,0,.36);transition:transform .14s cubic-bezier(.3,1.2,.5,1),width .14s}
+  :root:root:root:root[data-theme=light] body .bottom.scrub .lens{background:rgba(70,70,100,.13);box-shadow:inset 0 0 0 1px rgba(255,255,255,.9),0 8px 22px rgba(30,30,70,.2)}
+  :root:root:root:root body .bottom.scrub a{color:var(--text);background:none}
+  :root:root:root:root body .bottom.scrub a::before{opacity:0}
+  :root:root:root:root body .bottom.scrub a.hot{color:var(--pink)}
+  :root:root:root:root body .bottom.scrub a .ic{transition:scale .2s}
+  :root:root:root:root body .bottom.scrub a.hot .ic{scale:1.18}
+  :root:root:root:root[data-os=ios] body .bottom.scrub a.b-search.hot{scale:1.14}
+}
+
+/* ظل أزرار الصف العلوي بقدر مساحته، حتى لا يُقصّ ويبان كمستطيل فوق الخلفيات الفاتحة */
+:root:root:root body .page .quick{--float-edge:inset 0 0 0 1px var(--line),0 4px 10px rgba(0,0,0,.24);--lg-edge:inset 0 0 0 .5px rgba(255,255,255,.14),0 4px 10px rgba(0,0,0,.3)}
+:root:root:root[data-theme=light] body .page .quick{--float-edge:inset 0 0 0 1px var(--line),0 4px 10px rgba(30,30,70,.14);--lg-edge:inset 0 0 0 .5px rgba(0,0,0,.09),0 4px 10px rgba(30,30,70,.14)}

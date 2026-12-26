@@ -37,8 +37,8 @@ function skinAuto() {
   return detectSkin(navigator.userAgent, '', navigator.platform, navigator.maxTouchPoints || 0);
 }
 const THEME_BAR = {
-  classic: ['#0d1230', '#eef0f7'], ios: ['#000000', '#f2f2f7'], samsung: ['#000000', '#f2f2f4'], xiaomi: ['#07070a', '#eef0f6'],
-  oppo: ['#08090b', '#f4f5f7'], vivo: ['#0a0b10', '#f3f4f8'], huawei: ['#000000', '#f1f3f5'], material: ['#161215', '#fff7f9']
+  classic: ['#000000', '#eef0f7'], ios: ['#000000', '#f2f2f7'], samsung: ['#000000', '#f2f2f4'], xiaomi: ['#000000', '#eef0f6'],
+  oppo: ['#000000', '#f4f5f7'], vivo: ['#000000', '#f3f4f8'], huawei: ['#000000', '#f1f3f5'], material: ['#000000', '#fff7f9']
 };
 function themeBar() {
   const m = $('meta[name="theme-color"]'); if (!m) return;

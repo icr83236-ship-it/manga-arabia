@@ -51,6 +51,51 @@
     const watch = () => { ro.disconnect(); const c = bot.querySelector('.cap'); if (c) ro.observe(c); };
     new MutationObserver(watch).observe(bot, { childList: true }); watch();
   }
+  // ---------- السحب على الشريط السفلي: اضغط واسحب، والزجاج يتبع الإصبع، ويُفتح ما ترفع إصبعك عنده ----------
+  // للأشكال ذات الشريط الزجاجي العائم فقط (ليس بكسل ولا التصميم الأصلي)
+  if (bot) {
+    const SCRUB = ['ios', 'samsung', 'xiaomi', 'oppo', 'vivo', 'huawei'];
+    let s = null, swallow = 0;
+    const can = () => SCRUB.includes(root.dataset.os) && innerWidth < 860;
+    const links = () => Array.from(bot.querySelectorAll('a[href]')).filter(a => a.offsetWidth);
+    const apart = a => root.dataset.os === 'ios' && a.classList.contains('b-search'); // زر البحث المنفصل في آيفون
+    const nearest = x => { let best = null, d = Infinity; for (const a of links()) { const r = a.getBoundingClientRect(), dd = x < r.left ? r.left - x : x > r.right ? x - r.right : 0; if (dd < d) { d = dd; best = a; } } return best; };
+    const lensTo = (a, x, stretch) => {
+      const lens = bot.querySelector('.lens'); if (!lens || !lens.offsetParent) return;
+      if (apart(a)) { lens.style.opacity = '0'; return; }
+      const host = lens.offsetParent, h = host.getBoundingClientRect(), k = h.width / (host.offsetWidth || h.width || 1), r = a.getBoundingClientRect();
+      const tabs = links().filter(n => !apart(n)).map(n => n.getBoundingClientRect());
+      const lo = Math.min(...tabs.map(n => n.left)), hi = Math.max(...tabs.map(n => n.right));
+      const cx = x == null ? r.left + r.width / 2 : Math.min(hi - r.width / 2, Math.max(lo + r.width / 2, x));
+      lens.style.opacity = '1'; lens.style.width = (r.width / k - 4) + 'px';
+      // التكبير داخل transform بعد الإزاحة، حتى لا يضرب المسافة فتتأخر الزجاجة عن الإصبع
+      const at = `translateX(${(cx - r.width / 2 - h.left) / k - host.clientLeft + 2}px)`;
+      lens.style.transform = x == null ? at : `${at} scale(${1.06 + stretch}, ${1.14 - stretch / 3})`;
+    };
+    const move = x => {
+      const hot = nearest(x); if (!hot) return;
+      if (hot !== s.hot) { if (s.hot) { s.hot.classList.remove('hot'); try { if (navigator.vibrate) navigator.vibrate(6); } catch { } } hot.classList.add('hot'); s.hot = hot; }
+      const stretch = Math.min(.24, Math.abs(x - s.px) / 60); s.px = x; lensTo(hot, x, stretch);
+      clearTimeout(s.rest); s.rest = setTimeout(() => { if (s && s.on) lensTo(s.hot, s.x, 0); }, 90); // ترجع لشكلها لما يوقف الإصبع
+    };
+    const start = () => { if (!s || s.on) return; clearTimeout(s.timer); s.on = true; bot.classList.add('scrub'); try { bot.setPointerCapture(s.id); } catch { } move(s.x); };
+    const end = go => {
+      if (!s) return; const { on, hot, timer, rest } = s; clearTimeout(timer); clearTimeout(rest); s = null; if (!on) return;
+      const lens = bot.querySelector('.lens');
+      if (go && hot) lensTo(hot, null);
+      if (hot) hot.classList.remove('hot');
+      bot.classList.remove('scrub');
+      if (go && hot) hot.click(); else placeLens();
+      swallow = performance.now() + 400; // النقرة التي يولّدها المتصفح بعد الرفع لا تُحسب مرتين
+    };
+    bot.addEventListener('pointerdown', e => { if (!can() || e.button > 0 || s) return; s = { id: e.pointerId, x0: e.clientX, x: e.clientX, px: e.clientX, on: false, hot: null, timer: setTimeout(start, 230) }; }, { passive: true });
+    window.addEventListener('pointermove', e => { if (!s || e.pointerId !== s.id) return; s.x = e.clientX; if (!s.on && Math.abs(e.clientX - s.x0) > 8) start(); else if (s.on) move(e.clientX); }, { passive: true });
+    window.addEventListener('pointerup', e => { if (!s || e.pointerId !== s.id) return; end(e.clientY > bot.getBoundingClientRect().top - 60); }, { passive: true });
+    window.addEventListener('pointercancel', e => { if (s && e.pointerId === s.id) end(false); }, { passive: true });
+    document.addEventListener('click', e => { if (swallow && performance.now() < swallow) { swallow = 0; e.preventDefault(); e.stopPropagation(); } }, true);
+    bot.addEventListener('contextmenu', e => { if (can()) e.preventDefault(); });
+    bot.addEventListener('dragstart', e => e.preventDefault());
+  }
   // ---------- تموّج من مكان اللمس (أندرويد وسامسونج وشاومي وأوبو) ----------
   document.addEventListener('pointerdown', e => {
     if (!['material', 'samsung', 'xiaomi', 'oppo'].includes(root.dataset.os)) return;

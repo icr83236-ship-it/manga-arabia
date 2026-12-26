@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-jK55fgDBGB1NU/CbQOQ0sxfCMbRbllAwK5XBgb8mZbc=' 'sha256-qeVGLPJYkm8yS45Z/IaqN1yFU5Msr8BlQUOxaRhwUPE='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https: https://qdtibsevlttwwbqyuqia.supabase.co; media-src 'self' blob: https://qdtibsevlttwwbqyuqia.supabase.co; connect-src https://qdtibsevlttwwbqyuqia.supabase.co; base-uri 'none'; object-src 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-jK55fgDBGB1NU/CbQOQ0sxfCMbRbllAwK5XBgb8mZbc=' 'sha256-zf63QeNGHm/tIq0JVWwiNxYk3unQTF/Xy9I2MUQm0wQ='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https: https://qdtibsevlttwwbqyuqia.supabase.co; media-src 'self' blob: https://qdtibsevlttwwbqyuqia.supabase.co; connect-src https://qdtibsevlttwwbqyuqia.supabase.co; base-uri 'none'; object-src 'none'; form-action 'none'">
 <meta name="theme-color" content="#0d1230">
 <meta name="color-scheme" content="dark light">
 <meta name="referrer" content="strict-origin-when-cross-origin">
@@ -693,11 +693,6 @@ html.soft #view *{animation:none!important}
   --lg-bg:linear-gradient(180deg,rgba(255,255,255,.75),rgba(255,255,255,.38) 45%,rgba(255,255,255,.6)),rgba(255,255,255,.28);
   --lg-edge:inset 0 1px .5px #fff,inset 0 -1px .5px rgba(255,255,255,.9),inset 0 0 0 .5px rgba(0,0,0,.05),0 10px 30px rgba(30,30,70,.16)}
 :root[data-os=ios] body{font-size:16.5px;-webkit-font-smoothing:antialiased}
-/* ضوء ملوّن خفيف خلف المحتوى حتى يظهر الزجاج */
-:root[data-os=ios] body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:
-  radial-gradient(60% 40% at 90% 0%,color-mix(in srgb,var(--pink) 26%,transparent),transparent 70%),
-  radial-gradient(55% 40% at 0% 45%,rgba(10,132,255,.2),transparent 70%),
-  radial-gradient(70% 40% at 60% 105%,rgba(191,90,242,.24),transparent 70%)}
 :root[data-os=ios] .page>.wrap>h1{font-size:2.15rem;letter-spacing:-.01em;padding-top:4px}
 :root[data-os=ios] h2{font-size:1.35rem} :root[data-os=ios] h3{font-size:1.06rem}
 /* الشريط العلوي بلا خلفية: تلاشٍ ضبابي تحت أزرار زجاجية عائمة */
@@ -835,11 +830,6 @@ html.soft #view *{animation:none!important}
   --soft-edge:inset 0 1px 0 rgba(255,255,255,.16),0 14px 30px rgba(0,0,0,.34)}
 :root[data-os=xiaomi][data-theme=light]{--bg:#eef0f6;--bg2:#e6e8f0;--surface:#fff;--surface2:#eceef4;--line:#e3e5ee;--line2:#c9ccd9;--text:#07080d;--muted:#5a5d6b;--faint:#7e8190;
   --soft:linear-gradient(160deg,rgba(255,255,255,.95),rgba(255,255,255,.6) 45%,rgba(255,255,255,.78));--soft-edge:inset 0 1px 0 #fff,0 12px 28px rgba(60,66,120,.13)}
-/* إضاءة محيطة تتخلل الطبقات */
-:root[data-os=xiaomi] body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:
-  radial-gradient(70% 36% at 80% -4%,rgba(255,170,90,.2),transparent 70%),
-  radial-gradient(60% 40% at 0% 30%,rgba(120,110,255,.2),transparent 70%),
-  radial-gradient(80% 36% at 50% 108%,color-mix(in srgb,var(--pink) 22%,transparent),transparent 70%)}
 :root[data-os=xiaomi] .top{background:none;border-bottom:0;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
 :root[data-os=xiaomi] .page>.wrap>h1{font-size:2.1rem;font-weight:600;padding:14px 6px 8px}
 :root[data-os=xiaomi] .btn{border-radius:20px;min-height:48px;font-weight:500}
@@ -924,7 +914,6 @@ html.soft #view *{animation:none!important}
   --edge:linear-gradient(150deg,rgba(255,255,255,.55),rgba(255,255,255,.06) 30%,rgba(255,255,255,.04) 65%,color-mix(in srgb,var(--pink) 55%,transparent))}
 :root[data-os=huawei][data-theme=light]{--bg:#f1f3f5;--bg2:#e7eaed;--surface:#fff;--surface2:#e9ebee;--line:#e2e5e9;--line2:#c9cdd3;--text:#181a1c;--muted:#5d636b;--faint:#80868e;
   --edge:linear-gradient(150deg,#fff,rgba(255,255,255,.4) 35%,rgba(0,0,0,.05) 65%,color-mix(in srgb,var(--pink) 45%,transparent))}
-:root[data-os=huawei] body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(90% 34% at 50% -6%,rgba(80,140,255,.2),transparent 70%),radial-gradient(70% 30% at 100% 108%,color-mix(in srgb,var(--pink) 18%,transparent),transparent 70%)}
 :root[data-os=huawei] .top{background:color-mix(in srgb,var(--bg) 55%,transparent);border-bottom:0;-webkit-backdrop-filter:var(--gf);backdrop-filter:var(--gf)}
 :root[data-os=huawei] .page>.wrap>h1{font-size:1.9rem;padding-top:8px}
 :root[data-os=huawei] .btn{border-radius:99px;min-height:42px}
@@ -1057,7 +1046,7 @@ body.reading .rd-cm textarea,body.reading .rd-cm select{background-color:var(--s
 }
 
 /* ---- المحادثة: رأس وحقل كتابة عائمان بستايل النظام ---- */
-:root[data-os]:not([data-os=classic]) .dm-wrap{border:0;background:radial-gradient(70% 30% at 100% 0%,color-mix(in srgb,var(--pink) 14%,transparent),transparent),radial-gradient(70% 34% at 0% 100%,color-mix(in srgb,var(--blue) 14%,transparent),transparent),var(--bg)}
+:root[data-os]:not([data-os=classic]) .dm-wrap{border:0;background:var(--bg)}
 :root[data-os]:not([data-os=classic]) .dm-head{margin:calc(8px + env(safe-area-inset-top)) 8px 0;padding:7px 10px;border:1px solid var(--glass-line);border-radius:var(--r-lg);background:var(--glass);box-shadow:var(--glass-shadow)}
 :root[data-os]:not([data-os=classic]) .dm-foot{background:transparent;border-top:0;padding:6px 8px calc(8px + env(safe-area-inset-bottom))}
 :root[data-os]:not([data-os=classic]) .dm-wrap.kb .dm-foot{padding-bottom:8px}
@@ -1193,12 +1182,6 @@ body.reading .rd-cm textarea,body.reading .rd-cm select{background-color:var(--s
 :root[data-os=xiaomi][data-theme=light]{
   --soft:linear-gradient(155deg,rgba(255,255,255,.95),rgba(255,255,255,.52) 40%,rgba(255,255,255,.55) 62%,rgba(255,255,255,.9));
   --soft-edge:inset 1.5px 1.5px 0 #fff,inset -1.5px -1.5px 0 #fff,0 10px 26px rgba(80,90,170,.18);--float-f:blur(12px) saturate(220%)}
-:root:root[data-os=xiaomi] body::before{background:
-  radial-gradient(70% 34% at 88% 2%,rgba(255,150,80,.42),transparent 70%),
-  radial-gradient(75% 40% at 0% 26%,rgba(96,110,255,.44),transparent 72%),
-  radial-gradient(60% 34% at 100% 58%,rgba(40,200,230,.26),transparent 70%),
-  radial-gradient(90% 40% at 40% 104%,color-mix(in srgb,var(--pink) 48%,transparent),transparent 72%)}
-:root:root[data-os=xiaomi][data-theme=light] body::before{opacity:.6}
 @media(max-width:859px){
   :root:root[data-os=xiaomi] body .bottom{border:0;background:var(--soft);box-shadow:var(--soft-edge);-webkit-backdrop-filter:var(--float-f);backdrop-filter:var(--float-f)}
   :root:root[data-os=xiaomi] body .bottom .lens{background:linear-gradient(155deg,rgba(255,255,255,.42),rgba(255,255,255,.1) 55%,rgba(255,255,255,.28));box-shadow:inset 1px 1px 0 rgba(255,255,255,.75),inset -1px -1px 0 rgba(255,255,255,.4),0 0 22px color-mix(in srgb,var(--pink) 55%,transparent)}
@@ -1241,6 +1224,64 @@ body.reading .rd-cm textarea,body.reading .rd-cm select{background-color:var(--s
   :root:root[data-os=xiaomi] body .bottom a:not([aria-current]){color:color-mix(in srgb,var(--text) 80%,transparent);text-shadow:0 1px 2px rgba(0,0,0,.5)}
   :root:root[data-os=xiaomi][data-theme=light] body .bottom a:not([aria-current]){text-shadow:none}
 }
+
+/* ============ الخلفية: سودة صافية بلا نقاط ولا توهج، مع خلفيات يختارها المستخدم ============ */
+:root:root:root:not([data-theme=light]){--bg:#000}
+:root:root:root{--dot:transparent;
+  --w-lights:radial-gradient(60% 40% at 90% 2%,rgba(255,79,163,.46),transparent 70%),radial-gradient(70% 42% at 0% 42%,rgba(60,110,255,.42),transparent 72%),radial-gradient(80% 40% at 60% 104%,rgba(170,80,255,.44),transparent 72%);
+  --w-night:radial-gradient(1.4px 1.4px at 20px 30px,#fff,transparent 60%) 0 0/140px 170px,radial-gradient(1px 1px at 90px 110px,rgba(255,255,255,.75),transparent 60%) 0 0/170px 210px,radial-gradient(1.2px 1.2px at 60px 70px,rgba(180,200,255,.8),transparent 60%) 0 0/110px 130px,linear-gradient(180deg,#040618,#0c1442 70%,#1c1244);
+  --w-sakura:radial-gradient(60% 40% at 85% 8%,rgba(255,110,175,.5),transparent 70%),radial-gradient(55% 38% at 8% 62%,rgba(255,170,205,.3),transparent 70%),radial-gradient(70% 36% at 70% 104%,rgba(214,23,111,.42),transparent 72%),linear-gradient(#1c0813,#0a0307);
+  --w-ocean:radial-gradient(70% 36% at 20% 0%,rgba(40,210,230,.34),transparent 70%),linear-gradient(170deg,#001b2e,#003c4e 55%,#000f16);
+  --w-sunset:linear-gradient(180deg,#12061f,#461142 45%,#96362a 80%,#230b07);
+  --w-dots:radial-gradient(rgba(255,255,255,.17) 1.3px,transparent 1.6px) 0 0/10px 10px;
+  --w-speed:radial-gradient(circle at 50% 36%,#000 0 20%,transparent 68%),repeating-conic-gradient(from 0deg at 50% 36%,rgba(255,255,255,.17) 0deg .5deg,transparent .5deg 3.4deg)}
+:root[data-wall=lights]{--wall:var(--w-lights)} :root[data-wall=night]{--wall:var(--w-night)} :root[data-wall=sakura]{--wall:var(--w-sakura)} :root[data-wall=ocean]{--wall:var(--w-ocean)}
+:root[data-wall=sunset]{--wall:var(--w-sunset)} :root[data-wall=dots]{--wall:var(--w-dots)} :root[data-wall=speed]{--wall:var(--w-speed)}
+:root[data-wall=custom]{--wall:linear-gradient(rgba(0,0,0,var(--wall-dim,.6)),rgba(0,0,0,var(--wall-dim,.6))),var(--wall-img) center/cover no-repeat}
+:root[data-wall=custom][data-theme=light]{--wall:linear-gradient(rgba(255,255,255,var(--wall-dim,.6)),rgba(255,255,255,var(--wall-dim,.6))),var(--wall-img) center/cover no-repeat}
+:root:root:root:root body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:1;background:var(--wall,none)}
+:root:root:root:root[data-theme=light][data-wall]:not([data-wall=custom]) body::before{opacity:.32}
+:root:root:root:root[data-theme=light]:is([data-wall=dots],[data-wall=speed]) body::before{filter:invert(1);opacity:.6}
+:root:root:root:root body.reading::before{display:none}
+:root:root:root[data-wall] body .dm-wrap{background:var(--wall),var(--bg)}
+.walls{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:10px;margin-top:10px}
+.wsw{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0;font-size:.76rem;color:var(--muted);line-height:1.4;text-align:center}
+.wsw i{display:block;width:100%;aspect-ratio:3/4;border-radius:14px;border:2px solid var(--line2);background:#000;overflow:hidden}
+.wsw[aria-pressed=true]{color:var(--text);font-weight:700} .wsw[aria-pressed=true] i{border-color:var(--pink);box-shadow:0 0 0 2px var(--pink)}
+.wsw[data-k=lights] i{background:var(--w-lights),#000} .wsw[data-k=night] i{background:var(--w-night)} .wsw[data-k=sakura] i{background:var(--w-sakura)} .wsw[data-k=ocean] i{background:var(--w-ocean)}
+.wsw[data-k=sunset] i{background:var(--w-sunset)} .wsw[data-k=dots] i{background:var(--w-dots),#000} .wsw[data-k=speed] i{background:var(--w-speed),#000} .wsw[data-k=custom] i{background:var(--wall-img) center/cover}
+#walld{width:100%;accent-color:var(--pink)}
+/* الكتابة المكشوفة فوق الخلفية تبقى واضحة */
+:root[data-wall] body #view :is(h1,h2,h3,p,.hint,.muted,.meta,.sec-head a){text-shadow:0 1px 3px rgba(0,0,0,.9),0 0 10px rgba(0,0,0,.6)}
+:root[data-wall][data-theme=light] body #view :is(h1,h2,h3,p,.hint,.muted,.meta,.sec-head a){text-shadow:0 0 3px #fff,0 0 10px rgba(255,255,255,.9)}
+
+/* ============ آيفون: الأزرار الوردية زجاج شفاف بنفس خامة أزرار الزجاج ============ */
+:root:root:root:root[data-os=ios] :is(.btn.primary,.chip.on,button.chip[aria-pressed=true],.quick .chip:first-child,.slide .go,.rd-fabs button.on,.rv-like.on,.vp-btn.on){
+  background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,0) 52%,rgba(255,255,255,.07)),linear-gradient(color-mix(in srgb,var(--pink) 46%,transparent),color-mix(in srgb,var(--pink) 46%,transparent));color:#fff;border:0;
+  box-shadow:inset 0 1px .5px rgba(255,255,255,.5),inset 0 -1px .5px rgba(255,255,255,.18),inset 0 0 0 1px color-mix(in srgb,var(--pink) 55%,transparent),0 4px 10px rgba(0,0,0,.28);
+  -webkit-backdrop-filter:none;backdrop-filter:none;text-shadow:0 1px 2px rgba(0,0,0,.45)}
+:root:root:root:root:root[data-os=ios] body .page .quick .chip:first-child{box-shadow:inset 0 1px .5px rgba(255,255,255,.5),inset 0 -1px .5px rgba(255,255,255,.18),inset 0 0 0 1px color-mix(in srgb,var(--pink) 55%,transparent),0 4px 10px rgba(0,0,0,.26)}
+:root:root:root:root[data-os=ios][data-theme=light] :is(.btn.primary,.chip.on,button.chip[aria-pressed=true],.quick .chip:first-child,.slide .go,.rd-fabs button.on,.rv-like.on,.vp-btn.on){
+  background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,0) 52%),linear-gradient(color-mix(in srgb,var(--pink) 80%,transparent),color-mix(in srgb,var(--pink) 80%,transparent));text-shadow:0 1px 2px rgba(90,0,40,.35)}
+
+/* ============ السحب بالإصبع على الشريط السفلي: الزجاج يتبع الإصبع ============ */
+:root:is([data-os=ios],[data-os=samsung],[data-os=xiaomi],[data-os=oppo],[data-os=vivo],[data-os=huawei]) body .bottom{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.bottom a{-webkit-user-drag:none}
+@media(max-width:859px){
+  :root:root:root:root body .bottom.scrub{isolation:isolate}
+  :root:root:root:root body .bottom.scrub .lens{display:block;position:absolute;left:0;top:4px;bottom:4px;z-index:-1;border-radius:999px;background:rgba(255,255,255,.17);box-shadow:inset 0 0 0 1px rgba(255,255,255,.45),0 8px 22px rgba(0,0,0,.36);transition:transform .14s cubic-bezier(.3,1.2,.5,1),width .14s}
+  :root:root:root:root[data-theme=light] body .bottom.scrub .lens{background:rgba(70,70,100,.13);box-shadow:inset 0 0 0 1px rgba(255,255,255,.9),0 8px 22px rgba(30,30,70,.2)}
+  :root:root:root:root body .bottom.scrub a{color:var(--text);background:none}
+  :root:root:root:root body .bottom.scrub a::before{opacity:0}
+  :root:root:root:root body .bottom.scrub a.hot{color:var(--pink)}
+  :root:root:root:root body .bottom.scrub a .ic{transition:scale .2s}
+  :root:root:root:root body .bottom.scrub a.hot .ic{scale:1.18}
+  :root:root:root:root[data-os=ios] body .bottom.scrub a.b-search.hot{scale:1.14}
+}
+
+/* ظل أزرار الصف العلوي بقدر مساحته، حتى لا يُقصّ ويبان كمستطيل فوق الخلفيات الفاتحة */
+:root:root:root body .page .quick{--float-edge:inset 0 0 0 1px var(--line),0 4px 10px rgba(0,0,0,.24);--lg-edge:inset 0 0 0 .5px rgba(255,255,255,.14),0 4px 10px rgba(0,0,0,.3)}
+:root:root:root[data-theme=light] body .page .quick{--float-edge:inset 0 0 0 1px var(--line),0 4px 10px rgba(30,30,70,.14);--lg-edge:inset 0 0 0 .5px rgba(0,0,0,.09),0 4px 10px rgba(30,30,70,.14)}
 </style>
 </head>
 <body>
@@ -1872,8 +1913,8 @@ function skinAuto() {
   return detectSkin(navigator.userAgent, '', navigator.platform, navigator.maxTouchPoints || 0);
 }
 const THEME_BAR = {
-  classic: ['#0d1230', '#eef0f7'], ios: ['#000000', '#f2f2f7'], samsung: ['#000000', '#f2f2f4'], xiaomi: ['#07070a', '#eef0f6'],
-  oppo: ['#08090b', '#f4f5f7'], vivo: ['#0a0b10', '#f3f4f8'], huawei: ['#000000', '#f1f3f5'], material: ['#161215', '#fff7f9']
+  classic: ['#000000', '#eef0f7'], ios: ['#000000', '#f2f2f7'], samsung: ['#000000', '#f2f2f4'], xiaomi: ['#000000', '#eef0f6'],
+  oppo: ['#000000', '#f4f5f7'], vivo: ['#000000', '#f3f4f8'], huawei: ['#000000', '#f1f3f5'], material: ['#000000', '#fff7f9']
 };
 function themeBar() {
   const m = $('meta[name="theme-color"]'); if (!m) return;
@@ -1903,6 +1944,57 @@ ACT.skinSet = el => {
   $$('.skinlist [data-act=skinSet]').forEach(b => { const on = b === el; b.classList.toggle('primary', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
 };
 applySkin(); refineSkin();
+
+// ---- 03_wall.js
+// ======================================================================
+//  خلفية التطبيق: سودة صافية أصلاً، مع خلفيات جاهزة أو صورة من الجهاز.
+//  تعمل بكل الأشكال، وتُحفظ على هذا الجهاز فقط (لا تُرفع للخادم).
+// ======================================================================
+const WALLS = [['', 'الأصلية'], ['lights', 'أضواء'], ['night', 'نجوم'], ['sakura', 'ساكورا'], ['ocean', 'بحر'], ['sunset', 'غروب'], ['dots', 'نقاط مانجا'], ['speed', 'خطوط السرعة']];
+const wallImg = () => { const v = store.get('mw_wall_img') || ''; return /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v) ? v : ''; };
+const wallKey = () => { const k = store.get('mw_wall') || ''; return (k === 'custom' ? wallImg() : WALLS.some(w => w[0] === k)) ? k : ''; };
+const wallDim = () => { const v = parseInt(store.get('mw_wall_dim'), 10); return v >= 0 && v <= 85 ? v : 60; };
+function applyWall() {
+  const root = document.documentElement; if (!root.style || !root.style.setProperty) return;
+  const k = wallKey(), img = wallImg();
+  if (img) root.style.setProperty('--wall-img', `url("${img}")`); else root.style.removeProperty('--wall-img');
+  root.style.setProperty('--wall-dim', String(wallDim() / 100));
+  if (k) root.dataset.wall = k; else delete root.dataset.wall;
+}
+const wallPanel = () => {
+  const cur = wallKey(), img = wallImg();
+  const sw = (k, v) => H`<button type="button" class="wsw" data-act="wallSet" data-k="${k}" aria-pressed="${cur === k ? 'true' : 'false'}"><i></i><span>${v}</span></button>`;
+  return H`<div class="panel" id="wallbox" style="margin-top:14px;text-align:start"><h2>خلفية التطبيق</h2>
+    <div class="walls">${WALLS.map(([k, v]) => sw(k, v))}${img ? sw('custom', 'صورتي') : ''}</div>
+    <div class="row wrap-r" style="margin-top:12px"><label class="btn primary" for="wallf">اختيار صورة من جهازك</label><input type="file" id="wallf" accept="image/*" data-wall-file style="display:none">${img ? H`<button type="button" class="btn ghost" data-act="wallDel">حذف صورتي</button>` : ''}</div>
+    ${cur === 'custom' ? H`<div class="field" style="margin:12px 0 0"><label for="walld">تعتيم الصورة</label><input type="range" id="walld" min="0" max="85" step="5" value="${wallDim()}" data-wall-dim></div>` : ''}
+    <p class="hint">تظهر خلف الصفحات والمحادثات، وتُحفظ على هذا الجهاز فقط.</p></div>`;
+};
+const wallRedraw = () => { const box = document.getElementById('wallbox'); if (box) box.outerHTML = String(wallPanel()); };
+// تصغير الصورة حتى تتسع لها ذاكرة المتصفح
+async function wallFromFile(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    for (const [side, q] of [[1600, .82], [1280, .74], [960, .66], [720, .6]]) {
+      const k = Math.min(1, side / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+      const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+      const data = c.toDataURL('image/jpeg', q);
+      if (data.length > 900000) continue;
+      try { localStorage.setItem('mw_wall_img', data); return; } catch { }
+    }
+    throw new Error('wall');
+  } finally { URL.revokeObjectURL(url); }
+}
+ACT.wallSet = el => { store.set('mw_wall', el.dataset.k); applyWall(); wallRedraw(); };
+ACT.wallDel = () => { store.del('mw_wall_img'); store.del('mw_wall'); applyWall(); wallRedraw(); };
+document.addEventListener('change', e => {
+  const el = e.target.closest && e.target.closest('[data-wall-file]'); if (!el || !el.files[0]) return; const file = el.files[0]; el.value = '';
+  wallFromFile(file).then(() => { store.set('mw_wall', 'custom'); applyWall(); wallRedraw(); toast('تغيّرت الخلفية', 'ok'); }).catch(() => toast('تعذّر استعمال هذه الصورة. جرّب صورة أخرى.', 'bad'));
+});
+document.addEventListener('input', e => { const el = e.target.closest && e.target.closest('[data-wall-dim]'); if (!el) return; store.set('mw_wall_dim', el.value); applyWall(); });
+applyWall();
 
 // ---- 10_public.js
 // ======================================================================
@@ -2531,7 +2623,7 @@ FORM.join = async (f, v) => {
 // ---------- مركز الحساب ----------
 route('/me', async ctx => {
   ctx.title('حسابي');
-  if (!me) return ctx.show(H`<div class="page"><div class="wrap"><div class="panel authbox center"><h1>مرحباً بك</h1><p class="muted">سجّل الدخول لحفظ مكتبتك ومتابعة القراءة من أي جهاز.</p><div class="col" style="margin-top:16px"><a class="btn primary" href="#/login">تسجيل الدخول</a><a class="btn" href="#/join">${site && site.open_signup ? 'إنشاء حساب جديد' : 'لديّ رمز دعوة'}</a><button class="btn ghost" data-act="theme">${ic('moon')} تبديل المظهر</button></div>${skinAllowed() ? skinPicker() : ''}</div></div></div>`);
+  if (!me) return ctx.show(H`<div class="page"><div class="wrap"><div class="panel authbox center"><h1>مرحباً بك</h1><p class="muted">سجّل الدخول لحفظ مكتبتك ومتابعة القراءة من أي جهاز.</p><div class="col" style="margin-top:16px"><a class="btn primary" href="#/login">تسجيل الدخول</a><a class="btn" href="#/join">${site && site.open_signup ? 'إنشاء حساب جديد' : 'لديّ رمز دعوة'}</a><button class="btn ghost" data-act="theme">${ic('moon')} تبديل المظهر</button></div>${skinAllowed() ? skinPicker() : ''}</div>${wallPanel()}</div></div>`);
   const link = (href, icon, title, sub, n) => H`<a class="q-item" href="${href}" style="margin:0 0 10px"><span class="icon-btn" style="background:var(--surface2)">${ic(icon)}</span><div class="grow"><b>${title}</b><div class="muted small">${sub}</div></div>${n ? H`<span class="badge-n" style="position:static">${n}</span>` : ''}</a>`;
   ctx.show(H`<div class="page"><div class="wrap" style="max-width:640px">
     <div class="row" style="gap:14px;margin-bottom:18px">${avatar(me, true)}<div class="grow"><h1 style="font-size:1.8rem">${me.name}</h1><div class="muted">@${me.username} · <span class="chip">${ROLE_AR[me.role]}</span></div></div></div>
@@ -2541,7 +2633,7 @@ route('/me', async ctx => {
     ${link('#/user/' + me.username, 'user', 'ملفي الشخصي', 'كما يراه الآخرون')}
     ${link('#/library', 'book', 'مكتبتي', 'المفضلة وما تقرأه')}
     ${link('#/notifications', 'bell', 'الإشعارات', 'فصول جديدة وردود وقرارات', me.unread)}
-    ${link('#/settings', 'gear', 'الإعدادات', 'الملف الشخصي والخصوصية وكلمة المرور')}
+    ${link('#/settings', 'gear', 'الإعدادات', 'خلفية التطبيق والملف الشخصي والخصوصية')}
     ${me.role === 'publisher' || me.role === 'owner' ? link('#/dash', 'upload', 'لوحة الناشر', 'أعمالك وفصولك وحالة المراجعة') : ''}
     ${me.role === 'user' ? link('#/become-publisher', 'upload', 'أريد النشر', me.publisher_request === 'pending' ? 'طلبك قيد المراجعة' : 'اطلب أن تصبح ناشراً') : ''}
     ${me.role === 'reviewer' || me.role === 'owner' ? link('#/review', 'shield', 'لوحة المراجعة', 'الأعمال بانتظار قرارك', me.pending_reviews) : ''}
@@ -2604,6 +2696,7 @@ route('/settings', async ctx => {
   const pr = me.privacy || {}, np = me.notif_prefs || {};
   const sw = (name, label, on, sub) => H`<label class="opt-row"><div class="tx"><b>${label}</b>${sub ? H`<div class="muted small">${sub}</div>` : ''}</div><input type="checkbox" name="${name}" ${on ? 'checked' : ''}></label>`;
   ctx.show(H`<div class="page"><div class="wrap" style="max-width:720px"><h1>الإعدادات</h1>
+    ${wallPanel()}
     <form class="panel" data-form="saveProfile" style="margin-top:14px"><h2>الملف الشخصي</h2>
       <div class="row" style="gap:14px;margin-bottom:14px">${avatar(me, true)}<div><label class="btn sm" for="avf">تغيير الصورة</label><input type="file" id="avf" accept="image/*" style="display:none" data-file="avatar">${me.avatar ? H` <button type="button" class="btn sm ghost" data-act="avatarDel">إزالة</button>` : ''}<div class="hint">تستطيع تحريك الصورة وتكبيرها وتدويرها قبل الحفظ.</div></div></div>
       <div class="field"><label for="sn">الاسم الظاهر</label><input id="sn" name="name" value="${me.name}" maxlength="40" required></div>
@@ -4808,6 +4901,51 @@ async function qkCover(mangaId, g) {
     const watch = () => { ro.disconnect(); const c = bot.querySelector('.cap'); if (c) ro.observe(c); };
     new MutationObserver(watch).observe(bot, { childList: true }); watch();
   }
+  // ---------- السحب على الشريط السفلي: اضغط واسحب، والزجاج يتبع الإصبع، ويُفتح ما ترفع إصبعك عنده ----------
+  // للأشكال ذات الشريط الزجاجي العائم فقط (ليس بكسل ولا التصميم الأصلي)
+  if (bot) {
+    const SCRUB = ['ios', 'samsung', 'xiaomi', 'oppo', 'vivo', 'huawei'];
+    let s = null, swallow = 0;
+    const can = () => SCRUB.includes(root.dataset.os) && innerWidth < 860;
+    const links = () => Array.from(bot.querySelectorAll('a[href]')).filter(a => a.offsetWidth);
+    const apart = a => root.dataset.os === 'ios' && a.classList.contains('b-search'); // زر البحث المنفصل في آيفون
+    const nearest = x => { let best = null, d = Infinity; for (const a of links()) { const r = a.getBoundingClientRect(), dd = x < r.left ? r.left - x : x > r.right ? x - r.right : 0; if (dd < d) { d = dd; best = a; } } return best; };
+    const lensTo = (a, x, stretch) => {
+      const lens = bot.querySelector('.lens'); if (!lens || !lens.offsetParent) return;
+      if (apart(a)) { lens.style.opacity = '0'; return; }
+      const host = lens.offsetParent, h = host.getBoundingClientRect(), k = h.width / (host.offsetWidth || h.width || 1), r = a.getBoundingClientRect();
+      const tabs = links().filter(n => !apart(n)).map(n => n.getBoundingClientRect());
+      const lo = Math.min(...tabs.map(n => n.left)), hi = Math.max(...tabs.map(n => n.right));
+      const cx = x == null ? r.left + r.width / 2 : Math.min(hi - r.width / 2, Math.max(lo + r.width / 2, x));
+      lens.style.opacity = '1'; lens.style.width = (r.width / k - 4) + 'px';
+      // التكبير داخل transform بعد الإزاحة، حتى لا يضرب المسافة فتتأخر الزجاجة عن الإصبع
+      const at = `translateX(${(cx - r.width / 2 - h.left) / k - host.clientLeft + 2}px)`;
+      lens.style.transform = x == null ? at : `${at} scale(${1.06 + stretch}, ${1.14 - stretch / 3})`;
+    };
+    const move = x => {
+      const hot = nearest(x); if (!hot) return;
+      if (hot !== s.hot) { if (s.hot) { s.hot.classList.remove('hot'); try { if (navigator.vibrate) navigator.vibrate(6); } catch { } } hot.classList.add('hot'); s.hot = hot; }
+      const stretch = Math.min(.24, Math.abs(x - s.px) / 60); s.px = x; lensTo(hot, x, stretch);
+      clearTimeout(s.rest); s.rest = setTimeout(() => { if (s && s.on) lensTo(s.hot, s.x, 0); }, 90); // ترجع لشكلها لما يوقف الإصبع
+    };
+    const start = () => { if (!s || s.on) return; clearTimeout(s.timer); s.on = true; bot.classList.add('scrub'); try { bot.setPointerCapture(s.id); } catch { } move(s.x); };
+    const end = go => {
+      if (!s) return; const { on, hot, timer, rest } = s; clearTimeout(timer); clearTimeout(rest); s = null; if (!on) return;
+      const lens = bot.querySelector('.lens');
+      if (go && hot) lensTo(hot, null);
+      if (hot) hot.classList.remove('hot');
+      bot.classList.remove('scrub');
+      if (go && hot) hot.click(); else placeLens();
+      swallow = performance.now() + 400; // النقرة التي يولّدها المتصفح بعد الرفع لا تُحسب مرتين
+    };
+    bot.addEventListener('pointerdown', e => { if (!can() || e.button > 0 || s) return; s = { id: e.pointerId, x0: e.clientX, x: e.clientX, px: e.clientX, on: false, hot: null, timer: setTimeout(start, 230) }; }, { passive: true });
+    window.addEventListener('pointermove', e => { if (!s || e.pointerId !== s.id) return; s.x = e.clientX; if (!s.on && Math.abs(e.clientX - s.x0) > 8) start(); else if (s.on) move(e.clientX); }, { passive: true });
+    window.addEventListener('pointerup', e => { if (!s || e.pointerId !== s.id) return; end(e.clientY > bot.getBoundingClientRect().top - 60); }, { passive: true });
+    window.addEventListener('pointercancel', e => { if (s && e.pointerId === s.id) end(false); }, { passive: true });
+    document.addEventListener('click', e => { if (swallow && performance.now() < swallow) { swallow = 0; e.preventDefault(); e.stopPropagation(); } }, true);
+    bot.addEventListener('contextmenu', e => { if (can()) e.preventDefault(); });
+    bot.addEventListener('dragstart', e => e.preventDefault());
+  }
   // ---------- تموّج من مكان اللمس (أندرويد وسامسونج وشاومي وأوبو) ----------
   document.addEventListener('pointerdown', e => {
     if (!['material', 'samsung', 'xiaomi', 'oppo'].includes(root.dataset.os)) return;
@@ -4884,7 +5022,7 @@ function navMark(path) {
 }
 // العدسة المنزلقة تحت العنصر المختار في الشريط السفلي (تظهر في الأشكال التي تستعملها)
 function placeLens() {
-  const bot = $('#bottom'), lens = bot && $('.lens', bot); if (!lens) return;
+  const bot = $('#bottom'), lens = bot && $('.lens', bot); if (!lens || (bot.classList && bot.classList.contains('scrub'))) return;
   const a = $('a[aria-current]', bot), host = lens.offsetParent;
   if (!a || !host || (document.documentElement.dataset.os === 'ios' && a.classList.contains('b-search'))) { lens.style.opacity = '0'; return; }
   const h = host.getBoundingClientRect(), r = a.getBoundingClientRect(); if (!r.width) return;

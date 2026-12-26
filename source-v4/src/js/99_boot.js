@@ -20,7 +20,7 @@ function navMark(path) {
 }
 // العدسة المنزلقة تحت العنصر المختار في الشريط السفلي (تظهر في الأشكال التي تستعملها)
 function placeLens() {
-  const bot = $('#bottom'), lens = bot && $('.lens', bot); if (!lens) return;
+  const bot = $('#bottom'), lens = bot && $('.lens', bot); if (!lens || (bot.classList && bot.classList.contains('scrub'))) return;
   const a = $('a[aria-current]', bot), host = lens.offsetParent;
   if (!a || !host || (document.documentElement.dataset.os === 'ios' && a.classList.contains('b-search'))) { lens.style.opacity = '0'; return; }
   const h = host.getBoundingClientRect(), r = a.getBoundingClientRect(); if (!r.width) return;

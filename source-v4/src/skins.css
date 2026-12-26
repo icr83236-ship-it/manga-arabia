@@ -60,11 +60,6 @@
   --lg-bg:linear-gradient(180deg,rgba(255,255,255,.75),rgba(255,255,255,.38) 45%,rgba(255,255,255,.6)),rgba(255,255,255,.28);
   --lg-edge:inset 0 1px .5px #fff,inset 0 -1px .5px rgba(255,255,255,.9),inset 0 0 0 .5px rgba(0,0,0,.05),0 10px 30px rgba(30,30,70,.16)}
 :root[data-os=ios] body{font-size:16.5px;-webkit-font-smoothing:antialiased}
-/* ضوء ملوّن خفيف خلف المحتوى حتى يظهر الزجاج */
-:root[data-os=ios] body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:
-  radial-gradient(60% 40% at 90% 0%,color-mix(in srgb,var(--pink) 26%,transparent),transparent 70%),
-  radial-gradient(55% 40% at 0% 45%,rgba(10,132,255,.2),transparent 70%),
-  radial-gradient(70% 40% at 60% 105%,rgba(191,90,242,.24),transparent 70%)}
 :root[data-os=ios] .page>.wrap>h1{font-size:2.15rem;letter-spacing:-.01em;padding-top:4px}
 :root[data-os=ios] h2{font-size:1.35rem} :root[data-os=ios] h3{font-size:1.06rem}
 /* الشريط العلوي بلا خلفية: تلاشٍ ضبابي تحت أزرار زجاجية عائمة */
@@ -202,11 +197,6 @@
   --soft-edge:inset 0 1px 0 rgba(255,255,255,.16),0 14px 30px rgba(0,0,0,.34)}
 :root[data-os=xiaomi][data-theme=light]{--bg:#eef0f6;--bg2:#e6e8f0;--surface:#fff;--surface2:#eceef4;--line:#e3e5ee;--line2:#c9ccd9;--text:#07080d;--muted:#5a5d6b;--faint:#7e8190;
   --soft:linear-gradient(160deg,rgba(255,255,255,.95),rgba(255,255,255,.6) 45%,rgba(255,255,255,.78));--soft-edge:inset 0 1px 0 #fff,0 12px 28px rgba(60,66,120,.13)}
-/* إضاءة محيطة تتخلل الطبقات */
-:root[data-os=xiaomi] body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:
-  radial-gradient(70% 36% at 80% -4%,rgba(255,170,90,.2),transparent 70%),
-  radial-gradient(60% 40% at 0% 30%,rgba(120,110,255,.2),transparent 70%),
-  radial-gradient(80% 36% at 50% 108%,color-mix(in srgb,var(--pink) 22%,transparent),transparent 70%)}
 :root[data-os=xiaomi] .top{background:none;border-bottom:0;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
 :root[data-os=xiaomi] .page>.wrap>h1{font-size:2.1rem;font-weight:600;padding:14px 6px 8px}
 :root[data-os=xiaomi] .btn{border-radius:20px;min-height:48px;font-weight:500}
@@ -291,7 +281,6 @@
   --edge:linear-gradient(150deg,rgba(255,255,255,.55),rgba(255,255,255,.06) 30%,rgba(255,255,255,.04) 65%,color-mix(in srgb,var(--pink) 55%,transparent))}
 :root[data-os=huawei][data-theme=light]{--bg:#f1f3f5;--bg2:#e7eaed;--surface:#fff;--surface2:#e9ebee;--line:#e2e5e9;--line2:#c9cdd3;--text:#181a1c;--muted:#5d636b;--faint:#80868e;
   --edge:linear-gradient(150deg,#fff,rgba(255,255,255,.4) 35%,rgba(0,0,0,.05) 65%,color-mix(in srgb,var(--pink) 45%,transparent))}
-:root[data-os=huawei] body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(90% 34% at 50% -6%,rgba(80,140,255,.2),transparent 70%),radial-gradient(70% 30% at 100% 108%,color-mix(in srgb,var(--pink) 18%,transparent),transparent 70%)}
 :root[data-os=huawei] .top{background:color-mix(in srgb,var(--bg) 55%,transparent);border-bottom:0;-webkit-backdrop-filter:var(--gf);backdrop-filter:var(--gf)}
 :root[data-os=huawei] .page>.wrap>h1{font-size:1.9rem;padding-top:8px}
 :root[data-os=huawei] .btn{border-radius:99px;min-height:42px}
