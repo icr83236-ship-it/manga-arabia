@@ -91,6 +91,7 @@ async function refreshMe() {
   lastMeAt = Date.now();
   try { const m = await rpc('my_profile'); if (m && me) { if (m.role !== me.role || m.age_band !== me.age_band) memoDrop(); me = m; chrome(); } } catch { }
   aiResume();
+  if (!booted && appOld()) toast('يوجد تحديث للتطبيق، تلقاه في صفحة «حسابي».', 'ok');
 }
 
 // ---------- الاتصال ----------
@@ -185,6 +186,7 @@ async function boot() {
   setTitle('');
   await render();
   aiResume();
+  if (!booted && appOld()) toast('يوجد تحديث للتطبيق، تلقاه في صفحة «حسابي».', 'ok');
   if (!booted) {
     booted = true;
     setInterval(refreshMe, 90000);

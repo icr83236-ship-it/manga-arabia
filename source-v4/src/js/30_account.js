@@ -64,7 +64,7 @@ FORM.join = async (f, v) => {
 // ---------- مركز الحساب ----------
 route('/me', async ctx => {
   ctx.title('حسابي');
-  if (!me) return ctx.show(H`<div class="page"><div class="wrap"><div class="panel authbox center"><h1>مرحباً بك</h1><p class="muted">سجّل الدخول لحفظ مكتبتك ومتابعة القراءة من أي جهاز.</p><div class="col" style="margin-top:16px"><a class="btn primary" href="#/login">تسجيل الدخول</a><a class="btn" href="#/join">${site && site.open_signup ? 'إنشاء حساب جديد' : 'لديّ رمز دعوة'}</a><button class="btn ghost" data-act="theme">${ic('moon')} تبديل المظهر</button></div>${skinAllowed() ? skinPicker() : ''}</div>${wallPanel()}</div></div>`);
+  if (!me) return ctx.show(H`<div class="page"><div class="wrap"><div class="panel authbox center"><h1>مرحباً بك</h1><p class="muted">سجّل الدخول لحفظ مكتبتك ومتابعة القراءة من أي جهاز.</p><div class="col" style="margin-top:16px"><a class="btn primary" href="#/login">تسجيل الدخول</a><a class="btn" href="#/join">${site && site.open_signup ? 'إنشاء حساب جديد' : 'لديّ رمز دعوة'}</a><button class="btn ghost" data-act="theme">${ic('moon')} تبديل المظهر</button></div>${skinAllowed() ? skinPicker() : ''}${appCard()}</div>${wallPanel()}</div></div>`);
   const link = (href, icon, title, sub, n) => H`<a class="q-item" href="${href}" style="margin:0 0 10px"><span class="icon-btn" style="background:var(--surface2)">${ic(icon)}</span><div class="grow"><b>${title}</b><div class="muted small">${sub}</div></div>${n ? H`<span class="badge-n" style="position:static">${n}</span>` : ''}</a>`;
   ctx.show(H`<div class="page"><div class="wrap" style="max-width:640px">
     <div class="row" style="gap:14px;margin-bottom:18px">${avatar(me, true)}<div class="grow"><h1 style="font-size:1.8rem">${me.name}</h1><div class="muted">@${me.username} · <span class="chip">${ROLE_AR[me.role]}</span></div></div></div>
@@ -74,6 +74,7 @@ route('/me', async ctx => {
     ${link('#/user/' + me.username, 'user', 'ملفي الشخصي', 'كما يراه الآخرون')}
     ${link('#/library', 'book', 'مكتبتي', 'المفضلة وما تقرأه')}
     ${site && site.pro_on ? link('#/pro', 'crown', 'اشتراك Pro', 'افتح مانجات Pro باشتراك شهري') : ''}
+    ${appCard()}
     ${link('#/notifications', 'bell', 'الإشعارات', 'فصول جديدة وردود وقرارات', me.unread)}
     ${link('#/settings', 'gear', 'الإعدادات', 'خلفية التطبيق والملف الشخصي والخصوصية')}
     ${me.role === 'publisher' || me.role === 'owner' ? link('#/dash', 'upload', 'لوحة الناشر', 'أعمالك وفصولك وحالة المراجعة') : ''}
