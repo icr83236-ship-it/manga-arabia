@@ -64,7 +64,7 @@ FORM.join = async (f, v) => {
 // ---------- مركز الحساب ----------
 route('/me', async ctx => {
   ctx.title('حسابي');
-  if (!me) return ctx.show(H`<div class="page"><div class="wrap"><div class="panel authbox center"><h1>مرحباً بك</h1><p class="muted">سجّل الدخول لحفظ مكتبتك ومتابعة القراءة من أي جهاز.</p><div class="col" style="margin-top:16px"><a class="btn primary" href="#/login">تسجيل الدخول</a><a class="btn" href="#/join">${site && site.open_signup ? 'إنشاء حساب جديد' : 'لديّ رمز دعوة'}</a><button class="btn ghost" data-act="theme">${ic('moon')} تبديل المظهر</button></div>${skinAllowed() ? skinPicker() : ''}${appCard()}</div>${wallPanel()}</div></div>`);
+  if (!me) return ctx.show(H`<div class="page"><div class="wrap"><div class="panel authbox center"><h1>مرحباً بك</h1><p class="muted">سجّل الدخول لحفظ مكتبتك ومتابعة القراءة من أي جهاز.</p><div class="col" style="margin-top:16px"><a class="btn primary" href="#/login">تسجيل الدخول</a><a class="btn" href="#/join">${site && site.open_signup ? 'إنشاء حساب جديد' : 'لديّ رمز دعوة'}</a><button class="btn ghost" data-act="theme">${ic('moon')} تبديل المظهر</button></div>${skinAllowed() ? skinPicker() : ''}${appCard()}</div>${wallPanel()}${skinAllowed() ? '' : familyPanel()}</div></div>`);
   const link = (href, icon, title, sub, n) => H`<a class="q-item" href="${href}" style="margin:0 0 10px"><span class="icon-btn" style="background:var(--surface2)">${ic(icon)}</span><div class="grow"><b>${title}</b><div class="muted small">${sub}</div></div>${n ? H`<span class="badge-n" style="position:static">${n}</span>` : ''}</a>`;
   ctx.show(H`<div class="page"><div class="wrap" style="max-width:640px">
     <div class="row" style="gap:14px;margin-bottom:18px">${avatar(me, true)}<div class="grow"><h1 style="font-size:1.8rem">${me.name}</h1><div class="muted">@${me.username} · <span class="chip">${ROLE_AR[me.role]}</span></div></div></div>
@@ -140,6 +140,7 @@ route('/settings', async ctx => {
   const sw = (name, label, on, sub) => H`<label class="opt-row"><div class="tx"><b>${label}</b>${sub ? H`<div class="muted small">${sub}</div>` : ''}</div><input type="checkbox" name="${name}" ${on ? 'checked' : ''}></label>`;
   ctx.show(H`<div class="page"><div class="wrap" style="max-width:720px"><h1>الإعدادات</h1>
     ${wallPanel()}
+    ${familyPanel()}
     <form class="panel" data-form="saveProfile" style="margin-top:14px"><h2>الملف الشخصي</h2>
       <div class="row" style="gap:14px;margin-bottom:14px">${avatar(me, true)}<div><label class="btn sm" for="avf">تغيير الصورة</label><input type="file" id="avf" accept="image/*" style="display:none" data-file="avatar">${me.avatar ? H` <button type="button" class="btn sm ghost" data-act="avatarDel">إزالة</button>` : ''}<div class="hint">تستطيع تحريك الصورة وتكبيرها وتدويرها قبل الحفظ.</div></div></div>
       <div class="field"><label for="sn">الاسم الظاهر</label><input id="sn" name="name" value="${me.name}" maxlength="40" required></div>

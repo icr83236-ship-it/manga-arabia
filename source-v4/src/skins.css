@@ -189,45 +189,6 @@
   :root[data-os=samsung] .modal .acts .btn{flex:1}
 }
 
-/* ============ شاومي / ريدمي / بوكو (HyperOS 4 — ضوء وزجاج ناعم) ============ */
-:root[data-os=xiaomi]{--bg:#07070a;--bg2:#0e0e13;--surface:#1a1a21;--surface2:#282833;--line:#2a2a33;--line2:#43434f;--text:#f4f4f7;--muted:#a9a9b6;--faint:#83838f;
-  --r:26px;--r-sm:18px;--r-lg:34px;--nav-h:66px;--top-h:58px;
-  --f-body:"MiSans",system-ui,Roboto,"Noto Sans Arabic","Segoe UI",sans-serif;
-  --soft:linear-gradient(160deg,rgba(255,255,255,.11),rgba(255,255,255,.035) 40%,rgba(255,255,255,.05)),rgba(34,34,44,.55);
-  --soft-edge:inset 0 1px 0 rgba(255,255,255,.16),0 14px 30px rgba(0,0,0,.34)}
-:root[data-os=xiaomi][data-theme=light]{--bg:#eef0f6;--bg2:#e6e8f0;--surface:#fff;--surface2:#eceef4;--line:#e3e5ee;--line2:#c9ccd9;--text:#07080d;--muted:#5a5d6b;--faint:#7e8190;
-  --soft:linear-gradient(160deg,rgba(255,255,255,.95),rgba(255,255,255,.6) 45%,rgba(255,255,255,.78));--soft-edge:inset 0 1px 0 #fff,0 12px 28px rgba(60,66,120,.13)}
-:root[data-os=xiaomi] .top{background:none;border-bottom:0;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
-:root[data-os=xiaomi] .page>.wrap>h1{font-size:2.1rem;font-weight:600;padding:14px 6px 8px}
-:root[data-os=xiaomi] .btn{border-radius:20px;min-height:48px;font-weight:500}
-:root[data-os=xiaomi] .btn.sm{min-height:34px;border-radius:14px}
-:root[data-os=xiaomi] :is(.panel,.stat,.q-item,.wcard,.cont a,.ch-list,.empty){border:0;background:var(--soft);box-shadow:var(--soft-edge)}
-:root[data-os=xiaomi] :is(.panel,.ch-list){border-radius:28px}
-:root[data-os=xiaomi] .btn:not(.primary):not(.bad):not(.ghost):not(.ok),:root[data-os=xiaomi] .chip:not(.on){background:var(--soft);box-shadow:inset 0 1px 0 rgba(255,255,255,.16)}
-:root[data-os=xiaomi] .quick .chip:first-child{background:var(--pink)}
-:root[data-os=xiaomi] .btn.primary{box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 8px 22px color-mix(in srgb,var(--pink) 42%,transparent)}
-:root[data-os=xiaomi] :is(input:not([type]),input[type=text],input[type=email],input[type=password],input[type=search],input[type=number],input[type=url],input[type=date],input[type=tel],select,textarea){border-color:transparent;border-radius:20px;background-color:var(--surface2);min-height:50px}
-:root[data-os=xiaomi] .chip{border-color:transparent;border-radius:14px}
-:root[data-os=xiaomi] .slide{border-radius:34px;box-shadow:0 18px 40px rgba(0,0,0,.35)}
-:root[data-os=xiaomi] :is(.ucard .art,.mcard .cover){border-radius:20px;box-shadow:0 10px 22px rgba(0,0,0,.28)}
-:root[data-os=xiaomi] :is(.tabs button,.tabs a){border:0;border-radius:16px}
-:root[data-os=xiaomi] .tabs [aria-selected=true]{background:var(--soft);color:var(--text);font-size:1.05rem;box-shadow:var(--soft-edge)}
-:root[data-os=xiaomi] .rtabs{border:0;border-radius:20px} :root[data-os=xiaomi] .rtabs a{border-radius:16px}
-:root[data-os=xiaomi] .toast{border-radius:20px;background:rgba(58,58,70,.9);color:#fff;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
-:root[data-os=xiaomi] .toast.bad{background:var(--bad)} :root[data-os=xiaomi] .toast.ok{background:var(--ok);color:#05261b}
-@media(max-width:859px){
-  :root[data-os=xiaomi] body .bottom{background:var(--soft);border-radius:32px;inset-inline:14px}
-  :root[data-os=xiaomi] body .bottom a[aria-current]{color:var(--text)}
-  :root[data-os=xiaomi] body .bottom a[aria-current] .ic{color:var(--pink);filter:drop-shadow(0 0 8px var(--pink))}
-  :root[data-os=xiaomi] body .bottom a[aria-current]::before{top:auto;bottom:-1px;inset-inline:22%;height:3px;border-radius:3px;background:var(--pink);box-shadow:0 -6px 18px 5px color-mix(in srgb,var(--pink) 45%,transparent)}
-}
-@media(max-width:600px){
-  :root[data-os=xiaomi] .modal-bg{padding:0 8px calc(8px + env(safe-area-inset-bottom))}
-  :root[data-os=xiaomi] .modal{border-radius:36px;padding-bottom:22px;background:var(--soft),color-mix(in srgb,var(--surface) 80%,transparent);box-shadow:var(--soft-edge);-webkit-backdrop-filter:blur(30px);backdrop-filter:blur(30px)}
-  :root[data-os=xiaomi] .modal h2{text-align:center}
-  :root[data-os=xiaomi] .modal .acts .btn{flex:1}
-}
-
 /* ============ أوبو / ريلمي / ون بلس (ColorOS 17): جزيرة عائمة ============ */
 :root[data-os=oppo]{--bg:#08090b;--bg2:#0f1114;--surface:#16181c;--surface2:#23262d;--line:#262a31;--line2:#3a3f49;--text:#f4f5f7;--muted:#a4a9b3;--faint:#7f8591;
   --r:24px;--r-sm:16px;--r-lg:32px;--nav-h:62px;
@@ -298,7 +259,7 @@
   :root[data-os=huawei] body .bottom a[aria-current]::before{background:radial-gradient(closest-side,color-mix(in srgb,var(--pink) 48%,transparent),transparent);top:2px;bottom:2px;inset-inline:0}
 }
 /* الضوء يتبع الإصبع */
-:root[data-os=huawei] :is(.btn,.bottom,.chip).lit,:root[data-os=xiaomi] :is(.btn,.bottom,.chip).lit{background-image:radial-gradient(110px circle at var(--tx) var(--ty),rgba(255,255,255,.3),transparent 70%)}
+:root[data-os=huawei] :is(.btn,.bottom,.chip).lit{background-image:radial-gradient(110px circle at var(--tx) var(--ty),rgba(255,255,255,.3),transparent 70%)}
 @media(max-width:600px){
   :root[data-os=huawei] .modal-bg{padding:0 12px calc(12px + env(safe-area-inset-bottom))}
   :root[data-os=huawei] .modal{border-radius:30px;padding-bottom:20px;background:var(--glass);-webkit-backdrop-filter:blur(34px) saturate(170%);backdrop-filter:blur(34px) saturate(170%)}

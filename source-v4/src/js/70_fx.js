@@ -8,9 +8,9 @@
   if (/Chrome\//.test(ua) && !/iPhone|iPad|iPod/.test(ua)) {
     const NS = 'http://www.w3.org/2000/svg', made = new Map();
     let svg = null;
-    const mapUrl = (w, h) => {
+    const mapUrl = (w, h, r) => {
       const c = document.createElement('canvas'); c.width = w; c.height = h;
-      const g = c.getContext('2d'), img = g.createImageData(w, h), r = Math.min(w, h) / 2, band = Math.min(18, r * .6);
+      const g = c.getContext('2d'), img = g.createImageData(w, h), band = Math.max(8, Math.min(18, r * .6, Math.min(w, h) * .3));
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
         const cx = Math.min(Math.max(x + .5, r), w - r), cy = Math.min(Math.max(y + .5, r), h - r);
         const dx = x + .5 - cx, dy = y + .5 - cy, d = Math.hypot(dx, dy);
@@ -19,17 +19,40 @@
       }
       g.putImageData(img, 0, 0); return c.toDataURL();
     };
-    const filterFor = (w, h) => {
-      const id = 'lg-' + w + 'x' + h; if (made.has(id)) return id;
-      const r = Math.min(w, h) / 2;
+    const filterFor = (w, h, rad) => {
+      const r = rad == null ? Math.min(w, h) / 2 : Math.max(10, Math.round(rad));
+      const id = 'lg-' + w + 'x' + h + 'r' + Math.round(r); if (made.has(id)) return id;
       if (!svg) { svg = document.createElementNS(NS, 'svg'); svg.setAttribute('width', '0'); svg.setAttribute('height', '0'); svg.style.position = 'absolute'; document.body.appendChild(svg); }
       const f = document.createElementNS(NS, 'filter');
       for (const [k, v] of Object.entries({ id, x: 0, y: 0, width: w, height: h, filterUnits: 'userSpaceOnUse', 'color-interpolation-filters': 'sRGB' })) f.setAttribute(k, v);
-      f.innerHTML = `<feImage href="${mapUrl(w, h)}" x="0" y="0" width="${w}" height="${h}" result="m" preserveAspectRatio="none"/><feDisplacementMap in="SourceGraphic" in2="m" scale="${Math.min(40, Math.round(r * 1.2))}" xChannelSelector="R" yChannelSelector="G"/>`;
-      svg.appendChild(f); made.set(id, 1); if (made.size > 40) { const old = made.keys().next().value; made.delete(old); const n = document.getElementById(old); if (n) n.remove(); }
+      f.innerHTML = `<feImage href="${mapUrl(w, h, Math.min(r, w / 2, h / 2))}" x="0" y="0" width="${w}" height="${h}" result="m" preserveAspectRatio="none"/><feDisplacementMap in="SourceGraphic" in2="m" scale="${Math.min(30, Math.round(r * .9))}" xChannelSelector="R" yChannelSelector="G"/>`;
+      svg.appendChild(f); made.set(id, 1);
+      if (made.size > 90) for (const old of made.keys()) { if (made.size <= 90) break; if (old !== id && !document.querySelector(`[style*="#${old})"]`)) { made.delete(old); const n = document.getElementById(old); if (n) n.remove(); } }
       return id;
     };
     const SEL = '#bottom .cap,#bottom .b-search,#top .icon-btn,#top .logo';
+    // كل زر وحقل وبطاقة صغيرة: عدسة خاصة به، تُركَّب فقط وهو ظاهر على الشاشة (حتى لا يثقل الهاتف)
+    const GLASS = '#view .btn,#view .chip,#view .tabs,#view .rtabs,#view .q-item,#view .cont a,#view .ch-list,#view .panel,#view .stat,#view .wcard,#view select,#view input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),.modal,.modal .btn,.toast';
+    const MAXW = 700, MAXH = 260, MAXN = 36, seen = new Set(), watched = new WeakSet();
+    const lensOff = el => el.style.removeProperty('--lens');
+    const lensOn = el => {
+      const w = el.offsetWidth, h = el.offsetHeight;
+      if (w < 24 || h < 20 || w > MAXW || h > MAXH) return lensOff(el);
+      const rad = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
+      el.style.setProperty('--lens', `url(#${filterFor(w, h, Math.min(rad, w / 2, h / 2))})`);
+    };
+    const io = window.IntersectionObserver ? new IntersectionObserver(es => es.forEach(e => {
+      const el = e.target;
+      if (e.isIntersecting && root.dataset.os === 'ios' && (seen.has(el) || seen.size < MAXN)) { seen.add(el); lensOn(el); } else { seen.delete(el); lensOff(el); }
+    })) : null;
+    const lenses = on => {
+      if (!io) return;
+      for (const el of seen) if (!el.isConnected) seen.delete(el);
+      document.querySelectorAll(GLASS).forEach(el => {
+        if (!on) { if (watched.has(el)) { io.unobserve(el); watched.delete(el); } seen.delete(el); return lensOff(el); }
+        if (!watched.has(el)) { watched.add(el); io.observe(el); } else if (seen.has(el)) lensOn(el);
+      });
+    };
     let t = null;
     const apply = () => {
       const on = root.dataset.os === 'ios' && !document.body.classList.contains('reading'); root.classList.toggle('lg-real', on);
@@ -38,6 +61,7 @@
         if (on && w > 20 && h > 20 && w < 1000) el.style.setProperty('--gf', `url(#${filterFor(w, h)})`);
         else el.style.removeProperty('--gf');
       });
+      lenses(on);
     };
     const soon = () => { clearTimeout(t); t = setTimeout(apply, 120); };
     new MutationObserver(soon).observe(document.body, { childList: true, subtree: true });
@@ -54,7 +78,7 @@
   // ---------- السحب على الشريط السفلي: اضغط واسحب، والزجاج يتبع الإصبع، ويُفتح ما ترفع إصبعك عنده ----------
   // للأشكال ذات الشريط الزجاجي العائم فقط (ليس بكسل ولا التصميم الأصلي)
   if (bot) {
-    const SCRUB = ['ios', 'samsung', 'xiaomi', 'oppo', 'vivo', 'huawei'];
+    const SCRUB = ['ios', 'samsung', 'xiaomi', 'oppo', 'realme', 'oneplus', 'vivo', 'huawei', 'honor', 'infinix', 'tecno', 'motorola', 'nothing', 'nokia', 'sony', 'rog', 'lenovo'];
     let s = null, swallow = 0;
     const can = () => SCRUB.includes(root.dataset.os) && innerWidth < 860;
     const links = () => Array.from(bot.querySelectorAll('a[href]')).filter(a => a.offsetWidth);
@@ -98,7 +122,7 @@
   }
   // ---------- تموّج من مكان اللمس (أندرويد وسامسونج وشاومي وأوبو) ----------
   document.addEventListener('pointerdown', e => {
-    if (!['material', 'samsung', 'xiaomi', 'oppo'].includes(root.dataset.os)) return;
+    if (!['material', 'samsung', 'xiaomi', 'oppo', 'realme', 'honor', 'motorola', 'tecno', 'nokia'].includes(root.dataset.os)) return;
     const el = e.target.closest && e.target.closest('.btn,.chip,.q-item,.dm-row,.ch-list a'); if (!el) return;
     const r = el.getBoundingClientRect(), s = Math.max(r.width, r.height) * 2, i = document.createElement('i');
     const prev = el.style.cssText; if (getComputedStyle(el).position === 'static') el.style.position = 'relative';

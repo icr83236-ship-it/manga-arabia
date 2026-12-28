@@ -46,7 +46,7 @@ h1{font-size:clamp(1.9rem,5vw,2.8rem)} h2{font-size:1.5rem} h3{font-size:1.15rem
   backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
 .top .wrap{height:100%;display:flex;align-items:center;gap:14px}
 .logo{font-family:var(--f-display);font-size:1.5rem;display:flex;align-items:center;gap:8px;white-space:nowrap}
-.logo i{width:22px;height:22px;border-radius:50%;background:var(--pink);display:inline-block;position:relative;box-shadow:-4px 3px 0 var(--yellow)}
+.logo i{width:22px;height:22px;border-radius:50%;background:#ff4fa3;display:inline-block;position:relative;box-shadow:-4px 3px 0 #ffd23f}
 .top nav{display:none;gap:4px;margin-inline-start:12px}
 .top nav a{padding:7px 13px;border-radius:99px;color:var(--muted);font-weight:500}
 .top nav a:hover,.top nav a[aria-current]{color:var(--text);background:var(--surface)}

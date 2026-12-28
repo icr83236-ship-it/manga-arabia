@@ -148,7 +148,8 @@ const UA_REDMI = 'Mozilla/5.0 (Linux; Android 11; Redmi Note 8 Build/RKQ1) Apple
   await g.selectOption('#skinsel', 'ios'); ok(await g.evaluate(() => document.documentElement.dataset.os) === 'ios', 'اختيار الزائر يعمل');
   ok(await noOverflow(g), 'أعلى الصفحة بلا تمرير أفقي للزائر');
   await L.sql(`update public.site_settings set value='false'::jsonb where key='skin_picker_all'`);
-  await g.reload(); await L.open(g, '#/me'); ok(await g.locator('#skinsel').count() === 0 && await g.evaluate(() => document.documentElement.dataset.os) !== 'ios', 'بعد إغلاقه: يرجع تلقائياً');
+  await g.reload(); await L.open(g, '#/me'); ok(await g.locator('#skinsel').count() === 0 && await g.evaluate(() => document.documentElement.dataset.brand) !== 'ios', 'بعد إغلاقه: يرجع تلقائياً');
+  ok(await g.locator('#fambox').count() === 0, 'جهاز بلا عائلة: لا يظهر صندوق التبديل');
 
   log('الرئيسية: قائمة المانجا، وكل عمل مرة واحدة، والعنوان الطويل لا يخرج من الشاشة');
   const rawAge = await L.sql(`select age_rating from public.mangas where id='${mid}'`); const oldAge = +String(rawAge && rawAge.out != null ? rawAge.out : rawAge).trim() || 0;
@@ -176,16 +177,30 @@ const UA_REDMI = 'Mozilla/5.0 (Linux; Android 11; Redmi Note 8 Build/RKQ1) Apple
 
   log('أشكال الأجهزة');
   const check = async (p, name) => { await L.open(p, '#/'); await p.waitForSelector('.bottom a'); ok(await noOverflow(p), name + ': لا تمرير أفقي'); ok(await p.locator('.bottom a').count() >= 3, name + ': الشريط السفلي'); };
-  for (const [ua, want] of [[UA_IOS, 'ios'], [UA_REDMI, 'xiaomi']]) {
+  const logoInk = p => p.evaluate(() => { const c = getComputedStyle(document.querySelector('#top .logo i')); return c.backgroundColor + c.boxShadow; });
+  for (const [ua, want] of [[UA_IOS, 'ios'], [UA_REDMI, 'redmi']]) {
     const c = await L.ctx('phone', { ...PH, userAgent: ua }); await c.addInitScript(() => Object.defineProperty(navigator, 'userAgentData', { value: undefined }));
     const p = await L.page(c, want); await L.open(p, '#/');
-    ok(await p.evaluate(() => document.documentElement.dataset.os) === want, 'كشف ' + want);
+    ok(await p.evaluate(() => document.documentElement.dataset.brand) === want, 'كشف ' + want);
+    if (want === 'redmi') {
+      // صاحب ريدمي (بدون حساب) يبدّل داخل عائلة شاومي فقط، واختياره يبقى
+      await L.open(p, '#/me'); await p.waitForSelector('#fambox');
+      const keys = await p.$$eval('#fambox [data-k]', a => a.map(x => x.dataset.k));
+      ok(['xiaomi', 'redmi', 'poco'].every(k => keys.includes(k)) && !keys.some(k => ['oppo', 'ios', 'samsung', 'oneplus', 'realme'].includes(k)), 'خيارات عائلة شاومي فقط ' + JSON.stringify(keys));
+      await p.locator('#fambox [data-k=poco]').click();
+      ok(await p.evaluate(() => document.documentElement.dataset.brand + '/' + document.documentElement.dataset.os) === 'poco/xiaomi', 'بوكو بتصميم شاومي');
+      await p.reload(); await L.open(p, '#/me'); await p.waitForSelector('#fambox');
+      ok(await p.evaluate(() => document.documentElement.dataset.brand) === 'poco', 'اختيار العائلة يبقى');
+      await check(p, 'poco'); await L.shot(p, 'family_poco');
+    }
     await c.close();
   }
-  const skins = ['ios', 'samsung', 'xiaomi', 'oppo', 'vivo', 'huawei', 'material', 'classic'];
+  const skins = ['ios', 'samsung', 'xiaomi', 'poco', 'oppo', 'oneplus', 'vivo', 'huawei', 'nothing', 'material', 'classic'];
+  const ink = await logoInk(own);
   for (const s of skins) {
     await L.open(own, '#/me'); await own.selectOption('#skinsel', s);
-    ok(await own.evaluate(() => document.documentElement.dataset.os) === s, 'اختيار ' + s);
+    ok(await own.evaluate(() => document.documentElement.dataset.brand) === s, 'اختيار ' + s);
+    ok(await logoInk(own) === ink, s + ': لون اللوجو ثابت');
     await L.shot(own, 'skin_' + s + '_me');
     await check(own, s); await L.shot(own, 'skin_' + s + '_home');
     await L.open(own, '#/admin?tab=settings'); await own.waitForSelector('#wmprev'); ok(await noOverflow(own), s + ': الإعدادات بلا تمرير أفقي');
@@ -196,7 +211,7 @@ const UA_REDMI = 'Mozilla/5.0 (Linux; Android 11; Redmi Note 8 Build/RKQ1) Apple
       await L.shot(own, 'skin_' + s + '_modal'); await own.locator('.modal .acts button').first().click(); await own.waitForSelector('.modal', { state: 'detached' }); }
   }
   await own.reload(); await L.open(own, '#/me');
-  ok(await own.evaluate(() => document.documentElement.dataset.os) === 'classic', 'الاختيار يبقى بعد إعادة التحميل');
+  ok(await own.evaluate(() => document.documentElement.dataset.brand) === 'classic', 'الاختيار يبقى بعد إعادة التحميل');
   await own.selectOption('#skinsel', 'auto');
   // الوضع الفاتح على آيفون
   await own.selectOption('#skinsel', 'ios'); await own.locator('#view [data-act=theme]').click(); await L.open(own, '#/'); await L.shot(own, 'skin_ios_light'); await L.open(own, '#/me'); await own.locator('#view [data-act=theme]').click(); await own.selectOption('#skinsel', 'auto');

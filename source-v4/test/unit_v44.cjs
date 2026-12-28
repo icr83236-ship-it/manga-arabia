@@ -10,16 +10,19 @@ const eq = (a, b, n) => { const x = JSON.stringify(a), y = JSON.stringify(b); if
 const A = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36';
 eq(detectSkin('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 CriOS/131.0 Mobile/15E148 Safari/604.1', '', 'iPhone', 5), 'ios', 'iphone chrome');
 eq(detectSkin('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15', '', 'MacIntel', 5), 'ios', 'ipad desktop mode');
-eq(detectSkin('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605.1.15', '', 'MacIntel', 0), 'classic', 'mac');
-eq(detectSkin('Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0', '', 'Win32', 0), 'classic', 'windows');
+eq(detectSkin('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605.1.15', '', 'MacIntel', 0), 'ios', 'mac');
+eq(detectSkin('Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0', '', 'Win32', 0), 'ios', 'windows');
+eq(detectSkin('Mozilla/5.0 (X11; Linux x86_64) Chrome/131.0', '', 'Linux x86_64', 0), 'ios', 'linux pc');
 eq(detectSkin(A, 'SM-S918B', 'Linux armv81', 5), 'samsung', 'galaxy hint');
-eq(detectSkin(A.replace('Mobile Safari', 'Mobile Safari').replace('Chrome/131.0', 'SamsungBrowser/27.0 Chrome/125.0'), '', 'Linux', 5), 'samsung', 'samsung browser');
-for (const m of ['2201117TG', '23049PCD8G', 'M2101K6G', '22101316G', '2312DRA50G', 'Redmi Note 12', 'POCO F5', 'Mi 11 Lite']) eq(detectSkin(A, m, 'Linux', 5), 'xiaomi', 'xiaomi ' + m);
-for (const m of ['CPH2451', 'RMX3771', 'PHB110', 'NE2213', 'LE2123']) eq(detectSkin(A, m, 'Linux', 5), 'oppo', 'oppo ' + m);
-for (const m of ['V2250', 'I2203', 'vivo 1906']) eq(detectSkin(A, m, 'Linux', 5), 'vivo', 'vivo ' + m);
-for (const m of ['ELS-NX9', 'VOG-L29', 'ANY-LX1', 'HUAWEI P30']) eq(detectSkin(A, m, 'Linux', 5), 'huawei', 'huawei ' + m);
-for (const m of ['Pixel 9', 'K', '', 'Infinix X6831', 'TECNO KI7', 'moto g84 5G']) eq(detectSkin(A, m, 'Linux', 5), 'material', 'material ' + m);
-eq(detectSkin('Mozilla/5.0 (Linux; Android 11; Redmi Note 8 Build/RKQ1) Chrome/96 Mobile', '', 'Linux', 5), 'xiaomi', 'old UA redmi');
+eq(detectSkin(A.replace('Chrome/131.0', 'SamsungBrowser/27.0 Chrome/125.0'), '', 'Linux', 5), 'samsung', 'samsung browser');
+const want = {
+  xiaomi: ['2201117TG', 'M2101K6G', '22101316G', '23127PN0CG', 'Mi 11 Lite'], redmi: ['2312DRA50G', '23129RAA4G', 'Redmi Note 12'], poco: ['23049PCD8G', '23013PC75G', 'POCO F5'],
+  oppo: ['PHB110'], realme: ['RMX3771'], oneplus: ['CPH2451', 'NE2213', 'LE2123'], vivo: ['V2250', 'vivo 1906'], iqoo: ['I2203'],
+  huawei: ['ELS-NX9', 'VOG-L29', 'HUAWEI P30'], infinix: ['Infinix X6831'], tecno: ['TECNO KI7'], itel: ['itel A665L'], motorola: ['moto g84 5G', 'XT2303-2'], nothing: ['A024'], cmf: ['A015'],
+  nokia: ['TA-1570'], sony: ['XQ-DQ72'], rog: ['ASUS_AI2401'], redmagic: ['NX769J'], lenovo: ['Lenovo TB-J706F'], material: ['Pixel 9'], samsung: ['K', '', 'SM-X910']
+};
+for (const [k, list] of Object.entries(want)) for (const m of list) eq(detectSkin(A, m, 'Linux', 5), k, k + ' ' + m);
+eq(detectSkin('Mozilla/5.0 (Linux; Android 11; Redmi Note 8 Build/RKQ1) Chrome/96 Mobile', '', 'Linux', 5), 'redmi', 'old UA redmi');
 
 const pn = (s, t, n) => eq(qkParseName(s), { title: t, num: n }, 'name ' + s);
 pn('One Piece 05', 'One Piece', 5); pn('One Piece - Chapter 1050', 'One Piece', 1050); pn('ch 3', '', 3); pn('الفصل ١٢', '', 12); pn('ون بيس - فصل 7', 'ون بيس', 7); pn('007', '', 7);
