@@ -55,7 +55,8 @@ async function tabImport() {
           <div class="field"><label for="imp_lang">اللغة</label><select id="imp_lang" name="language">${Object.entries(LANGS).map(([k, v]) => H`<option value="${k}" ${k === 'ar' ? 'selected' : ''}>${v}</option>`)}</select></div></div>
         <div class="field"><label>التصنيفات (واحد على الأقل)</label><div class="row wrap-r" style="gap:8px">${genres.map(g => H`<label class="chip"><input type="checkbox" data-g="${g}" style="margin-inline-end:4px">${g}</label>`)}</div></div>
         <div class="field"><label for="imp_cover">رابط صورة الغلاف (اختياري)</label><input id="imp_cover" name="cover_url" class="mono" dir="ltr" placeholder="https://…/cover.jpg"></div>
-        <div class="field"><label for="imp_src">المصدر والترخيص (يظهر للقرّاء)</label><input id="imp_src" name="source" maxlength="200" placeholder="مثال: Pepper&Carrot — David Revoy — CC BY 4.0"><div class="hint">مهم قانونياً: اذكر صاحب العمل والترخيص أو إذن النشر.</div></div>
+        <div class="field"><label for="imp_src">المصدر (يظهر للقرّاء)</label><input id="imp_src" name="source" maxlength="200" placeholder="مثال: Pepper&Carrot — David Revoy — peppercarrot.com"><div class="hint">مهم قانونياً: اذكر صاحب العمل وموقعه الأصلي.</div></div>
+        ${rightsFields('imp', {}, { source: false })}
         <div class="opt-grid"><div class="field"><label for="imp_credit">تُنشر باسم</label><select id="imp_credit" name="credit" data-imp="credit"><option value="owner">اسمي أنا (المالك) — للأعمال الأفضل</option><option value="team">${(site && site.owner_team_name) || 'فريق المالك'} — للأعمال المتوسطة</option><option value="custom">اسم آخر…</option></select></div>
           <div class="field" id="imp-team" hidden><label for="imp_team">اسم الفريق</label><input id="imp_team" name="team" maxlength="60"></div></div>
         <div class="field"><label for="imp_age">الفئة العمرية</label><select id="imp_age" name="age_rating"><option value="0">للجميع (نظيف تماماً)</option><option value="1">من 16 فما فوق</option><option value="2">من 18 فما فوق</option></select><div class="hint">القارئ الأصغر لا يرى العمل. ممنوع المحتوى الجنسي الصريح.</div></div>
@@ -91,7 +92,7 @@ ACT.impExample = el => {
   set('title', 'Pepper&Carrot — الحلقة 7: الأُمنية'); set('description', 'حلقة من الويب كوميك الحر «Pepper&Carrot» للفنان David Revoy: الساحرة الصغيرة بيبر وقطها جزرة في مغامرة طريفة. ملوّنة وبترجمة عربية.');
   set('author', 'David Revoy'); set('artist', 'David Revoy'); set('language', 'ar'); set('work_status', 'completed');
   set('cover_url', 'https://www.peppercarrot.com/0_sources/ep07_The-Wish/low-res/ar_Pepper-and-Carrot_by-David-Revoy_E07P00.jpg');
-  set('source', 'Pepper&Carrot — David Revoy — ترخيص CC BY 4.0 — peppercarrot.com');
+  set('source', 'Pepper&Carrot — David Revoy — peppercarrot.com'); set('license', 'CC BY 4.0'); set('rights', 'open'); const rs = f.querySelector('[name=rights]'); if (rs) rs.dispatchEvent(new Event('change', { bubbles: true }));
   f.querySelectorAll('input[data-g]').forEach(c => { c.checked = /فانتازيا|كوميدي/.test(c.dataset.g || c.value || ''); });
   const ch = f.querySelector('[name=chapters]'); ch.value = '# 7 - الأُمنية\nhttps://www.peppercarrot.com/0_sources/ep07_The-Wish/low-res/ar_Pepper-and-Carrot_by-David-Revoy_E07P{nn}.jpg 1-6'; ch.dispatchEvent(new Event('input', { bubbles: true }));
   toast('تم ملء المثال. اضغط «فحص الروابط» للتأكد ثم «إضافة إلى الموقع».', 'ok');
@@ -117,7 +118,9 @@ FORM.impSubmit = async (f, v) => {
     if ((v.title || '').trim().length < 2) throw mkErr('اكتب اسم المانجا.', 'BAD_INPUT');
     if ((v.description || '').trim().length < 10) throw mkErr('اكتب وصفاً للمانجا (10 أحرف على الأقل).', 'BAD_INPUT');
     if (!genres.length) throw mkErr('اختر تصنيفاً واحداً على الأقل.', 'BAD_INPUT');
-    if (!(v.source || '').trim()) { if (!await confirmDlg('لم تكتب المصدر والترخيص. يُنصح دائماً بذكر صاحب العمل والترخيص. المتابعة بدونه؟', { ok: 'متابعة', title: 'بدون مصدر' })) throw mkErr('أُلغي.', 'ABORT'); }
+    const bad = rightsProblem(v); if (bad) throw mkErr(bad, 'BAD_INPUT');
+    if (v.rights === 'waiting') throw mkErr('لا يمكن إضافة عمل قبل أن يصلك الإذن.', 'BAD_INPUT');
+    Object.assign(base, { rights: v.rights, license: v.license || '', rights_note: v.rights_note || '' });
     Object.assign(base, { title: v.title, description: v.description, author: v.author, artist: v.artist, genres, work_status: v.work_status, language: v.language, cover_url: v.cover_url || null, source: v.source || '', credit: v.credit, team: v.team || '', age_rating: +v.age_rating || 0 });
   }
   const credit = add ? '' : ({ owner: 'باسمك أنت', team: 'باسم «' + ((site && site.owner_team_name) || 'فريق المالك') + '»', custom: 'باسم «' + (v.team || '') + '»' })[v.credit];
@@ -132,7 +135,7 @@ FORM.impSubmit = async (f, v) => {
     if (btn) btn.textContent = `جارٍ الإضافة… (${i + 1} من ${chunks.length})`;
     const p = mid ? { manga_id: mid, chapters: chunks[i] } : { ...base, chapters: chunks[i] };
     try {
-      const x = await rpc('owner_import_manga', { p });
+      const x = await rpc(p.manga_id ? 'owner_import_manga' : 'owner_import_licensed', { p });
       mid = x.manga_id; added += x.chapters_added; pagesAdded += x.pages_added; skipped += (x.skipped || []).length;
     } catch (e) {
       if (e && e.code === 'NOTHING_ADDED' && i > 0 || (add && e && e.code === 'NOTHING_ADDED')) { skipped += chunks[i].length; continue; }

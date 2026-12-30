@@ -1,20 +1,15 @@
 /* ===== 4.8: القارئ لكل نظام + حركات + زجاج سائل + إضافات ===== */
 /* ---- القارئ يتبع ألوان وأشكال النظام المختار (داكن دائماً) ---- */
-:root[data-theme=light] body.reading{--bg:#07070a;--bg2:#0e0e13;--surface:#1b1b20;--surface2:#2a2a31;--line:#2c2c33;--line2:#44444e;--text:#f5f5f8;--muted:#a9a9b3;--faint:#83838e;--lg-bg:linear-gradient(180deg,rgba(255,255,255,.13),rgba(255,255,255,.05)),rgba(32,32,36,.46)}
 body.reading{background:var(--bg);color:var(--text)}
 body.reading .rd-bar,body.reading .rd-foot{inset-inline:max(8px,calc(50% - 450px));border:1px solid var(--glass-line,var(--line));border-radius:var(--r-lg);background:var(--glass,color-mix(in srgb,var(--surface) 80%,transparent));-webkit-backdrop-filter:var(--gf,blur(20px));backdrop-filter:var(--gf,blur(20px));box-shadow:var(--glass-shadow,var(--shadow));color:var(--text);transition:transform .4s cubic-bezier(.3,1.2,.5,1),opacity .25s}
 body.reading .rd-bar{top:calc(8px + env(safe-area-inset-top))}
 body.reading .rd-foot{bottom:calc(8px + env(safe-area-inset-bottom))}
 body.reading .rd-bar.off{transform:translateY(-180%);opacity:0}
 body.reading .rd-foot.off{transform:translateY(180%);opacity:0;pointer-events:none}
-body.reading .rd-bar .icon-btn{color:var(--text)!important}
-body.reading #rdsel{background-color:rgba(255,255,255,.14)!important;color:#fff!important;border-color:transparent!important}
 body.reading .rd-v .pg{background:var(--surface)}
 body.reading .rd-end{background:var(--surface);border-radius:var(--r-lg);padding:22px 16px;margin:22px auto;width:calc(100% - 20px);box-shadow:var(--glass-shadow,none)}
 body.reading .rd-cm{background:var(--surface);border-radius:var(--r-lg);width:calc(100% - 20px);padding:16px 14px 20px;margin:0 auto 110px}
 body.reading .rd-cm textarea,body.reading .rd-cm select{background-color:var(--surface2)}
-:root[data-os=ios] body.reading .rd-bar,:root[data-os=ios] body.reading .rd-foot{border:0;border-radius:999px;background:var(--lg-bg);box-shadow:var(--lg-edge)}
-:root[data-os=classic] body.reading .rd-bar,:root[data-os=classic] body.reading .rd-foot{border-radius:14px}
 .rd-prog{position:fixed;top:0;inset-inline-start:0;height:3px;width:100%;transform-origin:right;transform:scaleX(0);background:var(--pink);z-index:65;pointer-events:none}
 .rd-fabs{position:fixed;inset-inline-end:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:61;display:flex;flex-direction:column;gap:10px}
 .rd-fabs button{width:46px;height:46px;border-radius:50%;border:1px solid var(--glass-line,var(--line));background:var(--glass,var(--surface));-webkit-backdrop-filter:var(--gf,blur(16px));backdrop-filter:var(--gf,blur(16px));color:var(--text);box-shadow:var(--glass-shadow,var(--shadow));display:grid;place-items:center;font-size:1.05rem;transition:transform .3s cubic-bezier(.34,1.56,.64,1),opacity .25s}
@@ -98,13 +93,12 @@ body.reading .rd-cm textarea,body.reading .rd-cm select{background-color:var(--s
 :root:root[data-os=ios][data-theme=light] body .bottom .ic{filter:drop-shadow(0 1px 2px rgba(255,255,255,.8))}
 :root:root[data-os=ios] .top::before{-webkit-backdrop-filter:none;backdrop-filter:none;-webkit-mask-image:none;mask-image:none;background:linear-gradient(to bottom,var(--bg) 30%,transparent)}
 :root:root[data-os=ios] :is(.btn,.chip,.slide,.tabs,.rtabs,.sw){box-shadow:none}
-:root:root[data-os=ios] :is(.btn.primary,.slide .go,.quick .chip:first-child){box-shadow:0 6px 16px color-mix(in srgb,var(--pink) 32%,transparent)}
+:root:root[data-os=ios] :is(.btn.primary,.slide .go,.quick .chip[aria-pressed=true]){box-shadow:0 6px 16px color-mix(in srgb,var(--pink) 32%,transparent)}
 :root:root[data-os=ios] :is(.tabs [aria-selected=true],.rtabs a.on){box-shadow:none}
 :root:root[data-os=ios] .chbadge:not(.fresh){background:rgba(20,20,24,.72);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}
 :root:root[data-os=ios] .toast:not(.bad):not(.ok){background:var(--surface2);box-shadow:var(--shadow)}
 :root:root[data-os=ios] .modal{background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}
 :root:root[data-os=ios] .modal-bg{-webkit-backdrop-filter:none;backdrop-filter:none}
-:root:root:root[data-os=ios] body.reading .rd-bar,:root:root:root[data-os=ios] body.reading .rd-foot,:root:root:root[data-os=ios] body.reading .rd-fabs button:not(.on){background:rgba(20,20,26,.72);box-shadow:var(--lg-edge);border:0;-webkit-backdrop-filter:none;backdrop-filter:none}
 @media(min-width:768px){:root:root[data-os=ios] body .top{background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}}
 
 /* حركة دخول الصفحة لا تسبب تمريراً جانبياً */
@@ -127,8 +121,8 @@ body.reading .rd-cm textarea,body.reading .rd-cm select{background-color:var(--s
 @media(min-width:860px){:root:root body .top nav{background:var(--float);box-shadow:var(--float-edge);-webkit-backdrop-filter:var(--float-f);backdrop-filter:var(--float-f);border-radius:999px;padding:3px;pointer-events:auto}}
 /* أزرار التصنيف تبقى تحتها */
 :root body .page .quick{position:sticky;top:calc(var(--top-h) - 8px + env(safe-area-inset-top));z-index:45}
-:root:root body .page .quick .chip:not(:first-child){background:var(--float);box-shadow:var(--float-edge);-webkit-backdrop-filter:var(--float-f);backdrop-filter:var(--float-f)}
-:root:root:root[data-os=ios] body .page .quick .chip:not(:first-child){background:var(--lg-bg);box-shadow:var(--lg-edge);-webkit-backdrop-filter:none;backdrop-filter:none}
+:root:root body .page .quick .chip:not([aria-pressed=true]){background:var(--float);box-shadow:var(--float-edge);-webkit-backdrop-filter:var(--float-f);backdrop-filter:var(--float-f)}
+:root:root:root[data-os=ios] body .page .quick .chip:not([aria-pressed=true]){background:var(--lg-bg);box-shadow:var(--lg-edge);-webkit-backdrop-filter:none;backdrop-filter:none}
 @media(min-width:768px){:root:root[data-os=ios] body .page .quick{top:8px}}
 
 /* صفوف التمرير الجانبي: مكان كافٍ لظل الأزرار والبطاقات حتى لا يبدو مقطوعاً */
@@ -152,7 +146,7 @@ body.reading .rd-cm textarea,body.reading .rd-cm select{background-color:var(--s
 :root[data-os=material] :is(.icon-btn,.btn):active{border-radius:12px}
 :root:root[data-os=material] body .page .quick{gap:3px}
 :root:root[data-os=material] body .page .quick .chip{border-radius:9px;min-height:44px;font-weight:600}
-:root:root[data-os=material] body .page .quick .chip:first-child{border-radius:999px;margin-inline-end:4px;padding-inline:24px;box-shadow:var(--float-edge)}
+:root:root[data-os=material] body .page .quick .chip[aria-pressed=true]{border-radius:999px;margin-inline-end:4px;padding-inline:24px;box-shadow:var(--float-edge)}
 :root:root[data-os=material] body .page .quick .chip:nth-child(2){border-start-start-radius:999px;border-end-start-radius:999px}
 :root:root[data-os=material] body .page .quick .chip:last-child{border-start-end-radius:999px;border-end-end-radius:999px}
 :root:root[data-os=material] body .page .quick .chip:active{border-radius:999px;padding-inline:26px}
@@ -182,7 +176,7 @@ body.reading .rd-cm textarea,body.reading .rd-cm select{background-color:var(--s
 :root:root[data-os=samsung] body .top .tools .icon-btn{width:40px;height:40px;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
 :root:root[data-os=samsung] body .page .quick{margin:8px -4px -8px;padding:5px;gap:2px;border-radius:999px;background:var(--float);box-shadow:var(--float-edge);-webkit-backdrop-filter:var(--float-f);backdrop-filter:var(--float-f)}
 :root:root[data-os=samsung] body .page .quick .chip{border-radius:999px;min-height:40px}
-:root:root[data-os=samsung] body .page .quick .chip:not(:first-child){background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;color:var(--text)}
+:root:root[data-os=samsung] body .page .quick .chip:not([aria-pressed=true]){background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;color:var(--text)}
 :root[data-os=samsung] :is(.panel,.cont a,.q-item,.wcard,.stat,.ch-list){box-shadow:inset 1px 1px 0 rgba(255,255,255,.08),inset -1px -1px 0 rgba(255,255,255,.04)}
 @media(max-width:859px){
   :root:root[data-os=samsung] body .bottom{border:0;background:var(--float);box-shadow:var(--float-edge);-webkit-backdrop-filter:var(--float-f);backdrop-filter:var(--float-f)}
@@ -202,9 +196,9 @@ body.reading .rd-cm textarea,body.reading .rd-cm select{background-color:var(--s
 @keyframes md-grow{from{padding-inline:4px;opacity:.4}}
 @keyframes pop-md{0%{scale:.6;rotate:-20deg}100%{scale:1;rotate:0deg}}
 /* أزرار التصنيف تمر فوق الصور: الكتابة تبقى مقروءة */
-:root:root body .page .quick .chip:not(:first-child){color:var(--text)}
-:root:root:root[data-os=ios] body .page .quick .chip:not(:first-child){background:linear-gradient(rgba(20,20,26,.56),rgba(20,20,26,.56))}
-:root:root:root[data-os=ios][data-theme=light] body .page .quick .chip:not(:first-child){background:linear-gradient(rgba(255,255,255,.72),rgba(255,255,255,.72))}
+:root:root body .page .quick .chip:not([aria-pressed=true]){color:var(--text)}
+:root:root:root[data-os=ios] body .page .quick .chip:not([aria-pressed=true]){background:linear-gradient(rgba(20,20,26,.56),rgba(20,20,26,.56))}
+:root:root:root[data-os=ios][data-theme=light] body .page .quick .chip:not([aria-pressed=true]){background:linear-gradient(rgba(255,255,255,.72),rgba(255,255,255,.72))}
 :root:root[data-os=ios] body .top .logo{text-shadow:0 1px 3px rgba(0,0,0,.8)}
 :root:root[data-os=ios] body .top .icon-btn .ic{filter:drop-shadow(0 1px 2px rgba(0,0,0,.7))}
 :root:root[data-os=ios][data-theme=light] body .top .logo{text-shadow:0 1px 3px rgba(255,255,255,.85)}
@@ -244,12 +238,12 @@ body.reading .rd-cm textarea,body.reading .rd-cm select{background-color:var(--s
 :root[data-wall][data-theme=light] body #view :is(h1,h2,h3,p,.hint,.muted,.meta,.sec-head a){text-shadow:0 0 3px #fff,0 0 10px rgba(255,255,255,.9)}
 
 /* ============ آيفون: الأزرار الوردية زجاج شفاف بنفس خامة أزرار الزجاج ============ */
-:root:root:root:root[data-os=ios] :is(.btn.primary,.chip.on,button.chip[aria-pressed=true],.quick .chip:first-child,.slide .go,.rd-fabs button.on,.rv-like.on,.vp-btn.on){
+:root:root:root:root[data-os=ios] :is(.btn.primary,.chip.on,button.chip[aria-pressed=true],.quick .chip[aria-pressed=true],.slide .go,.rd-fabs button.on,.rv-like.on,.vp-btn.on){
   background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,0) 52%,rgba(255,255,255,.07)),linear-gradient(color-mix(in srgb,var(--pink) 46%,transparent),color-mix(in srgb,var(--pink) 46%,transparent));color:#fff;border:0;
   box-shadow:inset 0 1px .5px rgba(255,255,255,.5),inset 0 -1px .5px rgba(255,255,255,.18),inset 0 0 0 1px color-mix(in srgb,var(--pink) 55%,transparent),0 4px 10px rgba(0,0,0,.28);
   -webkit-backdrop-filter:none;backdrop-filter:none;text-shadow:0 1px 2px rgba(0,0,0,.45)}
-:root:root:root:root:root[data-os=ios] body .page .quick .chip:first-child{box-shadow:inset 0 1px .5px rgba(255,255,255,.5),inset 0 -1px .5px rgba(255,255,255,.18),inset 0 0 0 1px color-mix(in srgb,var(--pink) 55%,transparent),0 4px 10px rgba(0,0,0,.26)}
-:root:root:root:root[data-os=ios][data-theme=light] :is(.btn.primary,.chip.on,button.chip[aria-pressed=true],.quick .chip:first-child,.slide .go,.rd-fabs button.on,.rv-like.on,.vp-btn.on){
+:root:root:root:root:root[data-os=ios] body .page .quick .chip[aria-pressed=true]{box-shadow:inset 0 1px .5px rgba(255,255,255,.5),inset 0 -1px .5px rgba(255,255,255,.18),inset 0 0 0 1px color-mix(in srgb,var(--pink) 55%,transparent),0 4px 10px rgba(0,0,0,.26)}
+:root:root:root:root[data-os=ios][data-theme=light] :is(.btn.primary,.chip.on,button.chip[aria-pressed=true],.quick .chip[aria-pressed=true],.slide .go,.rd-fabs button.on,.rv-like.on,.vp-btn.on){
   background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,0) 52%),linear-gradient(color-mix(in srgb,var(--pink) 80%,transparent),color-mix(in srgb,var(--pink) 80%,transparent));text-shadow:0 1px 2px rgba(90,0,40,.35)}
 
 /* ============ السحب بالإصبع على الشريط السفلي: الزجاج يتبع الإصبع ============ */

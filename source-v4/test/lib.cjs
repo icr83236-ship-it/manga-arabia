@@ -8,7 +8,7 @@ async function close() { if (browser) await browser.close(); browser = null; }
 async function ctx(kind = 'desktop', opts = {}) {
   const b = await launch();
   const base = kind === 'phone' ? { ...devices['Pixel 7'], locale: 'ar-IQ' } : { viewport: { width: 1280, height: 860 }, locale: 'ar-IQ' };
-  return b.newContext({ ...base, deviceScaleFactor: 1, ...opts });
+  return b.newContext({ ...base, deviceScaleFactor: 1, serviceWorkers: 'block', ...opts });
 }
 const errs = [], httpErrs = [], allPages = [];
 const crashShots = async () => { for (const [n, p] of allPages) { try { await p.screenshot({ path: __dirname + '/shots/crash_' + n + '.png' }); console.log('crash shot', n, p.url()); } catch { } } };

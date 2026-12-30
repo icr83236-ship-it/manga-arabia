@@ -56,6 +56,7 @@ const repReasonLabel = (reason, type) => (type === 'message' && reason === 'abus
 
 // ---------- أيقونات ----------
 const ICONS = {
+  download: 'M12 4v11M7 10l5 5 5-5M5 20h14',
   phone: 'M8 2h8a2 2 0 012 2v16a2 2 0 01-2 2H8a2 2 0 01-2-2V4a2 2 0 012-2zM11 18h2',
   home: 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10', search: 'M11 4a7 7 0 100 14 7 7 0 000-14zM21 21l-5-5', book: 'M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19V5M9 7h6',
   bell: 'M6 9a6 6 0 1112 0c0 6 2 7 2 7H4s2-1 2-7zM10 20a2 2 0 004 0', user: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0', plus: 'M12 5v14M5 12h14',
@@ -178,7 +179,7 @@ const rpcAnon = (fn, args) => rpc(fn, args, { anon: true });
 // ---------- ذاكرة القراءة السريعة (4.6) ----------
 // الصفحة التي سبق تحميلها تُعرض فوراً، ثم تُقرأ من جديد بالخلفية ويعاد رسمها فقط إذا تغيّر شيء.
 // الذاكرة داخل الصفحة فقط (لا تُحفظ على الجهاز)، مفتاحها يشمل العضو، وأي تعديل يمسحها.
-const READ_RE = /^(get_|home_data$|continue_reading$|search_manga$|site_info$|my_profile$|lib_list$|reel_list$|reel_get$|reel_comments$|list_comments$|notif_list$|ai_status$|ai_todo$|ai_note_list$|ai_key_status$|settings_get$|signup_status$|dm_list$|dm_messages$|dm_search$|block_list$|comment_mod_list$|invite_list$|report_list$|rev_queue$|rev_detail$|rev_history$|pubreq_list$|pub_dashboard$|pub_manga_detail$|pub_get_chapter$|admin_health$|admin_stats$|admin_users$|admin_publishers$|admin_manga_list$|archive_list$|audit_list$|pro_info$|pro_admin$)/;
+const READ_RE = /^(get_|home_data$|continue_reading$|search_manga$|site_info$|my_profile$|lib_list$|reel_list$|reel_get$|reel_comments$|list_comments$|notif_list$|ai_status$|ai_todo$|ai_note_list$|ai_key_status$|settings_get$|signup_status$|dm_list$|dm_messages$|dm_search$|block_list$|comment_mod_list$|invite_list$|report_list$|rev_queue$|rev_detail$|rev_history$|pubreq_list$|pub_dashboard$|pub_manga_detail$|pub_get_chapter$|admin_health$|admin_stats$|admin_users$|admin_publishers$|admin_manga_list$|archive_list$|audit_list$|pro_info$|pro_admin$|manga_rights$|rights_list$)/;
 const IGNORE_RE = /^(track_view|reel_view|notif_read)$/;
 const FRESH_MS = 8000, KEEP_MS = 30 * 60000, MEMO_MAX = 80;
 const memo = new Map(); let memoGen = 0;
@@ -278,7 +279,7 @@ async function doSignup(email, password, data) {
 }
 async function doLogout() {
   const tok = session && session.access_token;
-  setSession(null); me = null; authChanged('logout'); go('#/');
+  setSession(null); me = null; store.del('mw_boot1'); authChanged('logout'); go('#/');
   if (tok) { try { await rawFetch('POST', '/auth/v1/logout', { token: tok, timeout: 5000 }); } catch { } }
 }
 async function setPassword(pw) {
@@ -520,6 +521,7 @@ function go(h) { if (location.hash === h) render(); else location.hash = h; }
 function parseHash() { const h = location.hash.slice(1) || '/'; const i = h.indexOf('?'); const p = i < 0 ? h : h.slice(0, i); const q = {}; if (i >= 0) new URLSearchParams(h.slice(i + 1)).forEach((v, k) => q[k] = v); return { path: p, q }; }
 const qs = o => { const p = new URLSearchParams(); for (const k in o) if (o[k] !== '' && o[k] != null && !(Array.isArray(o[k]) && !o[k].length)) p.set(k, Array.isArray(o[k]) ? o[k].join(',') : o[k]); const s = p.toString(); return s ? '?' + s : ''; };
 let leaveGuard = null; // دالة ترجع true إن كان هناك تغييرات غير محفوظة
+let bootPending = null; // تحقق الإقلاع من الخادم (عندما يفتح الموقع من المحفوظ)
 let lastHash = location.hash;
 async function render(soft) {
   soft = soft === true;
@@ -530,6 +532,7 @@ async function render(soft) {
     const m = r.re.exec(path); if (!m) continue;
     const params = {}; r.keys.forEach((k, i) => { try { params[k] = decodeURIComponent(m[i + 1]); } catch { params[k] = m[i + 1]; } });
     if ((r.opts.auth || r.opts.role) && !me) { if (session) { try { await loadMe(); } catch { } } if (!me) return go('#/login?next=' + encodeURIComponent(location.hash)); }
+    if (r.opts.role && !r.opts.role.includes(me.role) && bootPending) { await bootPending; if (tok !== navTok) return; if (!me) return go('#/login'); }
     if (r.opts.role && !r.opts.role.includes(me.role)) { setTitle('غير مسموح'); view.innerHTML = H`<div class="page"><div class="wrap">${empty('هذه الصفحة غير متاحة لحسابك', 'لا تملك الصلاحية المطلوبة لفتحها.', H`<a class="btn primary" href="#/">العودة للرئيسية</a>`)}</div></div>`; navMark(path); return; }
     const ctx = { tok, params, q, path, soft, live: () => tok === navTok, show(h) { if (tok !== navTok) return false; const y = window.scrollY; if (soft) { view.style.minHeight = view.offsetHeight + 'px'; setTimeout(() => { view.style.minHeight = ''; }, 1500); } else view.style.minHeight = ''; view.innerHTML = String(h); if (!ctx.keepScroll) window.scrollTo(0, soft ? y : 0); busyBar(false); return true; }, title: setTitle };
     document.documentElement.classList.toggle('soft', soft);
@@ -566,7 +569,7 @@ const onCleanup = fn => viewCleanups.push(fn);
 function cleanupView() { const c = viewCleanups; viewCleanups = []; c.forEach(f => { try { f(); } catch { } }); leaveGuard = null; }
 function renderError(e, view) {
   const net = e && e.code === 'NETWORK';
-  view.innerHTML = H`<div class="page"><div class="wrap">${empty(net ? 'لا يوجد اتصال' : 'تعذّر تحميل الصفحة', (e && e.message) || 'حدث خطأ.', H`<button class="btn primary" data-act="reload">إعادة المحاولة</button>`)}</div></div>`;
+  view.innerHTML = H`<div class="page"><div class="wrap">${empty(net ? 'لا يوجد اتصال' : 'تعذّر تحميل الصفحة', (e && e.message) || 'حدث خطأ.', H`<button class="btn primary" data-act="reload">إعادة المحاولة</button>${net && offSupported() && offList().length ? H` <a class="btn" href="#/offline">المحفوظة على التلفون</a>` : ''}`)}</div></div>`;
 }
 ACT.reload = () => render();
 function setTitle(t) { document.title = (t ? t + ' — ' : '') + ((site && site.name) || 'عالم المانجا'); }

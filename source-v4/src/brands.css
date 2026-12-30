@@ -13,9 +13,9 @@ a.q-item[href="#/quick"]{--c:#14a8c9} a.q-item[href="#/admin"]{--c:#5e5ce6}
 :root:root:root:root[data-os=ios] :is(.btn,.chip,.tabs,.rtabs,.sw,.icon-btn,.logo,select,textarea,input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),.rd-fabs button,.slide .go){box-shadow:var(--rim),var(--drop)!important}
 :root:root:root:root[data-os=ios] :is(.panel,.stat,.q-item,.wcard,.cont a,.upd a,.ch-list,.dm-row,.empty,.alert,.cm,.toast,.modal,.dm-head,.dm-comp,.rd-end,.rd-cm,body.reading .rd-bar,body.reading .rd-foot){box-shadow:var(--rim),var(--drop)!important;border-color:transparent!important}
 :root:root:root:root[data-os=ios] :is(.panel,.stat,.q-item,.wcard,.cont a,.upd a,.ch-list,.dm-row,.empty,.cm,.rd-end,.rd-cm){background-color:color-mix(in srgb,var(--surface) 68%,transparent)}
-:root:root:root:root[data-os=ios] :is(.btn:not(.primary):not(.bad):not(.ok),.chip:not(.on):not([aria-pressed=true])):not(.quick .chip:first-child){background-image:var(--clear)}
+:root:root:root:root[data-os=ios] :is(.btn:not(.primary):not(.bad):not(.ok),.chip:not(.on):not([aria-pressed=true])):not(.quick .chip[aria-pressed=true]){background-image:var(--clear)}
 :root:root:root:root[data-os=ios] .btn.ghost{color:var(--text)}
-:root:root:root:root[data-os=ios] :is(.btn.primary,.chip.on,button.chip[aria-pressed=true],.quick .chip:first-child,.slide .go){box-shadow:var(--rim),0 8px 20px color-mix(in srgb,var(--pink) 40%,transparent)!important}
+:root:root:root:root[data-os=ios] :is(.btn.primary,.chip.on,button.chip[aria-pressed=true],.quick .chip[aria-pressed=true],.slide .go){box-shadow:var(--rim),0 8px 20px color-mix(in srgb,var(--pink) 40%,transparent)!important}
 :root:root:root:root[data-os=ios] .icon-btn:not(.on){background-image:var(--clear)}
 :root:root:root:root[data-os=ios] .q-item .icon-btn{box-shadow:var(--rim)!important}
 :root:root:root:root[data-os=ios] :is(.tabs [aria-selected=true],.rtabs a.on){box-shadow:var(--rim),var(--drop)!important}
@@ -70,14 +70,14 @@ a.q-item[href="#/quick"]{--c:#14a8c9} a.q-item[href="#/admin"]{--c:#5e5ce6}
 :root:root:root:root:root[data-os=xiaomi] .q-item+.q-item{border-top:1px solid var(--line)}
 :root:root:root:root:root[data-os=xiaomi] .q-item .icon-btn{width:36px;height:36px;border-radius:11px;background:var(--c,#277af7)!important;color:#fff;box-shadow:none}
 :root:root:root:root[data-os=xiaomi] .btn{border-radius:16px;box-shadow:none}
-:root:root:root:root[data-os=xiaomi] :is(.btn:not(.primary):not(.bad):not(.ok),.chip:not(.on):not([aria-pressed=true]):not(.quick .chip:first-child)){border:0;background:var(--sec);color:var(--text)}
-:root:root:root:root[data-os=xiaomi] :is(.btn.primary,.chip.on,button.chip[aria-pressed=true],.slide .go,.quick .chip:first-child){border:0;background:var(--pink);color:var(--pink-ink);box-shadow:none;font-weight:600}
+:root:root:root:root[data-os=xiaomi] :is(.btn:not(.primary):not(.bad):not(.ok),.chip:not(.on):not([aria-pressed=true]):not(.quick .chip[aria-pressed=true])){border:0;background:var(--sec);color:var(--text)}
+:root:root:root:root[data-os=xiaomi] :is(.btn.primary,.chip.on,button.chip[aria-pressed=true],.slide .go,.quick .chip[aria-pressed=true]){border:0;background:var(--pink);color:var(--pink-ink);box-shadow:none;font-weight:600}
 :root:root:root:root[data-os=xiaomi] .chip{border-radius:10px}
 :root:root:root:root[data-os=xiaomi] body .page .quick{gap:4px;margin:14px 0 0;padding:5px;border-radius:14px;background:var(--surface)}
 :root:root:root:root:root[data-os=xiaomi] body .page .quick .chip{border:0;border-radius:9px;background:transparent;box-shadow:none;color:var(--muted);text-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
-:root:root:root:root:root:root[data-os=xiaomi] body .page .quick .chip:first-child{background:var(--sec);color:var(--text);font-weight:600}
+:root:root:root:root:root:root[data-os=xiaomi] body .page .quick .chip[aria-pressed=true]{background:var(--sec);color:var(--text);font-weight:600}
 :root:root:root:root:root[data-os=xiaomi][data-theme=light] body .page .quick{background:#ececee}
-:root:root:root:root:root:root[data-os=xiaomi][data-theme=light] body .page .quick .chip:first-child{background:#fff}
+:root:root:root:root:root:root[data-os=xiaomi][data-theme=light] body .page .quick .chip[aria-pressed=true]{background:#fff}
 :root:root:root:root[data-os=xiaomi] :is(.cover,.ucard .art){border-radius:12px}
 :root:root:root:root[data-os=xiaomi] .slide{border-radius:20px}
 :root:root:root:root[data-os=xiaomi] :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),select,textarea){border:1px solid transparent;border-radius:16px;background-color:var(--surface2)}
@@ -125,8 +125,8 @@ a.q-item[href="#/quick"]{--c:#14a8c9} a.q-item[href="#/admin"]{--c:#5e5ce6}
 :root:root:root:root[data-os=oppo]:not([data-wall]) body::before{background:radial-gradient(100% 36% at 50% 108%,rgba(53,211,153,.16),transparent 72%);}
 :root:root:root:root[data-os=oppo][data-theme=light]:not([data-wall]) body::before{opacity:.5}
 :root:root:root:root[data-os=oppo] :is(.panel,.stat,.q-item,.wcard,.cont a,.upd a,.ch-list,.dm-row,.empty){border:0;border-radius:32px;background:var(--surface);box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 10px 26px rgba(0,0,0,.2)}
-:root:root:root:root[data-os=oppo] :is(.btn:not(.primary):not(.bad):not(.ok),.chip:not(.on):not([aria-pressed=true]):not(.quick .chip:first-child)){background:var(--surface2)}
-:root:root:root:root[data-os=oppo] :is(.btn.primary,.chip.on,button.chip[aria-pressed=true],.slide .go,.quick .chip:first-child){background:var(--pink);color:var(--pink-ink);border:0;box-shadow:0 8px 20px rgba(53,211,153,.24)}
+:root:root:root:root[data-os=oppo] :is(.btn:not(.primary):not(.bad):not(.ok),.chip:not(.on):not([aria-pressed=true]):not(.quick .chip[aria-pressed=true])){background:var(--surface2)}
+:root:root:root:root[data-os=oppo] :is(.btn.primary,.chip.on,button.chip[aria-pressed=true],.slide .go,.quick .chip[aria-pressed=true]){background:var(--pink);color:var(--pink-ink);border:0;box-shadow:0 8px 20px rgba(53,211,153,.24)}
 :root:root:root:root[data-os=oppo] :is(.page>.wrap>h1,.home .sechead h1,.home .sechead h2){text-decoration:underline wavy var(--pink) 2px;text-underline-offset:11px}
 :root:root:root:root[data-os=oppo] .home .sechead h2::before{display:none}
 :root:root:root:root[data-os=oppo] :is(.cover,.ucard .art){border-radius:24px}
@@ -155,7 +155,7 @@ a.q-item[href="#/quick"]{--c:#14a8c9} a.q-item[href="#/admin"]{--c:#5e5ce6}
 :root:root:root:root[data-os=realme] :is(.panel,.ch-list){border-top:4px solid var(--sun)}
 :root:root:root:root[data-os=realme] .btn{border-radius:12px;font-weight:800}
 :root:root:root:root[data-os=realme] .btn:not(.primary):not(.bad):not(.ok):not(.ghost){border:2px solid var(--line2);box-shadow:0 4px 0 var(--line2)}
-:root:root:root:root[data-os=realme] :is(.btn.primary,.chip.on,button.chip[aria-pressed=true],.slide .go,.quick .chip:first-child){background:var(--sun);color:#161100;border:0;box-shadow:0 4px 0 #9a7600;font-weight:800}
+:root:root:root:root[data-os=realme] :is(.btn.primary,.chip.on,button.chip[aria-pressed=true],.slide .go,.quick .chip[aria-pressed=true]){background:var(--sun);color:#161100;border:0;box-shadow:0 4px 0 #9a7600;font-weight:800}
 :root:root:root:root[data-os=realme] .btn:active{transform:translateY(3px);box-shadow:0 1px 0 #9a7600}
 :root:root:root:root[data-os=realme] .chip{border-radius:8px}
 :root:root:root:root[data-os=realme] :is(.cover,.ucard .art){border-radius:12px} :root:root:root:root[data-os=realme] .slide{border-radius:18px;border-bottom:5px solid var(--sun)}
@@ -186,7 +186,7 @@ a.q-item[href="#/quick"]{--c:#14a8c9} a.q-item[href="#/admin"]{--c:#5e5ce6}
 :root:root:root:root[data-os=oneplus] :is(.panel,.stat,.q-item,.wcard,.cont a,.upd a,.ch-list,.dm-row,.empty){border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:none}
 :root:root:root:root[data-os=oneplus] .btn{border-radius:10px;min-height:44px;transition:transform .1s,opacity .1s}
 :root:root:root:root[data-os=oneplus] .btn:not(.primary):not(.bad):not(.ok):not(.ghost){border:1px solid var(--line2);background:transparent}
-:root:root:root:root[data-os=oneplus] :is(.btn.primary,.chip.on,button.chip[aria-pressed=true],.slide .go,.quick .chip:first-child){background:var(--red);color:#fff;border:0;box-shadow:none}
+:root:root:root:root[data-os=oneplus] :is(.btn.primary,.chip.on,button.chip[aria-pressed=true],.slide .go,.quick .chip[aria-pressed=true]){background:var(--red);color:#fff;border:0;box-shadow:none}
 :root:root:root:root[data-os=oneplus] .chip{border-radius:6px}
 :root:root:root:root[data-os=oneplus] :is(.cover,.ucard .art){border-radius:8px} :root:root:root:root[data-os=oneplus] .slide{border-radius:12px}
 :root:root:root:root[data-os=oneplus] :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),select,textarea){border:1px solid var(--line2);border-radius:10px;background-color:transparent}
@@ -210,8 +210,8 @@ a.q-item[href="#/quick"]{--c:#14a8c9} a.q-item[href="#/admin"]{--c:#5e5ce6}
 :root:root:root:root[data-os=vivo]:not([data-wall]) body::before{background:radial-gradient(100% 34% at 70% -4%,rgba(129,150,255,.24),transparent 72%);}
 :root:root:root:root[data-os=vivo][data-theme=light]:not([data-wall]) body::before{opacity:.5}
 :root:root:root:root[data-os=vivo] :is(.panel,.stat,.q-item,.wcard,.cont a,.upd a,.ch-list,.dm-row,.empty){border:0;border-radius:28px;background:var(--surface);box-shadow:inset 0 1px 0 rgba(190,200,255,.1),0 10px 24px rgba(0,0,0,.2)}
-:root:root:root:root[data-os=vivo] :is(.btn:not(.primary):not(.bad):not(.ok),.chip:not(.on):not([aria-pressed=true]):not(.quick .chip:first-child)){background:var(--surface2)}
-:root:root:root:root[data-os=vivo] :is(.btn.primary,.chip.on,button.chip[aria-pressed=true],.slide .go,.quick .chip:first-child){background:var(--pink);color:var(--pink-ink);border:0;box-shadow:0 8px 20px rgba(129,150,255,.3)}
+:root:root:root:root[data-os=vivo] :is(.btn:not(.primary):not(.bad):not(.ok),.chip:not(.on):not([aria-pressed=true]):not(.quick .chip[aria-pressed=true])){background:var(--surface2)}
+:root:root:root:root[data-os=vivo] :is(.btn.primary,.chip.on,button.chip[aria-pressed=true],.slide .go,.quick .chip[aria-pressed=true]){background:var(--pink);color:var(--pink-ink);border:0;box-shadow:0 8px 20px rgba(129,150,255,.3)}
 :root:root:root:root[data-os=vivo] .btn{border-radius:18px}
 :root:root:root:root[data-os=vivo] :is(.page>.wrap>h1,.home .sechead h2){font-weight:800}
 :root:root:root:root[data-os=vivo] .home .sechead h2::before{width:22px;height:9px;border-radius:9px;background:var(--pink)}
@@ -250,7 +250,7 @@ a.q-item[href="#/quick"]{--c:#14a8c9} a.q-item[href="#/admin"]{--c:#5e5ce6}
 /* ============ هواوي: ضوء غامر وأحمر مرجاني ============ */
 :root:root:root:root[data-os=huawei]:not([data-wall]) body::before{background:radial-gradient(50% 24% at 88% 6%,rgba(255,101,87,.3),transparent 70%),radial-gradient(60% 28% at 6% 92%,rgba(255,150,90,.18),transparent 70%)}
 :root:root:root:root[data-os=huawei] :is(.q-item,.cont a,.ch-list,.stat,.wcard){border:0;background:var(--surface);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),inset 0 0 0 1px color-mix(in srgb,var(--pink) 20%,transparent)}
-:root:root:root:root[data-os=huawei] :is(.btn.primary,.chip.on,.slide .go,.quick .chip:first-child){background:linear-gradient(120deg,#d4241b,#ef5a2a);color:#fff;border:0;box-shadow:0 0 22px rgba(255,101,87,.5)}
+:root:root:root:root[data-os=huawei] :is(.btn.primary,.chip.on,.slide .go,.quick .chip[aria-pressed=true]){background:linear-gradient(120deg,#d4241b,#ef5a2a);color:#fff;border:0;box-shadow:0 0 22px rgba(255,101,87,.5)}
 :root:root:root:root[data-os=huawei] .q-item .icon-btn{border-radius:50%;background:radial-gradient(circle at 30% 25%,color-mix(in srgb,var(--c,#ff6557) 60%,#fff),var(--c,#ff6557) 70%)!important;color:#fff;box-shadow:0 0 16px color-mix(in srgb,var(--c,#ff6557) 55%,transparent)}
 @media(min-width:768px) and (min-height:520px){
   :root:root:root:root:root:root[data-os=huawei] body:not(.reading):not(.chatting){padding-bottom:108px}
@@ -267,7 +267,7 @@ a.q-item[href="#/quick"]{--c:#14a8c9} a.q-item[href="#/admin"]{--c:#5e5ce6}
 :root:root:root:root[data-os=honor][data-theme=light]:not([data-wall]) body::before{opacity:.5}
 :root:root:root:root[data-os=honor] :is(.panel,.stat,.q-item,.wcard,.cont a,.upd a,.ch-list,.dm-row,.empty){border:1px solid rgba(110,190,255,.22);border-radius:26px;background:linear-gradient(165deg,color-mix(in srgb,#2bc8ff 10%,var(--surface)),var(--surface) 55%);box-shadow:0 12px 28px rgba(0,10,40,.26)}
 :root:root:root:root[data-os=honor] .btn{border-radius:999px}
-:root:root:root:root[data-os=honor] :is(.btn.primary,.chip.on,button.chip[aria-pressed=true],.slide .go,.quick .chip:first-child){background:var(--magic);color:#fff;border:0;box-shadow:0 0 0 1px rgba(140,220,255,.55),0 0 22px rgba(43,200,255,.42)}
+:root:root:root:root[data-os=honor] :is(.btn.primary,.chip.on,button.chip[aria-pressed=true],.slide .go,.quick .chip[aria-pressed=true]){background:var(--magic);color:#fff;border:0;box-shadow:0 0 0 1px rgba(140,220,255,.55),0 0 22px rgba(43,200,255,.42)}
 :root:root:root:root[data-os=honor] .home .sechead h2::before{width:13px;height:13px;border-radius:50%;background:none;box-shadow:0 0 0 2.5px var(--pink),0 0 12px var(--pink)}
 :root:root:root:root[data-os=honor] :is(.cover,.ucard .art){border-radius:18px}
 :root:root:root:root[data-os=honor] .toast-box{bottom:auto;top:calc(10px + env(safe-area-inset-top))}
@@ -292,7 +292,7 @@ a.q-item[href="#/quick"]{--c:#14a8c9} a.q-item[href="#/admin"]{--c:#5e5ce6}
 :root:root:root:root[data-os=infinix]:not([data-wall]) body::before{background:linear-gradient(135deg,rgba(198,255,46,.14),transparent 26%),linear-gradient(315deg,rgba(46,255,200,.12),transparent 28%)}
 :root:root:root:root[data-os=infinix] :is(.panel,.stat,.q-item,.wcard,.cont a,.upd a,.ch-list,.dm-row,.empty){border:1px solid var(--line);border-radius:26px 8px;background:var(--surface);box-shadow:inset 3px 0 0 -1px color-mix(in srgb,var(--lime) 55%,transparent)}
 :root:root:root:root[data-os=infinix] .btn{border-radius:18px 5px;font-weight:700}
-:root:root:root:root[data-os=infinix] :is(.btn.primary,.chip.on,button.chip[aria-pressed=true],.slide .go,.quick .chip:first-child){background:var(--lime);color:#101800;border:0;box-shadow:0 0 22px rgba(198,255,46,.45)}
+:root:root:root:root[data-os=infinix] :is(.btn.primary,.chip.on,button.chip[aria-pressed=true],.slide .go,.quick .chip[aria-pressed=true]){background:var(--lime);color:#101800;border:0;box-shadow:0 0 22px rgba(198,255,46,.45)}
 :root:root:root:root[data-os=infinix] .chip{border-radius:10px 3px}
 :root:root:root:root[data-os=infinix] :is(.cover,.ucard .art){border-radius:20px 6px} :root:root:root:root[data-os=infinix] .slide{border-radius:34px 8px}
 :root:root:root:root[data-os=infinix] :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),select,textarea){border:1px solid var(--line2);border-radius:18px 5px;background-color:var(--surface2)}
@@ -351,8 +351,8 @@ a.q-item[href="#/quick"]{--c:#14a8c9} a.q-item[href="#/admin"]{--c:#5e5ce6}
 :root:root:root:root[data-os=tecno][data-theme=light]:not([data-wall]) body::before{opacity:.5}
 :root:root:root:root[data-os=tecno] :is(.panel,.stat,.q-item,.wcard,.cont a,.upd a,.ch-list,.dm-row,.empty){border:1px solid var(--line);border-radius:18px;background:linear-gradient(90deg,transparent,var(--pink),transparent) 50% 0/70% 2px no-repeat,var(--surface);box-shadow:0 10px 24px rgba(0,10,30,.24)}
 :root:root:root:root[data-os=tecno] .btn{border-radius:14px}
-:root:root:root:root[data-os=tecno] :is(.btn:not(.primary):not(.bad):not(.ok),.chip:not(.on):not([aria-pressed=true]):not(.quick .chip:first-child)){border:1px solid var(--line2);background:var(--surface2)}
-:root:root:root:root[data-os=tecno] :is(.btn.primary,.chip.on,button.chip[aria-pressed=true],.slide .go,.quick .chip:first-child){background:linear-gradient(120deg,#5fe0ff,#38a8ff);color:#001a2b;border:0;font-weight:800;box-shadow:0 8px 22px rgba(56,200,255,.34)}
+:root:root:root:root[data-os=tecno] :is(.btn:not(.primary):not(.bad):not(.ok),.chip:not(.on):not([aria-pressed=true]):not(.quick .chip[aria-pressed=true])){border:1px solid var(--line2);background:var(--surface2)}
+:root:root:root:root[data-os=tecno] :is(.btn.primary,.chip.on,button.chip[aria-pressed=true],.slide .go,.quick .chip[aria-pressed=true]){background:linear-gradient(120deg,#5fe0ff,#38a8ff);color:#001a2b;border:0;font-weight:800;box-shadow:0 8px 22px rgba(56,200,255,.34)}
 :root:root:root:root[data-os=tecno] .chip{border-radius:10px}
 :root:root:root:root[data-os=tecno] .home .sechead h2::before{width:11px;height:11px;border-radius:2px;rotate:45deg;background:var(--pink);box-shadow:0 0 12px var(--pink)}
 :root:root:root:root[data-os=tecno] :is(.cover,.ucard .art){border-radius:16px}
@@ -381,8 +381,8 @@ a.q-item[href="#/quick"]{--c:#14a8c9} a.q-item[href="#/admin"]{--c:#5e5ce6}
 :root:root:root:root[data-os=nothing] :is(h1,h2,h3){font-family:ui-monospace,"SFMono-Regular",Menlo,Consolas,"Noto Sans Arabic",monospace;font-weight:700}
 :root:root:root:root[data-os=nothing] :is(.panel,.stat,.q-item,.wcard,.cont a,.upd a,.ch-list,.dm-row,.empty){border:1px dashed var(--line2);border-radius:24px;background:var(--surface);box-shadow:none}
 :root:root:root:root[data-os=nothing] .btn{border-radius:999px}
-:root:root:root:root[data-os=nothing] :is(.btn:not(.primary):not(.bad):not(.ok),.chip:not(.on):not([aria-pressed=true]):not(.quick .chip:first-child)){border:1px solid var(--line2);background:var(--bg)}
-:root:root:root:root[data-os=nothing] :is(.btn.primary,.chip.on,button.chip[aria-pressed=true],.slide .go,.quick .chip:first-child){background:var(--solid);color:var(--solid-ink);border:0;box-shadow:none;font-weight:800}
+:root:root:root:root[data-os=nothing] :is(.btn:not(.primary):not(.bad):not(.ok),.chip:not(.on):not([aria-pressed=true]):not(.quick .chip[aria-pressed=true])){border:1px solid var(--line2);background:var(--bg)}
+:root:root:root:root[data-os=nothing] :is(.btn.primary,.chip.on,button.chip[aria-pressed=true],.slide .go,.quick .chip[aria-pressed=true]){background:var(--solid);color:var(--solid-ink);border:0;box-shadow:none;font-weight:800}
 :root:root:root:root[data-os=nothing] .home .sechead h2::before{width:11px;height:11px;border-radius:50%;background:var(--pink)}
 :root:root:root:root[data-os=nothing] :is(.cover,.ucard .art){border-radius:18px}
 :root:root:root:root[data-os=nothing] .slide{border-radius:30px;box-shadow:0 0 0 1px var(--line2)}
@@ -415,8 +415,8 @@ a.q-item[href="#/quick"]{--c:#14a8c9} a.q-item[href="#/admin"]{--c:#5e5ce6}
 :root:root:root:root[data-os=motorola][data-theme=light]:not([data-wall]) body::before{opacity:.5}
 :root:root:root:root[data-os=motorola] :is(.panel,.stat,.q-item,.wcard,.cont a,.upd a,.ch-list,.dm-row,.empty){border:0;border-radius:36px;background:var(--surface);box-shadow:0 8px 22px rgba(10,0,20,.2)}
 :root:root:root:root[data-os=motorola] .btn{border-radius:999px}
-:root:root:root:root[data-os=motorola] :is(.btn:not(.primary):not(.bad):not(.ok),.chip:not(.on):not([aria-pressed=true]):not(.quick .chip:first-child)){background:var(--surface2)}
-:root:root:root:root[data-os=motorola] :is(.btn.primary,.chip.on,button.chip[aria-pressed=true],.slide .go,.quick .chip:first-child){background:var(--pink);color:var(--pink-ink);border:0;font-weight:800;box-shadow:0 8px 22px color-mix(in srgb,var(--pink) 32%,transparent)}
+:root:root:root:root[data-os=motorola] :is(.btn:not(.primary):not(.bad):not(.ok),.chip:not(.on):not([aria-pressed=true]):not(.quick .chip[aria-pressed=true])){background:var(--surface2)}
+:root:root:root:root[data-os=motorola] :is(.btn.primary,.chip.on,button.chip[aria-pressed=true],.slide .go,.quick .chip[aria-pressed=true]){background:var(--pink);color:var(--pink-ink);border:0;font-weight:800;box-shadow:0 8px 22px color-mix(in srgb,var(--pink) 32%,transparent)}
 :root:root:root:root[data-os=motorola] .home .sechead h2::before{width:22px;height:11px;border-radius:22px 22px 0 0;background:var(--lil)}
 :root:root:root:root[data-os=motorola] :is(.cover,.ucard .art){border-radius:28px}
 :root:root:root:root[data-os=motorola] .slide{border-radius:44px}
@@ -444,8 +444,8 @@ a.q-item[href="#/quick"]{--c:#14a8c9} a.q-item[href="#/admin"]{--c:#5e5ce6}
 :root:root:root:root[data-os=nokia] :is(.panel,.ch-list,.cont a,.upd a){border-inline-start:4px solid var(--tile)}
 :root:root:root:root[data-os=nokia] .page>.wrap>h1{font-weight:300;font-size:2.6rem}
 :root:root:root:root[data-os=nokia] :is(.btn,.chip,.slide .go){border-radius:2px}
-:root:root:root:root[data-os=nokia] :is(.btn:not(.primary):not(.bad):not(.ok),.chip:not(.on):not([aria-pressed=true]):not(.quick .chip:first-child)){border:2px solid var(--line2);background:transparent}
-:root:root:root:root[data-os=nokia] :is(.btn.primary,.chip.on,button.chip[aria-pressed=true],.slide .go,.quick .chip:first-child){background:var(--tile);color:#fff;border:0;box-shadow:none;font-weight:800}
+:root:root:root:root[data-os=nokia] :is(.btn:not(.primary):not(.bad):not(.ok),.chip:not(.on):not([aria-pressed=true]):not(.quick .chip[aria-pressed=true])){border:2px solid var(--line2);background:transparent}
+:root:root:root:root[data-os=nokia] :is(.btn.primary,.chip.on,button.chip[aria-pressed=true],.slide .go,.quick .chip[aria-pressed=true]){background:var(--tile);color:#fff;border:0;box-shadow:none;font-weight:800}
 :root:root:root:root[data-os=nokia] .home .sechead h2::before{width:16px;height:16px;border-radius:0;background:var(--tile)}
 :root:root:root:root[data-os=nokia] :is(.cover,.ucard .art,.slide){border-radius:3px}
 :root:root:root:root[data-os=nokia] :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),select,textarea){border:2px solid var(--line2);border-radius:2px;background-color:var(--surface2)}
@@ -478,8 +478,8 @@ a.q-item[href="#/quick"]{--c:#14a8c9} a.q-item[href="#/admin"]{--c:#5e5ce6}
 :root:root:root:root[data-os=sony] .page>.wrap>h1{font-size:2.4rem;border-bottom:1px solid var(--pink);width:fit-content;padding-bottom:6px}
 :root:root:root:root[data-os=sony] :is(.panel,.stat,.q-item,.wcard,.cont a,.upd a,.ch-list,.dm-row,.empty){border:0;border-top:1px solid var(--line2);border-radius:0;background:var(--surface);box-shadow:none}
 :root:root:root:root[data-os=sony] :is(.btn,.chip,.slide .go){border-radius:1px}
-:root:root:root:root[data-os=sony] :is(.btn:not(.primary):not(.bad):not(.ok),.chip:not(.on):not([aria-pressed=true]):not(.quick .chip:first-child)){border:1px solid var(--line2);background:transparent}
-:root:root:root:root[data-os=sony] :is(.btn.primary,.chip.on,button.chip[aria-pressed=true],.slide .go,.quick .chip:first-child){background:var(--pink);color:var(--pink-ink);border:0;box-shadow:none}
+:root:root:root:root[data-os=sony] :is(.btn:not(.primary):not(.bad):not(.ok),.chip:not(.on):not([aria-pressed=true]):not(.quick .chip[aria-pressed=true])){border:1px solid var(--line2);background:transparent}
+:root:root:root:root[data-os=sony] :is(.btn.primary,.chip.on,button.chip[aria-pressed=true],.slide .go,.quick .chip[aria-pressed=true]){background:var(--pink);color:var(--pink-ink);border:0;box-shadow:none}
 :root:root:root:root[data-os=sony] .home .sechead h2::before{width:30px;height:1px;border-radius:0;background:var(--pink)}
 :root:root:root:root[data-os=sony] :is(.cover,.ucard .art,.slide){border-radius:2px}
 :root:root:root:root[data-os=sony] :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),select,textarea){border:0;border-bottom:1px solid var(--line2);border-radius:0;background-color:var(--surface)}
@@ -508,8 +508,8 @@ a.q-item[href="#/quick"]{--c:#14a8c9} a.q-item[href="#/admin"]{--c:#5e5ce6}
 :root:root:root:root[data-os=rog] :is(.page>.wrap>h1,.sechead h1,.sechead h2){font-weight:900;font-style:italic}
 :root:root:root:root[data-os=rog] :is(.panel,.stat,.q-item,.wcard,.cont a,.upd a,.ch-list,.dm-row,.empty){border:1px solid var(--line2);border-radius:3px;background:linear-gradient(135deg,var(--pink) 0 9px,transparent 9.5px),linear-gradient(315deg,var(--cy) 0 9px,transparent 9.5px),var(--surface);box-shadow:none}
 :root:root:root:root[data-os=rog] :is(.btn,.chip,.slide .go){border-radius:0;clip-path:var(--cut)}
-:root:root:root:root[data-os=rog] :is(.btn:not(.primary):not(.bad):not(.ok),.chip:not(.on):not([aria-pressed=true]):not(.quick .chip:first-child)){border:1px solid var(--line2);background:var(--surface2)}
-:root:root:root:root[data-os=rog] :is(.btn.primary,.chip.on,button.chip[aria-pressed=true],.slide .go,.quick .chip:first-child){background:var(--pink);color:var(--pink-ink);border:0;font-weight:900;box-shadow:none}
+:root:root:root:root[data-os=rog] :is(.btn:not(.primary):not(.bad):not(.ok),.chip:not(.on):not([aria-pressed=true]):not(.quick .chip[aria-pressed=true])){border:1px solid var(--line2);background:var(--surface2)}
+:root:root:root:root[data-os=rog] :is(.btn.primary,.chip.on,button.chip[aria-pressed=true],.slide .go,.quick .chip[aria-pressed=true]){background:var(--pink);color:var(--pink-ink);border:0;font-weight:900;box-shadow:none}
 :root:root:root:root[data-os=rog] .home .sechead h2::before{width:7px;height:20px;border-radius:0;background:var(--pink);transform:skewX(-22deg);box-shadow:11px 0 0 -1px var(--cy);margin-inline-end:10px}
 :root:root:root:root[data-os=rog] :is(.cover,.ucard .art){border-radius:3px}
 :root:root:root:root[data-os=rog] .mcard .cover{box-shadow:0 0 0 1px var(--line2),0 12px 24px -10px var(--pink)}
@@ -537,8 +537,8 @@ a.q-item[href="#/quick"]{--c:#14a8c9} a.q-item[href="#/admin"]{--c:#5e5ce6}
 :root:root:root:root[data-os=lenovo][data-theme=light]:not([data-wall]) body::before{opacity:.5}
 :root:root:root:root[data-os=lenovo] :is(.panel,.stat,.q-item,.wcard,.cont a,.upd a,.ch-list,.dm-row,.empty){border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:0 2px 8px rgba(0,0,0,.18)}
 :root:root:root:root[data-os=lenovo] .btn{border-radius:10px}
-:root:root:root:root[data-os=lenovo] :is(.btn:not(.primary):not(.bad):not(.ok),.chip:not(.on):not([aria-pressed=true]):not(.quick .chip:first-child)){border:1px solid var(--line2);background:var(--surface2)}
-:root:root:root:root[data-os=lenovo] :is(.btn.primary,.chip.on,button.chip[aria-pressed=true],.slide .go,.quick .chip:first-child){background:var(--pink);color:var(--pink-ink);border:0;font-weight:700;box-shadow:0 6px 16px color-mix(in srgb,var(--pink) 30%,transparent)}
+:root:root:root:root[data-os=lenovo] :is(.btn:not(.primary):not(.bad):not(.ok),.chip:not(.on):not([aria-pressed=true]):not(.quick .chip[aria-pressed=true])){border:1px solid var(--line2);background:var(--surface2)}
+:root:root:root:root[data-os=lenovo] :is(.btn.primary,.chip.on,button.chip[aria-pressed=true],.slide .go,.quick .chip[aria-pressed=true]){background:var(--pink);color:var(--pink-ink);border:0;font-weight:700;box-shadow:0 6px 16px color-mix(in srgb,var(--pink) 30%,transparent)}
 :root:root:root:root[data-os=lenovo] .chip{border-radius:8px}
 :root:root:root:root[data-os=lenovo] .home .sechead h2::before{width:16px;height:4px;border-radius:2px;background:var(--pink);box-shadow:0 8px 0 -0px color-mix(in srgb,var(--pink) 45%,transparent);translate:0 -4px}
 :root:root:root:root[data-os=lenovo] :is(.cover,.ucard .art){border-radius:12px}
@@ -574,8 +574,44 @@ a.q-item[href="#/quick"]{--c:#14a8c9} a.q-item[href="#/admin"]{--c:#5e5ce6}
 :root:root:root[data-os=vivo][data-brand=iqoo][data-theme=light]{--pink:#7d6200;--pink-ink:#fff}
 :root:root:root[data-os=tecno][data-brand=itel]{--pink:#ff5252;--pink-ink:#1c0000}
 :root:root:root[data-os=tecno][data-brand=itel][data-theme=light]{--pink:#bd1018;--pink-ink:#fff}
-:root:root:root:root:root[data-os=tecno][data-brand=itel] :is(.btn.primary,.chip.on,button.chip[aria-pressed=true],.slide .go,.quick .chip:first-child){background:var(--pink);color:var(--pink-ink);box-shadow:none}
+:root:root:root:root:root[data-os=tecno][data-brand=itel] :is(.btn.primary,.chip.on,button.chip[aria-pressed=true],.slide .go,.quick .chip[aria-pressed=true]){background:var(--pink);color:var(--pink-ink);box-shadow:none}
 :root:root:root[data-os=nothing][data-brand=cmf]{--pink:#ff6a13;--pink-ink:#160800}
 :root:root:root[data-os=nothing][data-brand=cmf][data-theme=light]{--pink:#b04400;--pink-ink:#fff}
 :root:root:root[data-os=rog][data-brand=redmagic]{--pink:#e60023;--pink-ink:#fff;--cy:#d7dbe2}
 :root:root:root[data-os=rog][data-brand=redmagic][data-theme=light]{--cy:#4b5260}
+
+/* ============ 5.0 آيفون: بدون أي إضاءة على الأطراف — الزجاج يبان من انكساره فقط، على كل مربع ============ */
+:root:root:root:root:root:root[data-os=ios]{--rim:0 0 0 0 transparent;--drop:0 6px 16px rgba(0,0,0,.28);--lg-edge:0 6px 16px rgba(0,0,0,.28);--pane:rgba(255,255,255,.075);--pane-lo:rgba(22,22,30,.24)}
+:root:root:root:root:root:root[data-os=ios][data-theme=light]{--drop:0 4px 14px rgba(30,30,70,.12);--lg-edge:0 4px 14px rgba(30,30,70,.12);--pane:rgba(255,255,255,.5);--pane-lo:rgba(255,255,255,.5)}
+:root:root:root:root:root:root[data-os=ios] body :is(.btn,.chip,.tabs,.rtabs,.rtabs a,.tabs button,.tabs a,.sw,.icon-btn,.logo,select,textarea,input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),.slide,.slide .go,.rd-fabs button,.panel,.stat,.q-item,.q-item .icon-btn,.wcard,.cont a,.upd a,.ch-list,.dm-row,.empty,.alert,.cm,.toast,.modal,.dm-head,.dm-comp,.rd-end,.rd-cm,.mcard,.chbadge,.rv-like,.vp-btn){box-shadow:var(--drop)!important;border-color:transparent!important;text-decoration-color:transparent}
+:root:root:root:root:root:root[data-os=ios] body .bottom .cap::before,:root:root:root:root:root:root[data-os=ios] body .bottom .b-search,:root:root:root:root:root:root[data-os=ios] body .bottom .lens,:root:root:root:root:root:root[data-os=ios] body .bottom.scrub .lens{box-shadow:var(--drop)!important;border:0}
+:root:root:root:root:root:root[data-os=ios] body :is(.cover,.slide,.ucard .art)::after{box-shadow:none!important}
+:root:root:root:root:root:root[data-os=ios] body .top nav a[aria-current]{box-shadow:none!important}
+/* تعبئة خفيفة محايدة حتى يبان شكل المربع على الخلفية السوداء */
+:root:root:root:root:root:root[data-os=ios] body :is(.btn:not(.primary):not(.bad):not(.ok),.chip:not(.on):not([aria-pressed=true]),.panel,.stat,.q-item,.wcard,.cont a,.upd a,.ch-list,.dm-row,.empty,.cm,.mcard,.tabs,.rtabs){background-color:var(--pane);background-image:none}
+:root:root:root:root:root:root[data-os=ios] body .page .quick .chip:not([aria-pressed=true]){background:linear-gradient(var(--pane),var(--pane))}
+:root:root:root:root:root:root:root[data-os=ios] body .bottom .cap::before,:root:root:root:root:root:root:root[data-os=ios] body .bottom .b-search{background:var(--pane-lo)}
+:root:root:root:root:root:root:root[data-os=ios] body .top :is(.logo,.icon-btn){background:var(--pane-lo)}
+/* الأزرار الوردية: لون شفاف مسطّح بلا لمعة */
+:root:root:root:root:root:root[data-os=ios] body :is(.btn.primary,.chip.on,button.chip[aria-pressed=true],.quick .chip[aria-pressed=true],.slide .go,.rd-fabs button.on,.rv-like.on,.vp-btn.on){background:linear-gradient(color-mix(in srgb,var(--pink) 48%,transparent),color-mix(in srgb,var(--pink) 48%,transparent));box-shadow:var(--drop)!important}
+:root:root:root:root:root:root[data-os=ios][data-theme=light] body :is(.btn.primary,.chip.on,button.chip[aria-pressed=true],.quick .chip[aria-pressed=true],.slide .go,.rd-fabs button.on,.rv-like.on,.vp-btn.on){background:linear-gradient(color-mix(in srgb,var(--pink) 82%,transparent),color-mix(in srgb,var(--pink) 82%,transparent))}
+/* بطاقات المانجا داخل إطار زجاج */
+:root:root:root:root:root:root[data-os=ios] body .mcard{padding:6px 6px 8px;border-radius:24px}
+:root:root:root:root:root:root[data-os=ios] body .mcard :is(.art,.cover){border-radius:18px}
+:root:root:root:root:root:root[data-os=ios] body :is(#view .mcard,#view .dm-row,#view .empty,#view .cm,#view .alert,#view .slide,#view .vp-btn,#view textarea,#view .rtabs a){--lens:initial;-webkit-backdrop-filter:var(--lens,none)!important;backdrop-filter:var(--lens,none)!important}
+
+/* ============ 5.0 الرئيسية صفحة واحدة: البانر يمتد تحت الشريط العلوي ويذوب بالصفحة (لكل الأشكال) ============ */
+:root:root:root:root:root:root:root:root .slider{margin-top:calc(-1 * (var(--top-h) + env(safe-area-inset-top)));padding:0}
+:root:root:root:root:root:root:root:root .slider .track{gap:0;padding:0;margin:0}
+:root:root:root:root:root:root:root:root body .slider .slide{flex:0 0 100%;height:clamp(320px,92vw,430px);margin:0;border:0;border-radius:0;box-shadow:none!important;padding:calc(var(--top-h) + env(safe-area-inset-top) + 16px) max(18px,calc((100% - 1180px)/2)) 56px;-webkit-mask-image:linear-gradient(#000 80%,transparent);mask-image:linear-gradient(#000 80%,transparent)}
+:root:root:root:root:root:root:root:root body .slider .slide::after{display:none!important}
+:root:root:root:root:root:root:root:root .slider .feat-dots{position:relative;z-index:2;margin:-40px 0 0;padding-bottom:6px}
+:root:root:root:root:root:root:root:root .slider + .page .quick{margin-top:-4px}
+:root:root:root:root:root:root:root:root .page.home .sechead{margin:18px 0 10px}
+#home-list[aria-busy=true]{opacity:.55;transition:opacity .2s}
+@media(min-width:768px){
+  :root:root:root:root:root:root:root:root .slider{margin-top:calc(-1 * var(--top-h));}
+  :root:root:root:root:root:root:root:root body .slider .slide{height:clamp(300px,38vw,400px);padding-inline:max(32px,calc((100% - 1180px)/2))}
+  :root:root:root:root:root:root:root:root[data-os=ios] .slider{margin-top:0}
+  :root:root:root:root:root:root:root:root[data-os=ios] body .slider .slide{padding-top:24px}
+}

@@ -15,6 +15,7 @@ const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/;
   // حفظ بلا اسم: يجب أن لا يسمح
   await p.fill('[name=title]', 'سيف الفجر');
   await p.fill('textarea[name=description]', 'قصر');
+  await p.selectOption('#mform [name=rights]', 'own');
   // المسودة تقبل بيانات ناقصة؛ الشروط تُفرض عند الإرسال للمراجعة
   await p.click('#mform button[type=submit]');
   await p.waitForFunction(() => /#\/dash\/manga\/[0-9a-f-]{36}/.test(location.hash), null, { timeout: 15000 }); await p.waitForSelector('[data-act=submitManga]');

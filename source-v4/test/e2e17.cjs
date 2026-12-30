@@ -48,8 +48,8 @@ const UA_REDMI = 'Mozilla/5.0 (Linux; Android 11; Redmi Note 8 Build/RKQ1) Apple
 
   log('الرفع والنشر');
   await own.click('#qkform button[type=submit]');
-  ok(await toastHas(own, 'تملك حق النشر'), 'بلا تأكيد الحق: لا يُرفع');
-  await own.check('#qkform input[name=rights]');
+  ok(await toastHas(own, 'حالة الترخيص'), 'بلا تأكيد الحق: لا يُرفع');
+  await own.selectOption('#qkform select[name=rights]', 'own');
   await own.click('#qkform button[type=submit]');
   ok(await toastHas(own, 'تصنيفاً'), 'بلا تصنيف: لا يُرفع');
   await own.locator('#qkform [data-qg]').first().check();
@@ -68,7 +68,7 @@ const UA_REDMI = 'Mozilla/5.0 (Linux; Android 11; Redmi Note 8 Build/RKQ1) Apple
   await own.setInputFiles('#qkf', FILES);
   await own.waitForSelector('.qk-g');
   await own.locator('#qkform [data-qg]').first().check();
-  await own.check('#qkform input[name=rights]');
+  await own.selectOption('#qkform select[name=rights]', 'own');
   await own.click('#qkform button[type=submit]');
   ok(await hasText(own, 'منشور سابقاً', 30000), 'الفصول المنشورة تُتخطّى');
   ok(await q1(`select count(*) from public.chapters c join public.mangas m on m.id=c.manga_id where m.title in ('قصة البحر','عمل ثاني')`) === '3', 'لا فصول مكررة');
@@ -144,11 +144,11 @@ const UA_REDMI = 'Mozilla/5.0 (Linux; Android 11; Redmi Note 8 Build/RKQ1) Apple
   ok(await own.locator('.skinlist [data-k=samsung][aria-pressed=true]').count() === 1, 'الشكل المختار مؤشَّر');
   await own.locator('.skinlist [data-k=auto]').click(); await own.locator('.modal .acts button').click(); await own.waitForSelector('.modal', { state: 'detached' });
   await L.sql(`update public.site_settings set value='true'::jsonb where key='skin_picker_all'`);
-  await g.reload(); await L.open(g, '#/me'); ok(await g.locator('#skinsel').count() === 1 && await g.locator('[data-act=skinOpen]').count() === 1, 'بعد فتحه: الزائر يرى التبديل');
+  await g.reload(); await L.open(g, '#/me'); await g.waitForSelector('#skinsel', { timeout: 6000 }).catch(() => { }); ok(await g.locator('#skinsel').count() === 1 && await g.locator('[data-act=skinOpen]').count() === 1, 'بعد فتحه: الزائر يرى التبديل');
   await g.selectOption('#skinsel', 'ios'); ok(await g.evaluate(() => document.documentElement.dataset.os) === 'ios', 'اختيار الزائر يعمل');
   ok(await noOverflow(g), 'أعلى الصفحة بلا تمرير أفقي للزائر');
   await L.sql(`update public.site_settings set value='false'::jsonb where key='skin_picker_all'`);
-  await g.reload(); await L.open(g, '#/me'); ok(await g.locator('#skinsel').count() === 0 && await g.evaluate(() => document.documentElement.dataset.brand) !== 'ios', 'بعد إغلاقه: يرجع تلقائياً');
+  await g.reload(); await L.open(g, '#/me'); await g.waitForFunction(() => !document.querySelector('#skinsel') && document.documentElement.dataset.brand !== 'ios', null, { timeout: 6000 }).catch(() => { }); ok(await g.locator('#skinsel').count() === 0 && await g.evaluate(() => document.documentElement.dataset.brand) !== 'ios', 'بعد إغلاقه: يرجع تلقائياً');
   ok(await g.locator('#fambox').count() === 0, 'جهاز بلا عائلة: لا يظهر صندوق التبديل');
 
   log('الرئيسية: قائمة المانجا، وكل عمل مرة واحدة، والعنوان الطويل لا يخرج من الشاشة');

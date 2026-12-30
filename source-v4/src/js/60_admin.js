@@ -2,15 +2,31 @@
 //  لوحة المالك: نظرة عامة، المستخدمون، الدعوات، الناشرون والثقة، الأعمال، الطلبات، الإعدادات، السجل، الصحة
 // ======================================================================
 const OWNER = { role: ['owner'], auth: true };
-const ADMIN_TABS = [['overview', 'نظرة عامة'], ['users', 'المستخدمون'], ['invites', 'الدعوات'], ['requests', 'طلبات النشر'], ['pro', 'الاشتراكات'], ['publishers', 'الناشرون والثقة'], ['mangas', 'الأعمال'], ['import', 'استيراد مانجا'], ['settings', 'الإعدادات'], ['audit', 'سجل الإدارة'], ['health', 'الصحة']];
+const ADMIN_TABS = [['overview', 'نظرة عامة'], ['users', 'المستخدمون'], ['invites', 'الدعوات'], ['requests', 'طلبات النشر'], ['pro', 'الاشتراكات'], ['publishers', 'الناشرون والثقة'], ['mangas', 'الأعمال'], ['import', 'استيراد مانجا'], ['rights', 'التراخيص'], ['settings', 'الإعدادات'], ['audit', 'سجل الإدارة'], ['health', 'الصحة']];
 const ACTION_AR = { 'ai.key_set': 'حفظ مفتاح الذكاء الاصطناعي', 'ai.key_clear': 'حذف مفتاح الذكاء الاصطناعي', 'invite.create': 'إنشاء دعوة', 'invite.revoke': 'إلغاء دعوة', 'user.role': 'تغيير رتبة', 'user.suspend': 'إيقاف عضو', 'user.unsuspend': 'إلغاء إيقاف', 'trust.override': 'تعديل ثقة ناشر', 'manga.feature': 'تمييز مانجا', 'manga.unfeature': 'إلغاء تمييز', 'manga.archive': 'أرشفة مانجا', 'manga.purge': 'حذف نهائي', 'chapter.archive': 'أرشفة فصل', 'chapter.restore': 'استعادة فصل للمراجعة', 'pubreq.approve': 'قبول طلب نشر', 'pubreq.reject': 'رفض طلب نشر', 'genre.add': 'إضافة تصنيف', 'genre.remove': 'حذف تصنيف', 'report.confirmed': 'تأكيد بلاغ', 'report.unconfirmed': 'بلاغ غير مؤكد', 'report.closed': 'إغلاق بلاغ', 'report.reviewing': 'بلاغ قيد الفحص', 'manga.import': 'استيراد مانجا بالروابط', 'manga.quick': 'رفع سريع', 'manga.pro': 'جعل مانجا Pro', 'manga.unpro': 'فتح مانجا للجميع', 'pro.codes': 'توليد أكواد اشتراك', 'pro.approve': 'قبول اشتراك', 'pro.reject': 'رفض اشتراك', 'pro.grant': 'تفعيل اشتراك لعضو', 'pro.revoke': 'إيقاف اشتراك', 'reel.delete': 'حذف ريل', 'reel.hide': 'إخفاء ريل', 'reel.unhide': 'إظهار ريل', 'comment.hide': 'إخفاء تعليق', 'comment.unhide': 'إظهار تعليق', 'user.age': 'تحديد فئة عمرية لعضو', 'manga.rating': 'تغيير الفئة العمرية لمانجا' };
+ACTION_AR['manga.rights'] = 'تعديل ترخيص مانجا';
 const actAr = a => ACTION_AR[a] || (a.startsWith('settings.') ? 'تعديل إعداد: ' + a.slice(9) : a);
 const adminTabs = cur => H`<a class="btn primary" href="#/quick" id="quickbtn" style="width:100%;margin-top:8px">${ic('upload')} رفع سريع للمانجا من الهاتف</a><div class="tabs" role="tablist">${ADMIN_TABS.map(([k, t]) => H`<a role="tab" href="#/admin?tab=${k}" aria-selected="${k === cur}">${t}</a>`)}</div>`;
 
+// سجلّ المكتبة: مصدر كل عمل وحالة ترخيصه (الناقصة أولاً)
+let RL_ROWS = [];
+async function tabRights() {
+  RL_ROWS = await rpc('rights_list') || [];
+  const miss = RL_ROWS.filter(r => !rightsOk(r.rights)).length;
+  return H`<div class="panel"><h2>المصدر والترخيص</h2><p class="muted small">${miss ? numStr(miss) + ' عمل يحتاج تحديد ترخيصه. لا تُرفع له صفحات جديدة حتى تحدده.' : 'كل الأعمال محدد ترخيصها.'}</p>
+    <div class="col" style="gap:8px;margin-top:12px">${RL_ROWS.map((r, i) => H`<div class="q-item"><div class="grow"><b>${r.title}</b><div class="small" style="color:${rightsOk(r.rights) ? 'var(--ok)' : 'var(--warn)'}">${RIGHTS_AR[r.rights]}${r.license ? ' · ' + r.license : ''}</div>${r.source ? H`<div class="faint tiny">${r.source}</div>` : ''}${r.note ? H`<div class="faint tiny">${r.note}</div>` : ''}</div><button class="btn sm" data-act="rightsEdit" data-i="${i}">تعديل</button></div>`)}</div></div>`;
+}
+ACT.rightsEdit = async el => {
+  const r = RL_ROWS[+el.dataset.i]; if (!r) return;
+  const v = await modal('ترخيص «' + r.title + '»', rightsFields('adm', r), [{ label: 'إلغاء', value: undefined }, { label: 'حفظ', cls: 'primary', collect: bg => Object.fromEntries(['rights', 'license', 'rights_note', 'source'].map(n => [n, ($('[name=' + n + ']', bg) || {}).value || ''])) }]);
+  if (!v) return;
+  const bad = rightsProblem(v); if (bad) { toast(bad, 'bad'); return; }
+  await saveRights(r.id, v); toast('حُفظ الترخيص', 'ok'); render();
+};
 route('/admin', async ctx => {
   const tab = ADMIN_TABS.find(t => t[0] === ctx.q.tab) ? ctx.q.tab : 'overview';
   ctx.title('الإدارة');
-  const body = await ({ overview: tabOverview, users: tabUsers, invites: tabInvites, requests: tabRequests, pro: tabPro, publishers: tabPublishers, mangas: tabMangas, import: tabImport, settings: tabSettings, audit: tabAudit, health: tabHealth })[tab](ctx);
+  const body = await ({ overview: tabOverview, users: tabUsers, invites: tabInvites, requests: tabRequests, pro: tabPro, publishers: tabPublishers, mangas: tabMangas, import: tabImport, settings: tabSettings, audit: tabAudit, health: tabHealth, rights: tabRights })[tab](ctx);
   ctx.show(H`<div class="page"><div class="wrap"><h1>لوحة الإدارة</h1>${adminTabs(tab)}${body}</div></div>`);
   if (tab === 'settings') wmPrevPaint();
 }, OWNER);

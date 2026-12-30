@@ -29,6 +29,7 @@ declare
                           'reel_publish','reel_like','reel_delete','reel_hide','reel_unhide','reel_limits','reel_comment_add',
                           'dm_edit_message','dm_search','owner_import_manga','manga_set_rating','admin_set_age','owner_quick_start','owner_quick_finish',
                           'pro_redeem','pro_request','pro_admin','pro_decide','pro_codes_create','pro_code_revoke','pro_grant','manga_set_pro',
+                          'manga_set_rights','manga_rights','rights_list','owner_import_licensed',
                           'ai_todo','ai_status','ai_note_list','ai_note_action','ai_requeue','ai_key_set','ai_key_clear','ai_key_status'];
   v_storage text[] := array['_st_can_read','_st_can_write','_st_can_delete'];
 begin

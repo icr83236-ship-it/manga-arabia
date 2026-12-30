@@ -35,6 +35,7 @@ const VV_INIT = () => {
   const tkO = await L.token(own);
   const setTrust = async (lvl) => { const r = await L.rpcIn(own, 'trust_override', { p_user: pubId, p_level: lvl, p_reason: 'اختبار حدود الريلز' }, tkO); return r.status; };
 
+  const until = (pg, s) => pg.waitForFunction(x => document.querySelector('#view').innerText.includes(x), s, { timeout: 6000 }).catch(() => { });
   let t; await L.sql('delete from rate_events'); await L.sql('delete from dm_messages'); await L.sql('delete from dm_threads'); await L.sql("delete from mangas where title='مغامرات الاختبار'"); await L.sql("delete from reels where title in ('قصة بسقف خمس','فيديو تجريبي قصير','فيديو مضغوط','ضجيج')");
   if (!process.env.MSG_ONLY) {
   // ================= الريلز: القسمان والحدود =================
@@ -51,9 +52,9 @@ const VV_INIT = () => {
   log('الريلز: حدود المستويات تُعرض صحيحة (ناشر/بنفسجي/أخضر)');
   await L.open(pb, '#/reels/new?kind=pages'); await pb.waitForSelector('#rpf', { state: 'attached' }); ok((await L.vtext(pb)).includes('من 4 إلى 15'), 'الناشر العادي: حتى 15 صفحة');
   await L.open(pb, '#/reels/new?kind=video'); await pb.waitForSelector('#rvbox'); ok((await L.vtext(pb)).includes('3 دقائق'), 'الناشر الأبيض: 3 دقائق');
-  ok(await setTrust('purple') < 300, 'المالك يرفع الناشر إلى البنفسجي'); await L.open(pb, '#/reels/new?kind=video'); await pb.waitForSelector('#rvbox'); ok((await L.vtext(pb)).includes('5 دقائق'), 'البنفسجي: 5 دقائق');
-  ok(await setTrust('green') < 300, 'ثم إلى الأخضر'); await L.open(pb, '#/reels/new?kind=video'); await pb.waitForSelector('#rvbox'); ok((await L.vtext(pb)).includes('15 دقيقة'), 'الأخضر: 15 دقيقة');
-  await L.open(pb, '#/reels/new?kind=pages'); await pb.waitForSelector('#rpf', { state: 'attached' }); ok((await L.vtext(pb)).includes('من 4 إلى 25'), 'والأخضر: حتى 25 صفحة');
+  ok(await setTrust('purple') < 300, 'المالك يرفع الناشر إلى البنفسجي'); await L.open(pb, '#/reels/new?kind=video'); await pb.waitForSelector('#rvbox'); await until(pb, '5 دقائق'); ok((await L.vtext(pb)).includes('5 دقائق'), 'البنفسجي: 5 دقائق');
+  ok(await setTrust('green') < 300, 'ثم إلى الأخضر'); await L.open(pb, '#/reels/new?kind=video'); await pb.waitForSelector('#rvbox'); await until(pb, '15 دقيقة'); ok((await L.vtext(pb)).includes('15 دقيقة'), 'الأخضر: 15 دقيقة');
+  await L.open(pb, '#/reels/new?kind=pages'); await pb.waitForSelector('#rpf', { state: 'attached' }); await until(pb, 'من 4 إلى 25'); ok((await L.vtext(pb)).includes('من 4 إلى 25'), 'والأخضر: حتى 25 صفحة');
   await setTrust('white'); await L.sql("do $$ begin perform set_config('mw.priv','1',true); update profiles set trust_override=null where id='" + pubId + "'; end $$");
 
   log('الريلز: إعدادات الإدارة للحدود');
@@ -227,11 +228,11 @@ const VV_INIT = () => {
   log('استيراد مانجا بالروابط (المالك)');
   await L.open(own, '#/admin?tab=import'); await own.waitForSelector('form[data-form=impSubmit]'); ok((await L.vtext(own)).includes('Pepper&Carrot'), 'الصفحة تذكر مثالاً قانونياً مع الترخيص');
   await own.click('[data-act=impExample]'); await own.waitForFunction(() => { const b = document.querySelector('#imp-sum'); return b && !b.hidden && b.innerText.includes('جاهز'); }, null, { timeout: 5000 });
-  ok((await own.innerText('#imp-sum')).includes('6') && (await own.inputValue('#imp_src')).includes('CC BY 4.0') && await own.locator('input[data-g]:checked').count() >= 2 && (await own.inputValue('#imp_title')).includes('Pepper'), 'زر «املأ مثالاً» يملأ النموذج: فصل و6 صفحات ومصدر وتصنيفات');
+  ok((await own.innerText('#imp-sum')).includes('6') && (await own.inputValue('form[data-form=impSubmit] [name=license]')).includes('CC BY 4.0') && (await own.inputValue('#imp_src')).includes('peppercarrot') && await own.locator('input[data-g]:checked').count() >= 2 && (await own.inputValue('#imp_title')).includes('Pepper'), 'زر «املأ مثالاً» يملأ النموذج: فصل و6 صفحات ومصدر وتصنيفات');
   await own.reload(); await L.ready(own); await own.waitForSelector('form[data-form=impSubmit]');
   const nM0 = +await q1("select count(*) from mangas");
   await own.fill('#imp_title', 'مغامرات الاختبار'); await own.fill('#imp_desc', 'مانجا تجريبية مستوردة بالروابط للتأكد من عمل الميزة كاملة.'); await own.fill('#imp_author', 'مؤلف حر'); await own.locator('input[data-g]').first().check();
-  await own.fill('#imp_cover', 'https://cdn.example.org/cover.jpg'); await own.fill('#imp_src', 'اختبار — CC BY 4.0'); await own.selectOption('#imp_credit', 'team');
+  await own.fill('#imp_cover', 'https://cdn.example.org/cover.jpg'); await own.fill('#imp_src', 'اختبار — CC BY 4.0'); await own.selectOption('#imp_credit', 'team'); await own.selectOption('form[data-form=impSubmit] [name=rights]', 'open'); await own.fill('form[data-form=impSubmit] [name=license]', 'CC BY 4.0');
   await own.fill('#imp_ch', '# 1 - البداية\nhttps://cdn.example.org/ep1/01.jpg\nhttps://cdn.example.org/ep1/02.jpg\nhttp://bad.example.org/x.jpg\n# 2\nhttps://cdn.example.org/ep2/{nn}.jpg 1-3');
   await own.waitForSelector('#imp-sum:not([hidden])'); ok((await own.innerText('#imp-sum')).includes('https://'), 'رابط http يظهر كخطأ واضح قبل الإرسال');
   await own.fill('#imp_ch', '# 1 - البداية\nhttps://cdn.example.org/ep1/01.jpg\nhttps://cdn.example.org/ep1/02.jpg\n# 2\nhttps://cdn.example.org/ep2/{nn}.jpg 1-3'); await own.waitForFunction(() => document.querySelector('#imp-sum').innerText.includes('جاهز'), null, { timeout: 4000 });

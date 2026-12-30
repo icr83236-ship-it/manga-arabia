@@ -2,8 +2,25 @@
 //  الصفحات العامة: الرئيسية، التصفح، صفحة المانجا، التعليقات، الناشر، العضو
 // ======================================================================
 
-// ---------- الرئيسية ----------
-let featTimer = null;
+// ---------- الرئيسية: صفحة واحدة متصلة — البانر يذوب بالصفحة، والتصنيفات تبدّل القائمة في مكانها ----------
+let featTimer = null, homeTab = '';
+const HOME_TABS = [['', 'كل المانجا', 'آخر التحديثات', 'updated'], ['trending', 'الأكثر قراءة', 'الأكثر قراءة', 'trending'], ['rating', 'الأعلى تقييماً', 'الأعلى تقييماً', 'rating'], ['new', 'الجديدة', 'أعمال جديدة', 'new']];
+const homeTabInfo = k => HOME_TABS.find(t => t[0] === k) || [k, k.slice(2), k.slice(2), 'updated'];
+const homeHref = k => k.startsWith('g:') ? '#/browse?g=' + encodeURIComponent(k.slice(2)) : '#/browse?sort=' + homeTabInfo(k)[3];
+async function homeCards(ctx, d, k) {
+  if (!k) return homeWorks(d).map(ucard);
+  const r = await load(ctx, 'search_manga', browseArgs(k.startsWith('g:') ? { g: k.slice(2) } : { sort: homeTabInfo(k)[3] }));
+  return r.items.map(m => ucard({ m }));
+}
+const homeList = (k, cards) => H`<div class="sechead"><h1>${homeTabInfo(k)[2]}</h1><a href="${homeHref(k)}">المزيد</a></div>${cards.length ? H`<div class="ugrid" id="home-works">${cards}</div>` : empty('لا توجد أعمال هنا بعد', '')}`;
+ACT.homeTab = async el => {
+  const k = el.dataset.k, box = $('#home-list'); if (!box) return;
+  homeTab = k; const tok = navTok;
+  $$('.quick [data-act=homeTab]').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === k ? 'true' : 'false'));
+  box.setAttribute('aria-busy', 'true');
+  const d = await load({ tok }, 'home_data'), cards = await homeCards({ tok }, d, k);
+  if (homeTab === k && box.isConnected) { box.innerHTML = String(homeList(k, cards)); box.removeAttribute('aria-busy'); }
+};
 route('/', async ctx => {
   const [d, cont] = await Promise.all([load(ctx, 'home_data'), me ? load(ctx, 'continue_reading', { p_limit: 10 }).catch(() => []) : Promise.resolve([])]);
   ctx.title('');
@@ -11,7 +28,8 @@ route('/', async ctx => {
   // السلايدر: ما ميّزه المالك، وإلا أحدث الأعمال إذا كانت عملين أو أكثر (عمل واحد يجعل الرئيسية كأنها صفحته)
   const slides = featured.length ? featured : works.length >= 2 ? works.slice(0, 5).map(w => w.m) : [];
   const nothing = !works.length && !slides.length;
-  const many = ((d.stats && d.stats.mangas) || 0) > 6; // الأشرطة الإضافية تكرار للقائمة إذا الأعمال قليلة
+  if (homeTab.startsWith('g:') && !((site && site.genres) || []).includes(homeTab.slice(2))) homeTab = '';
+  const cards = nothing ? [] : await homeCards(ctx, d, homeTab);
   const joinCta = !me && site && site.open_signup ? H`<div class="panel join-cta"><div class="grow"><b>انضم لعالم المانجا</b><div class="muted small">أنشئ حساباً مجانياً لحفظ مكتبتك ومتابعة قراءتك من أي جهاز.</div></div><a class="btn primary" href="#/join">إنشاء حساب</a></div>` : '';
   let head = '', body = '';
   if (nothing) {
@@ -21,19 +39,15 @@ route('/', async ctx => {
     body = H`${joinCta}${empty('لا توجد مانجا منشورة بعد', role === 'owner' ? 'ادعُ أول ناشر من لوحة الإدارة ← الدعوات، وسيظهر عمله هنا بعد المراجعة.' : role === 'publisher' ? 'ابدأ بإضافة أول عمل لك من لوحة الناشر.' : 'عُد قريباً. الأعمال تظهر هنا بعد مراجعتها.',
       role === 'owner' ? H`<a class="btn primary" href="#/admin?tab=invites">إنشاء دعوة</a>` : role === 'publisher' ? H`<a class="btn primary" href="#/dash/manga/new">إضافة مانجا</a>` : '')}`;
   } else {
-    const sec = (title, href, inner, lead) => H`<div class="sechead">${lead ? H`<h1>${title}</h1>` : H`<h2>${title}</h2>`}${href ? H`<a href="${href}">المزيد</a>` : ''}</div>${inner}`;
-    const rail = (list, rank) => H`<div class="rail">${list.map((m, i) => rank ? H`<div class="ranked"><span class="rank" aria-hidden="true">${i + 1}</span>${mcard(m)}</div>` : mcard(m))}</div>`;
     head = slides.length ? H`<div class="slider" id="slider" aria-label="أعمال مختارة"><div class="track">${slides.map(bannerSlide)}</div>
       ${slides.length > 1 ? H`<div class="feat-dots">${slides.map((m, i) => H`<button type="button" data-slide="${i}" ${i ? '' : raw('aria-current="true"')} aria-label="الشريحة ${i + 1}"></button>`)}</div>` : ''}</div>` : '';
+    const chip = (k, v) => H`<button type="button" class="chip" data-act="homeTab" data-k="${k}" aria-pressed="${homeTab === k ? 'true' : 'false'}">${v}</button>`;
     body = H`
-      <nav class="quick" aria-label="تصنيفات سريعة"><a class="chip" href="#/browse">كل المانجا</a><a class="chip" href="#/browse?sort=trending">الأكثر قراءة</a><a class="chip" href="#/browse?sort=rating">الأعلى تقييماً</a><a class="chip" href="#/browse?sort=new">الجديدة</a>${((site && site.genres) || []).map(g => H`<a class="chip" href="#/browse?g=${encodeURIComponent(g)}">${g}</a>`)}</nav>
+      <nav class="quick" aria-label="تصنيفات">${HOME_TABS.map(t => chip(t[0], t[1]))}${((site && site.genres) || []).map(g => chip('g:' + g, g))}</nav>
       ${cont.length ? H`<div class="sechead"><h2>تابع القراءة</h2><a href="#/library">مكتبتي</a></div><div class="cont">${cont.map(c => H`<a href="#/read/${c.chapter_id}">${cover(c.manga, { print: false })}<div class="grow"><b>${c.manga.title}</b><div class="muted small">الفصل ${numStr(c.number)} · صفحة ${(c.page || 0) + 1}</div><div class="faint tiny">${ago(c.at)}</div></div></a>`)}</div>` : ''}
-      ${sec('آخر التحديثات', '#/browse?sort=updated', H`<div class="ugrid" id="home-works">${works.map(ucard)}</div>`, true)}
+      <section id="home-list">${homeList(homeTab, cards)}</section>
       ${joinCta}
       <div id="home-reels"></div>
-      ${many && (d.trending || []).length ? sec('الأكثر قراءة', '#/browse?sort=trending', rail(d.trending, true)) : ''}
-      ${many && (d.top || []).length ? sec('الأعلى تقييماً', '#/browse?sort=rating', rail(d.top)) : ''}
-      ${many && (d.new || []).length ? sec('أعمال جديدة', '#/browse?sort=new', rail(d.new)) : ''}
       ${d.stats ? H`<p class="muted small center" style="margin-top:34px">${d.stats.mangas} مانجا · ${d.stats.chapters} فصل · ${d.stats.publishers} ناشر</p>` : ''}`;
   }
   if (!ctx.show(H`${head}<div class="page home"><div class="wrap">${body}</div></div>`)) return;
@@ -132,7 +146,7 @@ function paintManga(ctx, d) {
   if (proNo) cta = { href: me ? '#/pro' : '#/login?next=' + encodeURIComponent('#/pro'), label: 'اشترك لقراءتها' };
   const ex = m.extra || {};
   const notPublic = m.status !== 'approved';
-  const kv = [['المؤلف', m.author], ['الرسام', m.artist], ['الحالة', WORK[m.work_status]], ['اللغة', LANGS[m.language] || m.language], ['الاسم الأصلي', ex.original_title], ['سنة الإصدار', ex.year], ['المصدر', ex.source], ['آخر تحديث', m.last_at ? ago(m.last_at) : null]].filter(x => x[1]);
+  const kv = [['المؤلف', m.author], ['الرسام', m.artist], ['الحالة', WORK[m.work_status]], ['اللغة', LANGS[m.language] || m.language], ['الاسم الأصلي', ex.original_title], ['سنة الإصدار', ex.year], ['الترخيص', ex.license || RIGHTS_PUBLIC[ex.rights]], ['المصدر', ex.source], ['آخر تحديث', m.last_at ? ago(m.last_at) : null]].filter(x => x[1]);
   const html = H`<div class="page"><div class="wrap">
     ${notPublic ? H`<div class="alert warn" style="margin-bottom:14px"><b>${STATUS_AR[m.status] || m.status}</b> — هذه المانجا غير ظاهرة للزوار${d.can_edit ? H` · <a href="#/dash/manga/${m.id}"><u>فتح في لوحة الناشر</u></a>` : ''}${d.is_staff ? H` · <a href="#/review/manga/${m.id}"><u>صفحة المراجعة</u></a>` : ''}.</div>` : ''}
     <div class="mhead">${cover(m, { lazy: false })}<div>
@@ -142,7 +156,7 @@ function paintManga(ctx, d) {
       ${d.is_staff ? H`<div class="row wrap-r small" style="gap:8px;margin:-4px 0 10px"><label for="mrate" class="muted">الفئة العمرية (للمراجعين):</label><select id="mrate" data-change="mangaRating" style="width:auto;min-height:36px">${[[0, 'للجميع'], [1, 'من 16'], [2, 'من 18']].map(([k, v]) => H`<option value="${k}" ${+m.age === k ? 'selected' : ''}>${v}</option>`)}</select></div>` : ''}
       ${me && me.role === 'owner' ? H`<label class="check small" style="margin:-4px 0 10px"><input type="checkbox" data-pro-manga="${m.id}" ${m.is_pro ? 'checked' : ''}> مانجا Pro (للمشتركين)${site && !site.pro_on ? H` <a class="muted" href="#/admin?tab=pro">— الاشتراك متوقف، فعّله</a>` : ''}</label>` : ''}
       <div class="row" style="margin-bottom:10px"><a class="row" href="#/publisher/${d.publisher.username}">${avatar(d.publisher)}<b>${m.team || d.publisher.team || d.publisher.name}</b></a>${d.publisher.verified ? verifiedBadge() : ''}</div>
-      ${ex.source ? H`<div class="muted small" style="margin:-4px 0 10px">المصدر والترخيص: ${ex.source}</div>` : ''}
+      ${ex.source || ex.rights ? H`<div class="muted small" style="margin:-4px 0 10px">المصدر والترخيص: ${[ex.license || RIGHTS_PUBLIC[ex.rights], ex.source].filter(Boolean).join(' · ')}</div>` : ''}
       <div class="row wrap-r" style="gap:8px;margin:14px 0">
         ${cta ? H`<a class="btn primary" href="${cta.href}">${cta.label}</a>` : H`<span class="chip">لا فصول منشورة بعد</span>`}
         ${me ? H`<button class="btn ${lib.favorite ? 'on' : ''}" data-act="libFav" aria-pressed="${!!lib.favorite}">${ic('heart')} ${lib.favorite ? 'في المفضلة' : 'أضف للمفضلة'}</button>

@@ -75,7 +75,7 @@ const pollDb = async (sql, want, ms = 6000) => { const t0 = Date.now(); let v; w
   await row(own, u1Name).locator('[data-act=admUnsuspend]').click(); ok(await toastHas(own, 'رُفع الإيقاف'), 'رُفع الإيقاف');
   ok((await pollDb("select suspended_until is null from profiles where username='reader1'", 't')) === 't', 'القاعدة: لا إيقاف');
   const post = await L.rpcIn(rd1, 'add_comment', { p_manga: mid, p_body: 'تعليق بعد رفع الإيقاف' }, tok1); ok(post.status === 200, 'بعد الرفع: التعليق يعمل');
-  await rd1.reload(); await L.ready(rd1); ok((await rd1.locator('#banner .alert').count()) === 0, 'وزال الشريط');
+  await rd1.reload(); await L.ready(rd1); await rd1.locator('#banner .alert').waitFor({ state: 'detached', timeout: 6000 }).catch(() => { }); ok((await rd1.locator('#banner .alert').count()) === 0, 'وزال الشريط');
   // إيقاف دائم
   await L.open(own, '#/admin?tab=users'); await own.waitForSelector('tr[data-uid]');
   await row(own, u1Name).locator('[data-act=admSuspend]').click(); await own.waitForSelector('.modal #sr'); await own.selectOption('.modal #sh', ''); await own.fill('.modal #sr', 'مخالفة جسيمة'); await own.locator('.modal .acts button').last().click();

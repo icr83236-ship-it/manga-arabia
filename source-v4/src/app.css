@@ -201,7 +201,7 @@ a:hover>.cover.print::after{opacity:.9;transform:translate(-12px,12px)}
 .quick{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:14px -14px 0;padding:0 14px 2px}
 .quick::-webkit-scrollbar{display:none}
 .quick .chip{flex:none;min-height:36px;padding:5px 16px}
-.quick .chip:first-child{background:var(--pink);color:var(--pink-ink);border-color:transparent;font-weight:700}
+.quick .chip[aria-pressed=true]{background:var(--pink);color:var(--pink-ink);border-color:transparent;font-weight:700}
 .home .sechead{margin:26px 0 12px;align-items:center}
 .home .sechead h1,.home .sechead h2{font-size:1.28rem;display:flex;align-items:center;gap:9px}
 .home .sechead h1::before,.home .sechead h2::before{content:"";width:4px;height:1em;border-radius:3px;background:var(--pink)}
@@ -267,14 +267,14 @@ a:hover>.cover.print::after{opacity:.9;transform:translate(-12px,12px)}
 .cm .gone{color:var(--faint);font-style:italic}
 
 /* ===== القارئ ===== */
-body.reading{padding-bottom:0;background:#07091c}
+body.reading{padding-bottom:0}
 body.reading .top,body.reading .bottom{display:none}
-.rd-bar{position:fixed;inset-inline:0;top:0;z-index:60;background:color-mix(in srgb,#07091c 94%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);
-  transition:transform .25s;display:flex;align-items:center;gap:6px;padding:8px 10px;color:#eef0ff}
+.rd-bar{position:fixed;inset-inline:0;top:0;z-index:60;background:color-mix(in srgb,var(--surface) 94%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);
+  transition:transform .25s;display:flex;align-items:center;gap:6px;padding:8px 10px;color:var(--text)}
 .rd-bar.off{transform:translateY(-100%)}
 .rd-bar .ttl{flex:1;min-width:0;line-height:1.3}
 .rd-bar .ttl b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rd-foot{position:fixed;inset-inline:0;bottom:0;z-index:60;background:color-mix(in srgb,#07091c 94%,transparent);backdrop-filter:blur(8px);border-top:1px solid var(--line);padding:8px 12px;display:flex;align-items:center;gap:10px;color:#eef0ff;transition:transform .25s}
+.rd-foot{position:fixed;inset-inline:0;bottom:0;z-index:60;background:color-mix(in srgb,var(--surface) 94%,transparent);backdrop-filter:blur(8px);border-top:1px solid var(--line);padding:8px 12px;display:flex;align-items:center;gap:10px;color:var(--text);transition:transform .25s}
 .rd-foot.off{transform:translateY(100%)}
 .rd-foot input[type=range]{flex:1;min-height:0;padding:0;accent-color:var(--pink);direction:rtl}
 .rd-v{max-width:900px;margin:0 auto;padding:0}
@@ -570,10 +570,10 @@ body.reading .rv{position:fixed;inset:0;z-index:70;background:#05071a;display:fl
 
 /* ===== 4.3: الفئات العمرية ===== */
 .mcard{position:relative}
-.agebadge{position:absolute;top:8px;inset-inline-end:8px;z-index:4;font-size:.7rem;font-weight:800;padding:1px 7px;border-radius:99px;color:#14081f;background:var(--yellow);direction:ltr}
+.agebadge{position:absolute;top:8px;left:8px;z-index:4;font-size:.7rem;font-weight:800;padding:1px 7px;border-radius:99px;color:#14081f;background:var(--yellow);direction:ltr}
 .agebadge.a2,.agechip.a2{background:var(--bad);color:#fff}
 /* 4.7: اشتراك Pro */
-.probadge{position:absolute;top:8px;inset-inline-start:8px;z-index:4;display:inline-flex;align-items:center;gap:3px;font-size:.7rem;font-weight:800;padding:2px 8px;border-radius:99px;color:#241600;background:linear-gradient(135deg,#ffe27a,#ffb21f);direction:ltr;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.probadge{position:absolute;top:8px;right:8px;z-index:4;display:inline-flex;align-items:center;gap:3px;font-size:.7rem;font-weight:800;padding:2px 8px;border-radius:99px;color:#241600;background:linear-gradient(135deg,#ffe27a,#ffb21f);direction:ltr;box-shadow:0 2px 8px rgba(0,0,0,.35)}
 .probadge .ic{width:12px;height:12px}
 .ucard .art .chbadge~.probadge{top:40px}
 .prochip{color:#ffc84a}.prochip .ic{width:14px;height:14px}
@@ -583,7 +583,7 @@ body.reading .rv{position:fixed;inset:0;z-index:70;background:#05071a;display:fl
 .prohow{white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text;border:1px dashed var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
 .proreq{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
 .agechip{direction:ltr;font-weight:800;background:var(--yellow);color:#14081f;border-color:transparent}
-.lk-in,.lkp .lk-in{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:30px 20px;min-height:220px;color:#c9cffa;background:#10143a}
+.lk-in,.lkp .lk-in{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:30px 20px;min-height:220px;color:var(--muted);background:var(--surface)}
 .lk-in .ic,.lk-ic .ic{width:34px;height:34px}
 .lk-in span{font-size:.86rem;opacity:.8}
 .lkp{width:min(100%,520px)}

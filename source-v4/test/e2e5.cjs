@@ -107,6 +107,7 @@ const toastHas = (p, t) => p.waitForFunction(t => Array.from(document.querySelec
   await pub2.goto(L.APP + '#/dash/manga/new'); await pub2.waitForSelector('#mform');
   await pub2.fill('[name=title]', 'ظل القمر'); await pub2.fill('textarea[name=description]', 'فتاة تحمل لعنة قمرية قديمة تتحول بها إلى ظل يقتفي أثر من سرقوا ذاكرة قريتها.');
   await pub2.click('#gpick label:has-text("أكشن")'); await pub2.click('#gpick label:has-text("فانتازيا")');
+  await pub2.selectOption('#mform [name=rights]', 'own');
   await pub2.setInputFiles('#cvf', IMG('cover2.jpg')); await pub2.waitForSelector('#cvprev img');
   await pub2.click('#mform button[type=submit]'); await pub2.waitForFunction(() => /#\/dash\/manga\/[0-9a-f-]{36}/.test(location.hash), null, { timeout: 15000 });
   await pub2.waitForSelector('[data-act=submitManga]'); const mid2 = (await L.hash(pub2)).match(UUID)[0];

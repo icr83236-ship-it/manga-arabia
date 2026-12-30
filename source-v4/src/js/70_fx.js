@@ -9,31 +9,32 @@
     const NS = 'http://www.w3.org/2000/svg', made = new Map();
     let svg = null;
     const mapUrl = (w, h, r) => {
-      const c = document.createElement('canvas'); c.width = w; c.height = h;
-      const g = c.getContext('2d'), img = g.createImageData(w, h), band = Math.max(8, Math.min(18, r * .6, Math.min(w, h) * .3));
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-        const cx = Math.min(Math.max(x + .5, r), w - r), cy = Math.min(Math.max(y + .5, r), h - r);
-        const dx = x + .5 - cx, dy = y + .5 - cy, d = Math.hypot(dx, dy);
-        const t = Math.max(0, 1 - Math.max(0, r - d) / band), k = d ? t * t / d : 0, i = (y * w + x) * 4;
+      const c = document.createElement('canvas'), cw = Math.ceil(w / 2), ch = Math.ceil(h / 2); c.width = cw; c.height = ch;
+      const g = c.getContext('2d'), img = g.createImageData(cw, ch), band = Math.max(10, Math.min(26, r, Math.min(w, h) * .4));
+      for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
+        const px = (x + .5) * w / cw, py = (y + .5) * h / ch;
+        const cx = Math.min(Math.max(px, r), w - r), cy = Math.min(Math.max(py, r), h - r);
+        const dx = px - cx, dy = py - cy, d = Math.hypot(dx, dy);
+        const t = Math.max(0, 1 - Math.max(0, r - d) / band), k = d ? t * t / d : 0, i = (y * cw + x) * 4;
         img.data[i] = 128 - dx * k * 127; img.data[i + 1] = 128 - dy * k * 127; img.data[i + 2] = 128; img.data[i + 3] = 255;
       }
       g.putImageData(img, 0, 0); return c.toDataURL();
     };
     const filterFor = (w, h, rad) => {
-      const r = rad == null ? Math.min(w, h) / 2 : Math.max(10, Math.round(rad));
+      const r = rad == null ? Math.min(w, h) / 2 : Math.min(Math.max(14, Math.round(rad)), Math.floor(Math.min(w, h) / 2));
       const id = 'lg-' + w + 'x' + h + 'r' + Math.round(r); if (made.has(id)) return id;
       if (!svg) { svg = document.createElementNS(NS, 'svg'); svg.setAttribute('width', '0'); svg.setAttribute('height', '0'); svg.style.position = 'absolute'; document.body.appendChild(svg); }
       const f = document.createElementNS(NS, 'filter');
       for (const [k, v] of Object.entries({ id, x: 0, y: 0, width: w, height: h, filterUnits: 'userSpaceOnUse', 'color-interpolation-filters': 'sRGB' })) f.setAttribute(k, v);
-      f.innerHTML = `<feImage href="${mapUrl(w, h, Math.min(r, w / 2, h / 2))}" x="0" y="0" width="${w}" height="${h}" result="m" preserveAspectRatio="none"/><feDisplacementMap in="SourceGraphic" in2="m" scale="${Math.min(30, Math.round(r * .9))}" xChannelSelector="R" yChannelSelector="G"/>`;
+      f.innerHTML = `<feImage href="${mapUrl(w, h, Math.min(r, w / 2, h / 2))}" x="0" y="0" width="${w}" height="${h}" result="m" preserveAspectRatio="none"/><feDisplacementMap in="SourceGraphic" in2="m" scale="${Math.max(20, Math.min(44, Math.round(r * 1.3)))}" xChannelSelector="R" yChannelSelector="G"/>`;
       svg.appendChild(f); made.set(id, 1);
       if (made.size > 90) for (const old of made.keys()) { if (made.size <= 90) break; if (old !== id && !document.querySelector(`[style*="#${old})"]`)) { made.delete(old); const n = document.getElementById(old); if (n) n.remove(); } }
       return id;
     };
     const SEL = '#bottom .cap,#bottom .b-search,#top .icon-btn,#top .logo';
     // كل زر وحقل وبطاقة صغيرة: عدسة خاصة به، تُركَّب فقط وهو ظاهر على الشاشة (حتى لا يثقل الهاتف)
-    const GLASS = '#view .btn,#view .chip,#view .tabs,#view .rtabs,#view .q-item,#view .cont a,#view .ch-list,#view .panel,#view .stat,#view .wcard,#view select,#view input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),.modal,.modal .btn,.toast';
-    const MAXW = 700, MAXH = 260, MAXN = 36, seen = new Set(), watched = new WeakSet();
+    const GLASS = '#view .btn,#view .chip,#view .tabs,#view .rtabs,#view .rtabs a,#view .q-item,#view .cont a,#view .ch-list,#view .panel,#view .stat,#view .wcard,#view .slide,#view .mcard,#view .dm-row,#view .empty,#view .cm,#view .alert,#view .vp-btn,#view select,#view textarea,#view input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),#view .rd-bar,#view .rd-foot,.rd-fabs button,.modal,.modal .btn,.toast';
+    const MAXW = 900, MAXH = 560, MAXN = 48, seen = new Set(), watched = new WeakSet();
     const lensOff = el => el.style.removeProperty('--lens');
     const lensOn = el => {
       const w = el.offsetWidth, h = el.offsetHeight;
@@ -55,7 +56,7 @@
     };
     let t = null;
     const apply = () => {
-      const on = root.dataset.os === 'ios' && !document.body.classList.contains('reading'); root.classList.toggle('lg-real', on);
+      const on = root.dataset.os === 'ios'; root.classList.toggle('lg-real', on);
       document.querySelectorAll(SEL).forEach(el => {
         const w = el.offsetWidth, h = el.offsetHeight;
         if (on && w > 20 && h > 20 && w < 1000) el.style.setProperty('--gf', `url(#${filterFor(w, h)})`);

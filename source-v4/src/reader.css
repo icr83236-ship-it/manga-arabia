@@ -1,0 +1,101 @@
+/* =====================================================================
+   صفحة القراءة (5.0): أزرارها تلبس تصميم نظام الهاتف المستعمل، وتتبع الفاتح والغامق.
+   كل نظام يحدد المتغيرات فقط:  rb = الشريط · rk = الزر · rn = «التالي» والمفعَّل
+   ===================================================================== */
+/* أشرطة التطبيق تختفي في القراءة والمراسلة على كل الأنظمة */
+body:is(.reading,.chatting):not(#_) :is(.top,.bottom){display:none!important}
+body.reading{--rb-bg:color-mix(in srgb,var(--surface) 92%,transparent);--rb-bd:1px solid var(--line);--rb-r:var(--r-lg,20px);--rb-sh:0 10px 28px rgba(0,0,0,.24);--rb-fx:blur(18px) saturate(170%);--rb-fg:var(--text);
+  --rk-bg:var(--surface2);--rk-fg:var(--text);--rk-bd:0 solid transparent;--rk-r:999px;--rk-sh:none;--rn-bg:var(--pink);--rn-fg:var(--pink-ink,#fff);background:var(--bg);color:var(--text)}
+
+body.reading:not(#_) :is(.rd-bar,.rd-foot){background:var(--rb-bg)!important;border:var(--rb-bd)!important;border-radius:var(--rb-r)!important;box-shadow:var(--rb-sh)!important;color:var(--rb-fg)!important;
+  -webkit-backdrop-filter:var(--rb-fx)!important;backdrop-filter:var(--rb-fx)!important;text-shadow:none}
+body.reading:not(#_) :is(.rd-bar .muted,.rd-bar .ttl span,#rdcnt){color:var(--rb-fg)!important;opacity:.72}
+body.reading:not(#_) :is(.rd-bar .icon-btn,.rd-foot .btn,.rd-fabs button){background:var(--rk-bg)!important;color:var(--rk-fg)!important;border:var(--rk-bd)!important;border-radius:var(--rk-r)!important;box-shadow:var(--rk-sh)!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;text-shadow:none!important}
+body.reading:not(#_) #rdsel{width:auto;max-width:36%;min-height:38px;background-color:var(--rk-bg)!important;color:var(--rk-fg)!important;border:var(--rk-bd)!important;border-radius:var(--rk-r)!important;box-shadow:var(--rk-sh)!important}
+body.reading:not(#_) #rdsel option{background:var(--surface);color:var(--text)}
+body.reading:not(#_) :is(.rd-foot .btn[data-act=rdNextCh],.rd-fabs button.on){background:var(--rn-bg)!important;color:var(--rn-fg)!important}
+body.reading:not(#_) .rd-foot .btn:disabled{opacity:.42}
+body.reading:not(#_) #rdrange{accent-color:var(--pink)}
+body.reading:not(#_) .rd-fabs button{width:46px;height:46px;box-shadow:var(--rb-sh)!important}
+body.reading:not(#_) .rd-fabs button:not(.on){background:var(--rb-bg)!important;color:var(--rb-fg)!important;border:var(--rb-bd)!important;-webkit-backdrop-filter:var(--rb-fx)!important;backdrop-filter:var(--rb-fx)!important}
+body.reading .rd-p .fail{color:var(--muted);background:var(--surface)}
+body.reading .rd-v .pg{background:var(--surface)}
+
+/* ---------- آيفون: زجاج سائل بحواف معوجّة، بلا إضاءة على الأطراف ---------- */
+:root[data-os=ios] body.reading{--rb-bg:rgba(24,24,30,.66);--rb-bd:0 solid transparent;--rb-r:999px;--rb-sh:0 8px 24px rgba(0,0,0,.3);
+  --rk-bg:rgba(255,255,255,.13);--rk-sh:none;--rn-bg:color-mix(in srgb,var(--pink) 72%,transparent);--rn-fg:#fff}
+:root[data-os=ios] body.reading:not(#_) :is(.rd-bar,.rd-foot,.rd-fabs button:not(.on)){--lens:initial;-webkit-backdrop-filter:var(--lens,blur(16px)) saturate(180%)!important;backdrop-filter:var(--lens,blur(16px)) saturate(180%)!important}
+:root[data-os=ios][data-theme=light] body.reading{--rb-bg:rgba(255,255,255,.62);--rk-bg:rgba(60,60,80,.1);--rb-sh:0 6px 20px rgba(30,30,70,.16)}
+
+/* ---------- سامسونج One UI ---------- */
+:root[data-os=samsung] body.reading{--rb-r:30px;--rb-bd:1px solid var(--glass-line);--rb-bg:color-mix(in srgb,var(--surface) 90%,transparent);--rk-bg:color-mix(in srgb,var(--text) 11%,transparent)}
+
+/* ---------- شاومي HyperOS (وريدمي وبوكو بلونهما) ---------- */
+:root[data-os=xiaomi] body.reading{--rb-bg:var(--glass-mi);--rb-bd:0 solid transparent;--rb-sh:var(--rim-mi);--rb-r:28px;--rb-fx:blur(26px) saturate(190%);--rk-bg:var(--sec);--rk-r:16px}
+
+/* ---------- أوبو ColorOS: فقاعات سائلة ---------- */
+:root[data-os=oppo] body.reading{--rb-bg:color-mix(in srgb,var(--surface) 84%,transparent);--rb-bd:0 solid transparent;--rb-r:36px;--rb-sh:0 10px 26px rgba(0,0,0,.26),0 0 0 1px color-mix(in srgb,var(--pink) 28%,transparent),0 0 24px color-mix(in srgb,var(--pink) 22%,transparent);
+  --rk-bg:var(--bubble);--rk-sh:var(--bubble-edge);--rk-r:46% 54% 52% 48%/56% 48% 52% 44%}
+
+/* ---------- ريلمي: شريط داكن ملتصق بخط أصفر وأزرار تنضغط ---------- */
+:root[data-os=realme] body.reading{--rb-bg:#0d0d09;--rb-bd:0 solid transparent;--rb-fg:#fffdf0;--rb-fx:none;--rk-bg:#252518;--rk-fg:#fffdf0;--rk-r:12px;--rk-sh:0 4px 0 #000;--rn-bg:#ffc915;--rn-fg:#161100}
+:root[data-os=realme] body.reading:not(#_) .rd-bar{inset-inline:0!important;top:0!important;border-radius:0 0 20px 20px!important;border-bottom:3px solid #ffc915!important;padding-top:calc(8px + env(safe-area-inset-top))}
+:root[data-os=realme] body.reading:not(#_) .rd-foot{inset-inline:0!important;bottom:0!important;border-radius:20px 20px 0 0!important;border-top:3px solid #ffc915!important;padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+:root[data-os=realme] body.reading:not(#_) .rd-foot .btn[data-act=rdNextCh]{box-shadow:0 4px 0 #9a7600!important;font-weight:800}
+
+/* ---------- ون بلس: مسطّح أسود وخط أحمر ---------- */
+:root[data-os=oneplus] body.reading{--rb-bg:var(--bg);--rb-bd:0 solid transparent;--rb-sh:none;--rb-fx:none;--rk-bg:transparent;--rk-bd:1px solid var(--line2);--rk-r:10px;--rn-bg:var(--red);--rn-fg:#fff}
+:root[data-os=oneplus] body.reading:not(#_) .rd-bar{inset-inline:0!important;top:0!important;border-radius:0!important;border-bottom:1px solid var(--line)!important;padding-top:calc(8px + env(safe-area-inset-top))}
+:root[data-os=oneplus] body.reading:not(#_) .rd-foot{inset-inline:0!important;bottom:0!important;border-radius:0!important;border-top:2px solid var(--red)!important;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+
+/* ---------- فيفو OriginOS (و iQOO) ---------- */
+:root[data-os=vivo] body.reading{--rb-bg:color-mix(in srgb,var(--surface2) 86%,transparent);--rb-bd:1px solid rgba(160,175,255,.22);--rb-r:999px;--rb-fx:blur(26px) saturate(180%);--rk-bg:color-mix(in srgb,var(--text) 9%,transparent);
+  --rn-bg:linear-gradient(160deg,color-mix(in srgb,var(--pink) 82%,#fff),var(--pink))}
+
+/* ---------- هواوي: زجاج بحافة متدرجة ---------- */
+:root[data-os=huawei] body.reading{--rb-bg:color-mix(in srgb,var(--surface) 80%,transparent);--rb-bd:0 solid transparent;--rb-r:999px;--rk-bg:color-mix(in srgb,var(--text) 10%,transparent)}
+:root[data-os=huawei] body.reading:not(#_) :is(.rd-bar,.rd-foot)::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;background:var(--edge);pointer-events:none;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude}
+
+/* ---------- هونر MagicOS ---------- */
+:root[data-os=honor] body.reading{--rb-bg:color-mix(in srgb,var(--surface) 84%,transparent);--rb-bd:1px solid rgba(110,190,255,.36);--rb-r:28px;--rn-bg:var(--magic);--rn-fg:#fff}
+
+/* ---------- إنفينكس XOS ---------- */
+:root[data-os=infinix] body.reading{--rb-bd:1px solid color-mix(in srgb,var(--pink) 45%,transparent);--rb-r:30px 9px;--rb-sh:0 0 26px color-mix(in srgb,var(--pink) 24%,transparent);--rk-r:18px 5px}
+
+/* ---------- تكنو HiOS (وآيتل): شريط ملتصق مقوّس ---------- */
+:root[data-os=tecno] body.reading{--rb-bd:1px solid var(--line2);--rk-r:14px}
+:root[data-os=tecno] body.reading:not(#_) .rd-bar{inset-inline:0!important;top:0!important;border-radius:0 0 26px 26px!important;padding-top:calc(8px + env(safe-area-inset-top))}
+:root[data-os=tecno] body.reading:not(#_) .rd-foot{inset-inline:0!important;bottom:0!important;border-radius:26px 26px 0 0!important;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+
+/* ---------- Nothing (و CMF): نقاط وأحادي اللون ---------- */
+:root[data-os=nothing] body.reading{--rb-bg:var(--bg);--rb-bd:1px solid var(--line2);--rb-r:999px;--rb-fx:none;--rn-bg:var(--solid);--rn-fg:var(--solid-ink)}
+:root[data-os=nothing] body.reading:not(#_) :is(.rd-bar,.rd-foot){background-image:radial-gradient(var(--dot-x) 1px,transparent 1.5px)!important;background-size:7px 7px!important}
+
+/* ---------- موتورولا ---------- */
+:root[data-os=motorola] body.reading{--rb-bg:var(--surface2);--rb-bd:0 solid transparent;--rb-r:36px;--rk-bg:var(--surface)}
+
+/* ---------- نوكيا: بلاطات مربعة ---------- */
+:root[data-os=nokia] body.reading{--rb-bg:var(--surface);--rb-bd:0 solid transparent;--rb-sh:none;--rk-r:3px;--rn-bg:var(--tile);--rn-fg:#fff}
+:root[data-os=nokia] body.reading:not(#_) .rd-bar{inset-inline:0!important;top:0!important;border-radius:0!important;padding-top:calc(8px + env(safe-area-inset-top))}
+:root[data-os=nokia] body.reading:not(#_) .rd-foot{inset-inline:0!important;bottom:0!important;border-radius:0!important;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+
+/* ---------- سوني: حاد وذهبي ---------- */
+:root[data-os=sony] body.reading{--rb-bg:var(--bg);--rb-bd:0 solid transparent;--rb-sh:none;--rk-bg:transparent;--rk-bd:1px solid var(--line2);--rk-r:2px;--rn-bg:transparent;--rn-fg:var(--pink)}
+:root[data-os=sony] body.reading:not(#_) .rd-bar{inset-inline:0!important;top:0!important;border-radius:0!important;border-bottom:1px solid var(--line)!important;padding-top:calc(8px + env(safe-area-inset-top))}
+:root[data-os=sony] body.reading:not(#_) .rd-foot{inset-inline:0!important;bottom:0!important;border-radius:0!important;border-top:1px solid var(--line)!important;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+:root[data-os=sony] body.reading:not(#_) .rd-foot .btn[data-act=rdNextCh]{border-color:var(--pink)!important}
+
+/* ---------- أسوس ROG (وريدماجيك): زوايا مقطوعة ---------- */
+:root[data-os=rog] body.reading{--rb-bg:var(--surface);--rb-bd:1px solid var(--line2);--rb-r:4px;--rb-sh:0 8px 28px color-mix(in srgb,var(--pink) 26%,transparent);--rk-r:0px}
+:root[data-os=rog] body.reading:not(#_) :is(.rd-bar,.rd-foot){border-top:2px solid var(--pink)!important}
+:root[data-os=rog] body.reading:not(#_) :is(.rd-bar .icon-btn,.rd-foot .btn,.rd-fabs button){clip-path:var(--cut)}
+
+/* ---------- لينوفو ---------- */
+:root[data-os=lenovo] body.reading{--rb-bd:1px solid var(--line2);--rb-r:18px;--rk-r:10px}
+
+/* ---------- بكسل Material ---------- */
+:root[data-os=material] body.reading{--rb-bg:color-mix(in srgb,var(--surface2) 90%,transparent);--rb-bd:0 solid transparent;--rb-r:999px;--rk-bg:color-mix(in srgb,var(--pink) 20%,transparent)}
+
+/* ---------- تصميم الموقع الأصلي ---------- */
+:root[data-os=classic] body.reading{--rb-bg:var(--surface);--rb-r:14px;--rk-r:10px;--rb-fx:none}

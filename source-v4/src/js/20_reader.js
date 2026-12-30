@@ -6,7 +6,9 @@ const anonProg = { get(id) { const m = store.json('mw_prog', {}); return m[id]; 
 
 route('/read/:id', async ctx => {
   if (!UUID_RE.test(ctx.params.id)) throw mkErr('رابط غير صالح.', 'BAD_ID');
-  const d = await takeFresh('get_chapter', { p_id: ctx.params.id }, 120000);
+  let d, off = false;
+  try { d = await takeFresh('get_chapter', { p_id: ctx.params.id }, 120000); }
+  catch (e) { if (e.code !== 'NETWORK') throw e; d = await offData(ctx.params.id); if (!d) throw e; off = true; } // بلا إنترنت: الفصل المحفوظ على التلفون
   if (!d) { ctx.title('غير متاح'); return ctx.show(H`<div class="page"><div class="wrap">${empty('هذا الفصل غير متاح', 'قد يكون غير منشور أو أُزيل.', H`<a class="btn primary" href="#/">الرئيسية</a>`)}</div></div>`); }
   if (d.locked && d.pro) { ctx.title('مانجا Pro'); return ctx.show(proLock(d)); }
   if (d.locked) { ctx.title('محتوى مقيّد'); return ctx.show(lockScreen(d.need)); }
@@ -14,7 +16,8 @@ route('/read/:id', async ctx => {
   if (!n) { ctx.title('بدون صفحات'); return ctx.show(H`<div class="page"><div class="wrap">${empty('هذا الفصل بلا صفحات', '', H`<a class="btn primary" href="#/manga/${d.manga.id}">العودة للمانجا</a>`)}</div></div>`); }
   let urls = {};
   d.pages.forEach(p => { if (p.url && isExtUrl(p.url)) urls[p.path] = p.url; }); // صفحات المانجا المضافة بالروابط (خادم خارجي): لا تحتاج توقيعاً
-  try { Object.assign(urls, await signUrls('pages', d.pages.filter(p => !p.locked && !urls[p.path]).map(p => p.path))); } catch (e) { if (e.code === 'NETWORK') throw e; }
+  if (off) d.pages.forEach(p => { if (!p.locked) urls[p.path] = offPageUrl(p); });
+  else try { Object.assign(urls, await signUrls('pages', d.pages.filter(p => !p.locked && !urls[p.path]).map(p => p.path))); } catch (e) { if (e.code !== 'NETWORK' || !offFind(ch.id)) throw e; d.pages.forEach(p => { if (!p.locked && !urls[p.path]) urls[p.path] = offPageUrl(p); }); }
   if (!ctx.live()) return;
   let start = 0;
   if (ctx.q.p) start = Math.min(n - 1, Math.max(0, (+ctx.q.p || 1) - 1));
@@ -23,7 +26,7 @@ route('/read/:id', async ctx => {
   window.__R = R;
   ctx.title(d.manga.title + ' — فصل ' + numStr(ch.number));
   paintReader(true);
-  if (!d.preview) rpc('track_view', { p_chapter: ch.id }).catch(() => { });
+  if (!d.preview && !off) rpc('track_view', { p_chapter: ch.id }).catch(() => { });
   onCleanup(() => { flushProgress(true); R.off.forEach(f => f()); R.off = []; document.body.classList.remove('reading'); R = null; });
 });
 
@@ -36,10 +39,11 @@ function paintReader(first) {
     ? H`<div class="pg lk" data-i="${i}">${lockTile(p, i)}</div>`
     : H`<div class="pg" data-i="${i}" style="${(+p.w && +p.h) ? 'aspect-ratio:' + (+p.w) + '/' + (+p.h) + ';' : 'min-height:420px;'}${prefs.fit === 'o' && +p.w ? 'max-width:' + (+p.w) + 'px' : ''}"><img alt="صفحة ${i + 1}" decoding="async" draggable="false">${wmLayer(isExtUrl(p.url))}</div>`);
   const html = H`
-    <div class="rd-bar" id="rdbar"><a class="icon-btn" href="#/manga/${m.id}" aria-label="العودة لصفحة المانجا" style="color:#eef0ff">${ic('chevR')}</a>
+    <div class="rd-bar" id="rdbar"><a class="icon-btn" href="#/manga/${m.id}" aria-label="العودة لصفحة المانجا">${ic('chevR')}</a>
       <div class="ttl"><b>${m.title}</b><span class="small" style="opacity:.75">فصل ${numStr(ch.number)}${ch.title && ch.title !== 'الفصل ' + numStr(ch.number) ? ' — ' + ch.title : ''}${R.preview ? ' · معاينة (' + (STATUS_AR[ch.status] || '') + ')' : ''}</span></div>
-      <select id="rdsel" aria-label="اختيار الفصل" style="width:auto;max-width:36%;min-height:38px;background:#10143a;color:#eef0ff;border-color:#2d3873">${[...sib].reverse().map(s => H`<option value="${s.id}" ${s.id === ch.id ? 'selected' : ''}>فصل ${numStr(s.number)}</option>`)}</select>
-      <button class="icon-btn" data-act="rdSettings" aria-label="إعدادات القراءة" style="color:#eef0ff">${ic('gear')}</button></div>
+      <select id="rdsel" aria-label="اختيار الفصل">${[...sib].reverse().map(s => H`<option value="${s.id}" ${s.id === ch.id ? 'selected' : ''}>فصل ${numStr(s.number)}</option>`)}</select>
+      ${R.preview || !offSupported() ? '' : H`<button class="icon-btn" id="rdsave" data-act="rdSave" aria-label="حفظ الفصل للقراءة بلا إنترنت">${ic(offFind(ch.id) ? 'check' : 'download')}</button>`}
+      <button class="icon-btn" data-act="rdSettings" aria-label="إعدادات القراءة">${ic('gear')}</button></div>
     ${paged ? H`<div class="rd-p" id="rdp"><div class="rdw" id="rdw"><img id="rdimg" alt="" draggable="false"></div><div class="lkp" id="rdlk" hidden></div><div class="fail" id="rdfail" hidden></div></div>` : H`<div class="rd-v ${prefs.fit === 'w' ? 'fit-w' : 'fit-o'} ${prefs.gap ? 'gap' : ''}" id="rdv">${pgs}</div>`}
     <div class="rd-end" id="rdend" ${paged ? 'hidden' : ''}><h2>${R.next ? 'انتهى الفصل ' + numStr(ch.number) : 'وصلت لآخر فصل منشور'}</h2><p class="muted">${R.next ? '' : 'سنُعلمك عند صدور فصل جديد إن أضفت المانجا لمكتبتك.'}</p>
       <div class="acts">${R.next ? H`<a class="btn primary" href="#/read/${R.next.id}">الفصل التالي ←</a>` : ''}<a class="btn" href="#/manga/${m.id}">صفحة المانجا</a>${R.prev ? H`<a class="btn ghost" href="#/read/${R.prev.id}">الفصل السابق</a>` : ''}</div>
@@ -167,6 +171,19 @@ function flushProgress(leaving) {
   const args = { p_manga: R.mid, p_chapter: R.id, p_page: page, p_done: !!R.done };
   rpc('progress_save', args).catch(() => { if (R) R.dirty = true; });
 }
+ACT.rdSave = async el => {
+  if (!R || R.saving) return; const d = R.d, id = R.id;
+  if (offFind(id)) { if (await confirmDlg('هذا الفصل محفوظ على التلفون. تريد تحذفه؟', { ok: 'حذف', title: 'محفوظ' })) { await offRemove(id); el.innerHTML = String(ic('download')); toast('حُذف من التلفون', 'ok'); } return; }
+  if (navigator.onLine === false) throw mkErr('تحتاج إنترنت لتنزيل الفصل.', 'OFF');
+  R.saving = true; const urls = R.urls;
+  try {
+    const mg = await rpc('get_manga', { p_id: d.manga.id }).catch(() => null);
+    if (mg && mg.manga && mg.manga.pro) throw mkErr('فصول Pro تنقرأ بالإنترنت فقط.', 'OFF');
+    toast('دا ينزّل الفصل…', 'ok');
+    await offSave(d, urls, (n, total) => { el.innerHTML = '<small dir="ltr">' + n + '/' + total + '</small>'; });
+    el.innerHTML = String(ic('check')); toast('انحفظ الفصل. تقدر تقراه بلا إنترنت.', 'ok');
+  } catch (e) { el.innerHTML = String(ic('download')); throw e; } finally { if (R) R.saving = false; }
+};
 ACT.rdPrevCh = () => { if (R && R.prev) go('#/read/' + R.prev.id); };
 ACT.rdNextCh = () => { if (R && R.next) go('#/read/' + R.next.id); };
 ACT.rdSettings = async () => {

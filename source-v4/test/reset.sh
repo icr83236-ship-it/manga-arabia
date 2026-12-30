@@ -8,4 +8,6 @@ $P -d mwtest -f /home/claude/mw/v4/test/shim.sql || exit 1
 for f in /home/claude/mw/v4/sql/[0-9]*.sql; do
   echo "== $f"; $P -d mwtest -f "$f" || exit 1
 done
+# الاختبارات القديمة تنشئ أعمالها بلا ترخيص؛ نجعل الافتراضي «عملي الخاص» هنا فقط (e2e21 يعيده للقيمة الحقيقية)
+$P -d mwtest -c "alter table public.mangas alter column rights set default 'own'" || exit 1
 echo OK

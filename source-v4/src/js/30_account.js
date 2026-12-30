@@ -109,7 +109,7 @@ route('/library', async ctx => {
   ctx.title('مكتبتي');
   const d = await load(ctx, 'lib_list', { p_shelf: shelf, p_page: page });
   ctx.show(H`<div class="page"><div class="wrap"><h1>مكتبتي</h1>
-    <div class="tabs" role="tablist">${Object.entries(SHELVES).map(([k, v]) => H`<a role="tab" href="#/library${k === 'all' ? '' : '?shelf=' + k}" aria-selected="${k === shelf}">${v}${(d.counts && d.counts[k]) ? H`<span class="n">${d.counts[k]}</span>` : ''}</a>`)}</div>
+    <div class="tabs" role="tablist">${Object.entries(SHELVES).map(([k, v]) => H`<a role="tab" href="#/library${k === 'all' ? '' : '?shelf=' + k}" aria-selected="${k === shelf}">${v}${(d.counts && d.counts[k]) ? H`<span class="n">${d.counts[k]}</span>` : ''}</a>`)}${offSupported() ? H`<a role="tab" href="#/offline">على التلفون${offList().length ? H`<span class="n">${offList().length}</span>` : ''}</a>` : ''}</div>
     ${d.items.length ? H`<div class="grid">${d.items.map(it => H`<div><a class="mcard" href="#/manga/${it.manga.id}">${cover(it.manga)}<h3>${it.manga.title}</h3></a>
       <div class="sub muted small" style="margin-top:2px">${it.progress ? H`<a href="#/read/${it.progress.chapter_id}"><u>تابع: فصل ${numStr(it.progress.number)}</u></a>` : 'لم تبدأ بعد'}${it.new_count ? H` <span class="chip on" style="margin-inline-start:6px">${it.new_count} جديد</span>` : ''}</div></div>`)}</div>${pager(page, d.total, 24, 'libPage')}`
       : empty(shelf === 'all' ? 'مكتبتك فارغة' : 'لا توجد أعمال في هذا الرف', 'افتح أي مانجا واختر «أضف للمفضلة» أو ضعها على رف.', H`<a class="btn primary" href="#/browse">تصفح الأعمال</a>`)}

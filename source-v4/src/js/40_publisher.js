@@ -31,22 +31,48 @@ route('/dash', async ctx => {
   </div></div>`);
 }, PUB);
 
+// ---------- المصدر والترخيص (5.0) ----------
+const RIGHTS_AR = { own: 'عملي الخاص', permission: 'بإذن صاحب الحق', open: 'رخصة تسمح بإعادة النشر', waiting: 'بانتظار الإذن', unset: 'لم تُحدَّد' };
+const RIGHTS_PUBLIC = { own: 'عمل أصلي للناشر', permission: 'منشور بإذن صاحب الحق', open: 'رخصة مفتوحة' };
+const rightsOk = r => r === 'own' || r === 'permission' || r === 'open';
+function rightsFields(id, v = {}, { source = true } = {}) {
+  const r = v.rights && v.rights !== 'unset' ? v.rights : '';
+  const opt = (k, t) => H`<option value="${k}" ${r === k ? 'selected' : ''}>${t}</option>`;
+  return H`<div data-rights>
+    <div class="field"><label for="${id}-rg">حالة الترخيص</label><select id="${id}-rg" name="rights"><option value="" ${r ? '' : 'selected'} disabled>اختر…</option>
+      ${opt('own', 'عملي الخاص (أنا صاحبه)')}${opt('permission', 'عندي إذن من صاحب الحق')}${opt('open', 'رخصة مفتوحة (Creative Commons أو ملك عام)')}${opt('waiting', 'ما عندي إذن بعد')}</select></div>
+    <div class="alert info small" data-rf="waiting" ${r === 'waiting' ? '' : 'hidden'} style="margin-bottom:12px">يُحفظ العمل عندك كمسودة، لكن لا تُرفع صفحاته ولا يُنشر حتى يصلك الإذن.</div>
+    <div class="field" data-rf="open" ${r === 'open' ? '' : 'hidden'}><label for="${id}-lc">اسم الرخصة</label><input id="${id}-lc" name="license" maxlength="80" value="${v.license || ''}" placeholder="مثال: CC BY 4.0 أو ملك عام"><div class="hint">الرخص التي فيها NC تمنع البيع، فلا يصير العمل Pro.</div></div>
+    <div class="field" data-rf="permission" ${r === 'permission' ? '' : 'hidden'}><label for="${id}-nt">ممن أخذت الإذن وكيف</label><input id="${id}-nt" name="rights_note" maxlength="300" value="${v.note || ''}" placeholder="مثال: الرسام نفسه، برسالة تليجرام"><div class="hint">تبقى خاصة بك ولا يراها القرّاء.</div></div>
+    ${source ? H`<div class="field"><label for="${id}-sr">المصدر (يظهر للقرّاء)</label><input id="${id}-sr" name="source" maxlength="200" value="${v.source || ''}" placeholder="رابط أو اسم الموقع الأصلي"></div>` : ''}
+  </div>`;
+}
+document.addEventListener('change', e => { const s = e.target; const box = s && s.name === 'rights' && s.closest('[data-rights]'); if (box) $$('[data-rf]', box).forEach(f => { f.hidden = f.dataset.rf !== s.value; }); });
+function rightsProblem(v) {
+  if (!v.rights) return 'اختر حالة الترخيص (مصدر العمل).';
+  if (v.rights === 'open' && (v.license || '').trim().length < 2) return 'اكتب اسم الرخصة.';
+  if (v.rights === 'open' && !(v.source || '').trim()) return 'اكتب مصدر العمل.';
+  if (v.rights === 'permission' && (v.rights_note || '').trim().length < 3) return 'اكتب ممن أخذت الإذن وكيف.';
+  return '';
+}
+const saveRights = (id, v) => rpc('manga_set_rights', { p_manga: id, p_rights: v.rights, p_license: v.license || '', p_source: v.source || '', p_note: v.rights_note || '' });
+
 // ---------- محرر المانجا ----------
 let ME = null; // حالة محرر المانجا
 route('/dash/manga/new', ctx => mangaEditor(ctx, null), PUB);
 route('/dash/manga/:id', ctx => mangaEditor(ctx, ctx.params.id), PUB);
 async function mangaEditor(ctx, id) {
   if (id && !UUID_RE.test(id)) throw mkErr('رابط غير صالح.', 'BAD_ID');
-  let d = null;
-  if (id) { d = await rpc('pub_manga_detail', { p_id: id }); if (!d) return ctx.show(H`<div class="page"><div class="wrap">${empty('المانجا غير موجودة', '', H`<a class="btn primary" href="#/dash">رجوع</a>`)}</div></div>`); }
+  let d = null, rg = null;
+  if (id) { [d, rg] = await Promise.all([rpc('pub_manga_detail', { p_id: id }), rpc('manga_rights', { p_manga: id }).catch(() => null)]); if (!d) return ctx.show(H`<div class="page"><div class="wrap">${empty('المانجا غير موجودة', '', H`<a class="btn primary" href="#/dash">رجوع</a>`)}</div></div>`); }
   const m = d ? d.manga : { title: '', description: '', genres: [], alt_titles: [], work_status: 'ongoing', language: 'ar', extra: {}, status: 'draft' };
   ctx.title(id ? m.title : 'مانجا جديدة');
   const st = m.status, canEdit = !id || ['draft', 'changes_requested', 'approved'].includes(st) || (st === 'archived' && m.archive_kind === 'rejected');
-  ME = { id, pendingCover: null, dirty: false, m };
+  ME = { id, pendingCover: null, dirty: false, m, rights: rg };
   leaveGuard = () => ME && ME.dirty;
   const ex = m.extra || {}; const hist = d ? d.history : []; const chs = d ? [...d.chapters].sort((a, b) => a.number - b.number) : [];
   const mreason = lastEvent(hist.filter(h => h.type === 'manga'), 'changes_requested', 'rejected');
-  const ready = { cover: !!m.cover, desc: (m.description || '').trim().length >= 20, genre: (m.genres || []).length > 0, chapter: chs.some(c => c.pages > 0 && ['draft', 'pending', 'published', 'changes_requested', 'rejected'].includes(c.status)) };
+  const ready = { cover: !!m.cover, desc: (m.description || '').trim().length >= 20, genre: (m.genres || []).length > 0, chapter: chs.some(c => c.pages > 0 && ['draft', 'pending', 'published', 'changes_requested', 'rejected'].includes(c.status)), rights: rightsOk(rg && rg.rights) };
   const canSubmit = id && ['draft', 'changes_requested'].includes(st) || (id && st === 'archived' && m.archive_kind === 'rejected');
   const chk = (ok, t) => H`<div class="row small" style="gap:8px;color:${ok ? 'var(--ok)' : 'var(--muted)'}">${ic(ok ? 'check' : 'x')}<span>${t}</span></div>`;
   ctx.show(H`<div class="page"><div class="wrap">
@@ -69,15 +95,16 @@ async function mangaEditor(ctx, id) {
         <div class="field grow" style="min-width:150px"><label for="ml">لغة الفصول</label><select id="ml" name="language">${Object.entries(LANGS).map(([k, v]) => H`<option value="${k}" ${m.language === k ? 'selected' : ''}>${v}</option>`)}</select></div></div>
       <div class="field"><label for="mtm">اسم الفريق (اختياري)</label><input id="mtm" name="team" value="${m.team || me.team || ''}" maxlength="60"></div>
       <div class="field"><label for="mage">الفئة العمرية للعمل</label><select id="mage" name="age_rating">${[[0, 'للجميع (نظيف تماماً)'], [1, 'من 16 فما فوق (مشاهد عادية بلا صراحة)'], [2, 'من 18 فما فوق (عنف أو ألفاظ قوية أو مواضيع ناضجة)']].map(([k, v]) => H`<option value="${k}" ${+(m.age || 0) === k ? 'selected' : ''} ${(st === 'approved' && me.role !== 'owner' && k < +(m.age || 0)) ? 'disabled' : ''}>${v}</option>`)}</select><div class="hint">اختر بصدق. القارئ الأصغر لا يرى العمل ولا صفحاته. ${st === 'approved' && me.role !== 'owner' ? 'بعد النشر يمكنك رفع الفئة فقط.' : 'بعد النشر يمكن رفع الفئة فقط. تخفيضها من صلاحية الإدارة.'} ممنوع المحتوى الجنسي الصريح في الموقع.</div></div>
+      ${rightsFields('mr', rg || { source: ex.source })}
       <details style="margin-bottom:14px"><summary class="muted small" style="cursor:pointer">معلومات إضافية</summary><div style="margin-top:10px">
         <div class="field"><label for="x1">الاسم الأصلي</label><input id="x1" name="original_title" value="${ex.original_title || ''}" maxlength="200"></div>
-        <div class="row wrap-r" style="gap:12px"><div class="field grow"><label for="x2">سنة الإصدار</label><input id="x2" name="year" value="${ex.year || ''}" maxlength="10"></div><div class="field grow"><label for="x3">المصدر</label><input id="x3" name="source" value="${ex.source || ''}" maxlength="200"></div></div>
+        <div class="field"><label for="x2">سنة الإصدار</label><input id="x2" name="year" value="${ex.year || ''}" maxlength="10"></div>
         <div class="field"><label for="x4">ملاحظات</label><textarea id="x4" name="notes" maxlength="200" style="min-height:70px">${ex.notes || ''}</textarea></div></div></details>
       ${canEdit ? H`<button class="btn primary" type="submit">${id ? 'حفظ التغييرات' : 'إنشاء المانجا (مسودة)'}</button>` : ''}
     </fieldset></form>
     </div><div>
       ${id ? H`<div class="panel"><h2>الإرسال للمراجعة</h2>
-        <div class="col" style="gap:6px;margin-bottom:12px">${chk(ready.cover, 'صورة الغلاف')}${chk(ready.desc, 'وصف (20 حرفاً على الأقل)')}${chk(ready.genre, 'تصنيف واحد على الأقل')}${chk(ready.chapter, 'فصل واحد على الأقل بصفحات مرفوعة')}</div>
+        <div class="col" style="gap:6px;margin-bottom:12px">${chk(ready.cover, 'صورة الغلاف')}${chk(ready.desc, 'وصف (20 حرفاً على الأقل)')}${chk(ready.genre, 'تصنيف واحد على الأقل')}${chk(ready.chapter, 'فصل واحد على الأقل بصفحات مرفوعة')}${chk(ready.rights, 'المصدر والترخيص')}</div>
         ${canSubmit ? H`<button class="btn primary" data-act="submitManga" ${Object.values(ready).every(Boolean) ? '' : 'disabled'} style="width:100%">إرسال المانجا وفصولها للمراجعة</button><p class="hint" style="margin-top:8px">تُرسل معها كل الفصول الجاهزة. بعد الإرسال لا يمكن التعديل حتى صدور القرار.</p>` : H`<p class="muted small">${st === 'approved' ? 'المانجا منشورة. أضف فصولاً جديدة وأرسلها للمراجعة.' : st === 'pending' ? 'بانتظار قرار المراجعين.' : ''}</p>`}</div>` : H`<div class="panel"><p class="muted">احفظ بيانات المانجا أولاً، ثم تُفتح لك إضافة الفصول والإرسال للمراجعة.</p></div>`}
       ${id && hist.length ? H`<div class="panel"><h2>سجل القرارات</h2><div class="hist">${hist.slice(0, 12).map(h => H`<div class="h ${h.event}"><b>${EV_AR[h.event] || h.event}</b> · ${h.title}<div class="faint tiny">${fmtDT(h.at)}${h.by ? ' · ' + (h.by === 'reviewer' ? 'المراجعة' : h.by === 'publisher' ? 'أنت' : h.by) : ''}</div>${h.reason ? H`<div class="small">السبب: ${h.reason}</div>` : ''}</div>`)}</div></div>` : ''}
     </div></div>
@@ -104,11 +131,13 @@ document.addEventListener('change', e => {
   });
 });
 FORM.saveManga = async (f, v) => {
+  const bad = rightsProblem(v); if (bad) throw mkErr(bad, 'RIGHTS');
   const genres = $$('input[name=genre]:checked', f).map(i => i.value);
   const p = { title: v.title, alt_titles: v.alts.split('\n').map(s => s.trim()).filter(Boolean), description: v.description, author: v.author, artist: v.artist, genres, work_status: v.work_status, language: v.language, team: v.team, age_rating: +v.age_rating || 0, extra: { original_title: v.original_title, year: v.year, source: v.source, notes: v.notes } };
   if (ME.id) p.id = ME.id;
   let saved = await rpc('pub_save_manga', { p });
   const id = saved.id;
+  try { ME.rights = await saveRights(id, v); } catch (e) { if (ME.id) throw e; ME.dirty = false; toast('حُفظت المانجا، لكن الترخيص لم يُحفظ: ' + e.message, 'bad'); go('#/dash/manga/' + id); return; }
   if (ME.pendingCover) {
     const c = ME.pendingCover; const path = `${id}/c-${rid()}.${c.ext}`;
     try { await uploadRetry('covers', path, c.blob); } catch (e) { ME.dirty = false; if (!ME.id) { toast('حُفظت المانجا لكن رفع الغلاف فشل: ' + e.message, 'bad'); go('#/dash/manga/' + id); return; } throw e; }
