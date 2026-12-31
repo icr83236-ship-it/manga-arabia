@@ -1,7 +1,7 @@
 // عالم المانجا — عامل الخدمة (يُولَّد sw.js من هذا الملف عند البناء، فلا تعدّل sw.js يدوياً)
 // ١) يفتح الموقع فوراً من الجهاز. كل تحديث يغيّر هذا الملف، فيُنزَّل الموقع الجديد ويتفعّل وحده.
 // ٢) يحفظ الصور (الأغلفة والصفحات) فلا تُنزَّل مرتين.
-const BUILD = 'b905559cfe6a', API = 'https://qdtibsevlttwwbqyuqia.supabase.co';
+const BUILD = '96c1c9c586e1', API = 'https://qdtibsevlttwwbqyuqia.supabase.co';
 const SHELL = 'mw-shell-' + BUILD, IMG = 'mw-img', FONT = 'mw-font', OFFLINE = 'mw-offline';
 const IMG_MAX = 400;
 const ROOT = self.registration.scope, HTML = ROOT + 'index.html';
