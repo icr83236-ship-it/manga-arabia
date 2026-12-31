@@ -27,6 +27,7 @@ begin
      -- 4.3: صفحة بفئة عمرية أعلى من فئة القارئ لا تُقرأ حتى لو عُرف مسارها
      and not exists (select 1 from public.chapter_pages cp where cp.chapter_id = c.id and cp.path = p_name and cp.age_rating > v_lvl);
   if ok then return true; end if;
+  if not public._owner_ok(auth.uid()) then return false; end if;
   if public._is_staff() then return true; end if;
   select true into ok from public.chapters c join public.mangas m on m.id = c.manga_id
    where c.id = v_chapter and m.publisher_id = auth.uid() and c.status <> 'archived';
@@ -38,7 +39,7 @@ create or replace function public._st_can_write(p_bucket text, p_name text) retu
 language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
 declare uid uuid := auth.uid(); seg text := (storage.foldername(p_name))[1]; v_role text := public._role(); ok boolean := false;
 begin
-  if uid is null or v_role is null then return false; end if;
+  if uid is null or v_role is null or not public._owner_ok(uid) then return false; end if;
   if array_length(storage.foldername(p_name), 1) is distinct from 1 then return false; end if;
   if p_bucket = 'avatars' then return seg = uid::text; end if;
   -- الريلز: كل عضو يرفع داخل مجلده فقط، بشرط أن يسمح له إعداد الموقع بالنشر، وبحد أقصى 40 ملفاً «يتيماً» (مرفوعاً وغير مرتبط بريل منشور)
@@ -77,7 +78,7 @@ create or replace function public._st_can_delete(p_bucket text, p_name text, p_o
 language plpgsql stable security definer set search_path = public, extensions, pg_temp as $$
 declare uid uuid := auth.uid();
 begin
-  if uid is null then return false; end if;
+  if uid is null or not public._owner_ok(uid) then return false; end if;
   if public._role() = 'owner' then return true; end if;
   -- ملفات الريلز: لصاحبها فقط وما دامت غير مستخدمة في ريل منشور (حذف الريل نفسه يمرّ عبر reel_delete)
   if p_bucket = 'reels' then return p_owner is not distinct from uid::text and not exists (select 1 from public.reel_pages where path = p_name); end if;

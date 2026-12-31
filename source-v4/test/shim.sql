@@ -17,7 +17,18 @@ create table auth.users(
   encrypted_password text,
   email_confirmed_at timestamptz default now(),
   last_sign_in_at timestamptz,
+  email_change text default '',
+  phone text,
+  updated_at timestamptz default now(),
   created_at timestamptz default now()
+);
+create table auth.sessions(
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  created_at timestamptz default now(),
+  refreshed_at timestamp,
+  ip inet,
+  user_agent text
 );
 create function auth.uid() returns uuid language sql stable as
 $$ select nullif(nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub', '')::uuid $$;

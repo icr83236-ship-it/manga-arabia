@@ -45,9 +45,9 @@ function pgError(err) {
   const m = /ERROR:\s+([^\n]*)/.exec(err || ''), h = /HINT:\s+([^\n]*)/.exec(err || ''), c = /ERROR:\s+([0-9A-Z]{5}):/.exec(err || '');
   return { message: m ? m[1] : 'db error', hint: h ? h[1].trim() : null, raw: err };
 }
-function ctxSql(role, uid, ip) {
-  const claims = role === 'service_role' ? '{"role":"service_role"}' : uid ? JSON.stringify({ sub: uid, role: 'authenticated' }) : '{}';
-  const headers = JSON.stringify({ 'x-forwarded-for': ip });
+function ctxSql(role, uid, ip, sid, ua) {
+  const claims = role === 'service_role' ? '{"role":"service_role"}' : uid ? JSON.stringify({ sub: uid, role: 'authenticated', session_id: sid || undefined }) : '{}';
+  const headers = JSON.stringify({ 'x-forwarded-for': ip, 'user-agent': ua || undefined });
   return `set local role ${role};\nselect set_config('request.jwt.claims', ${lit(claims)}, true), set_config('request.headers', ${lit(headers)}, true);`;
 }
 
@@ -64,7 +64,7 @@ function send(res, code, body, headers = {}) {
 function readBody(req) { return new Promise(r => { const c = []; req.on('data', d => c.push(d)); req.on('end', () => r(Buffer.concat(c))); }); }
 
 // ---------- الحالة ----------
-const refresh = new Map(); // refresh_token -> uid
+const refresh = new Map(); // refresh_token -> {uid, sid}
 const stats = { rpc: 0, upload: 0 };
 
 // وضع المفاتيح الجديدة (sb_publishable_...): تُرسل في apikey فقط، وإرسالها في Authorization يفشل لأنها ليست JWT
@@ -83,7 +83,7 @@ function who(req) {
   const v = verify(a);
   if (v.err === 'expired') return { fail: [401, { code: 'PGRST301', details: null, hint: null, message: 'JWT expired' }] };
   if (v.err) return { fail: [401, { code: 'PGRST301', details: null, hint: null, message: 'JWSError JWSInvalidSignature' }] };
-  return { role: v.p.role === 'authenticated' ? 'authenticated' : v.p.role === 'service_role' ? 'service_role' : 'anon', uid: v.p.sub || null };
+  return { role: v.p.role === 'authenticated' ? 'authenticated' : v.p.role === 'service_role' ? 'service_role' : 'anon', uid: v.p.sub || null, sid: v.p.session_id || null };
 }
 const ipOf = req => req.headers['x-test-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '0.0.0.0';
 
@@ -91,10 +91,12 @@ async function userObj(uid) {
   const r = await psql(`select row_to_json(u) from (select id, email, raw_user_meta_data as user_metadata, created_at, last_sign_in_at, 'authenticated' as aud, 'authenticated' as role from auth.users where id = '${uid}') u`);
   return r.out ? JSON.parse(r.out) : null;
 }
-async function sessionFor(uid) {
+// كما في Supabase: كل تسجيل دخول يفتح جلسة (auth.sessions)، ومعرّفها يبقى ثابتاً عند تجديد الرمز
+async function sessionFor(uid, sid) {
   const now = Math.floor(Date.now() / 1000);
-  const access = sign({ sub: uid, role: 'authenticated', aud: 'authenticated', iat: now, exp: now + TTL });
-  const rt = crypto.randomBytes(9).toString('base64url'); refresh.set(rt, uid);
+  if (!sid) sid = (await psql(`insert into auth.sessions(user_id) values ('${uid}') returning id`)).out.split('\n')[0];
+  const access = sign({ sub: uid, role: 'authenticated', aud: 'authenticated', session_id: sid, iat: now, exp: now + TTL });
+  const rt = crypto.randomBytes(9).toString('base64url'); refresh.set(rt, { uid, sid });
   return { access_token: access, token_type: 'bearer', expires_in: TTL, expires_at: now + TTL, refresh_token: rt, user: await userObj(uid) };
 }
 const gErr = (res, status, error_code, msg) => send(res, status, { code: status, error_code, msg });
@@ -136,10 +138,10 @@ async function handleAuth(req, res, u, body) {
       return send(res, 200, await sessionFor(r.out));
     }
     if (gt === 'refresh_token') {
-      const uid = refresh.get(b.refresh_token);
-      if (!uid) return gErr(res, 400, 'refresh_token_not_found', 'Invalid Refresh Token: Refresh Token Not Found');
+      const r = refresh.get(b.refresh_token);
+      if (!r || !(await psql(`select 1 from auth.sessions where id = '${r.sid}'`)).out) return gErr(res, 400, 'refresh_token_not_found', 'Invalid Refresh Token: Refresh Token Not Found');
       refresh.delete(b.refresh_token);
-      return send(res, 200, await sessionFor(uid));
+      return send(res, 200, await sessionFor(r.uid, r.sid));
     }
     return gErr(res, 400, 'validation_failed', 'unsupported grant_type');
   }
@@ -166,7 +168,7 @@ async function handleRest(req, res, u, body) {
   const w = who(req); if (w.fail) return send(res, w.fail[0], w.fail[1]);
   stats.rpc++;
   const args = body.length ? body.toString() : '{}';
-  const sql = `begin;\n${ctxSql(w.role, w.uid, ipOf(req))}\nselect coalesce(_t.rpc(${lit(m[1])}, ${lit(args)}::jsonb)::text, 'null');\ncommit;`;
+  const sql = `begin;\n${ctxSql(w.role, w.uid, ipOf(req), w.sid, req.headers['user-agent'])}\nset local request.path = '/rpc/${m[1].replace(/[^a-z0-9_]/gi, '')}';\nselect public._pre_request();\nselect coalesce(_t.rpc(${lit(m[1])}, ${lit(args)}::jsonb)::text, 'null');\ncommit;`;
   const r = await psql(sql);
   if (r.code !== 0) {
     const e = pgError(r.err);
@@ -182,7 +184,7 @@ async function handleRest(req, res, u, body) {
 const fpath = (b, n) => path.join(STORE, b, ...n.split('/'));
 function safeName(n) { return n && !n.includes('..') && !n.startsWith('/') && !/[\0\\]/.test(n); }
 async function objAllowed(w, bucket, name, ip) { // هل يرى هذا الدور الكائن (سياسة SELECT الحقيقية)
-  const r = await psql(`begin;\n${ctxSql(w.role, w.uid, ip)}\nselect count(*) from storage.objects where bucket_id = ${lit(bucket)} and name = ${lit(name)};\ncommit;`);
+  const r = await psql(`begin;\n${ctxSql(w.role, w.uid, ip, w.sid)}\nselect count(*) from storage.objects where bucket_id = ${lit(bucket)} and name = ${lit(name)};\ncommit;`);
   return r.code === 0 && /\b1\b/.test(r.out.split('\n').filter(Boolean).pop() || '');
 }
 async function handleStorage(req, res, u, body) {
@@ -244,7 +246,7 @@ async function handleStorage(req, res, u, body) {
     let r;
     const ex = await psql(`select 1 from storage.objects where bucket_id = ${lit(bucket)} and name = ${lit(name)}`);
     if (ex.out && !upsert) return send(res, 400, { statusCode: '409', error: 'Duplicate', message: 'The resource already exists' });
-    r = await psql(`begin;\n${ctxSql(w.role, w.uid, ipOf(req))}\n${mk(ex.out ? 'upd' : 'ins')};\ncommit;`);
+    r = await psql(`begin;\n${ctxSql(w.role, w.uid, ipOf(req), w.sid)}\n${mk(ex.out ? 'upd' : 'ins')};\ncommit;`);
     if (r.code !== 0) return send(res, 400, { statusCode: '403', error: 'Unauthorized', message: 'new row violates row-level security policy' });
     if (ex.out) { // التحديث يحتاج صفاً مرئياً فعلاً: تأكد من أنه عدّل
       const chk = await objAllowed(w, bucket, name, ipOf(req)); if (!chk) { return send(res, 400, { statusCode: '403', error: 'Unauthorized', message: 'new row violates row-level security policy' }); }
@@ -260,7 +262,7 @@ async function handleStorage(req, res, u, body) {
     const gone = [];
     for (const nm of (b.prefixes || [])) {
       if (!safeName(nm)) continue;
-      const r = await psql(`begin;\n${ctxSql(w.role, w.uid, ipOf(req))}\ndelete from storage.objects where bucket_id = ${lit(m[1])} and name = ${lit(nm)} returning name;\ncommit;`);
+      const r = await psql(`begin;\n${ctxSql(w.role, w.uid, ipOf(req), w.sid)}\ndelete from storage.objects where bucket_id = ${lit(m[1])} and name = ${lit(nm)} returning name;\ncommit;`);
       if (r.code === 0 && r.out.split('\n').includes(nm)) { gone.push({ name: nm, bucket_id: m[1] }); try { fs.unlinkSync(fpath(m[1], nm)); fs.unlinkSync(fpath(m[1], nm) + '.ct'); } catch {} }
     }
     return send(res, 200, gone);

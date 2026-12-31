@@ -126,7 +126,7 @@ async function rawFetch(method, path, { body, token, noAuth, headers = {}, rawBo
 // ---------- الجلسة ----------
 function setSession(s) {
   session = s ? { access_token: s.access_token, refresh_token: s.refresh_token, expires_at: s.expires_at || (nowS() + (s.expires_in || 3600)), uid: s.user && s.user.id } : null;
-  if (session) store.set('mw_session', JSON.stringify(session)); else store.del('mw_session');
+  if (session) store.set('mw_session', JSON.stringify(session)); else { store.del('mw_session'); devLocked = false; }
 }
 let refreshing = null;
 function refreshSession() {
@@ -166,14 +166,34 @@ async function rpc(fn, args = {}, opt = {}) {
   try { return await rpcSend(fn, args, opt); } finally { if (write) onWrite(fn); dropNotifs(); }
 }
 async function rpcSend(fn, args, opt) {
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt < 3; attempt++) {
     const token = opt.anon ? null : await authToken();
     const r = await rawFetch('POST', '/rest/v1/rpc/' + fn, { body: args, token });
     if (r.ok) return r.body;
     if (r.status === 401 && token && attempt === 0 && /JWT|expired/i.test((r.body && r.body.message) || '')) { session.expires_at = 0; await refreshSession(); continue; }
-    throw toErr(r);
+    const err = toErr(r);
+    // حساب المالك: الخادم يطلب جهازاً معتمداً. نؤكد الجهاز بمفتاحه ونعيد الطلب، وإلا نعرض شاشة الاعتماد
+    if (err.code === 'DEVICE' && token && !fn.startsWith('device_')) {
+      if (!devLocked && !opt.devRetried && await devVerify()) { opt = { ...opt, devRetried: true }; continue; }
+      devGate();
+    }
+    throw err;
   }
 }
+const DEV_KEY = 'mw_dkey';
+function devKey(make) {
+  let k = store.get(DEV_KEY);
+  if (!/^[0-9a-f]{64}$/.test(k || '')) { if (!make) return null; k = Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, '0')).join(''); store.set(DEV_KEY, k); }
+  return k;
+}
+let devLocked = false, devVerifying = null;
+function devVerify() {
+  if (devVerifying) return devVerifying;
+  const k = devKey(false);
+  devVerifying = (k ? rpcSend('device_verify', { p_key: k }, {}).then(r => !!(r && r.ok)) : Promise.resolve(false)).catch(() => false).finally(() => { devVerifying = null; });
+  return devVerifying;
+}
+function devGate() { devLocked = true; if (parseHash().path !== '/device') go('#/device'); }
 const rpcAnon = (fn, args) => rpc(fn, args, { anon: true });
 
 // ---------- ذاكرة القراءة السريعة (4.6) ----------
@@ -246,8 +266,8 @@ memoRestore();
 async function loadMe() {
   if (!session) { me = null; return null; }
   if (!(await authToken())) { me = null; return null; } // فشل التجديد: الجلسة انتهت، لا داعي لطلب بلا صلاحية
-  me = await rpc('my_profile');
-  if (!me) { setSession(null); }
+  try { me = await rpc('my_profile'); } catch (e) { if (e && e.code === 'DEVICE') { me = null; return null; } throw e; }
+  if (!me) { setSession(null); } else devLocked = false;
   return me;
 }
 // ---------- قفل محاولات الدخول من جهة المتصفح (حماية إضافية؛ الحماية الحقيقية من حدود Supabase) ----------
@@ -525,13 +545,13 @@ let bootPending = null; // تحقق الإقلاع من الخادم (عندما
 let lastHash = location.hash;
 async function render(soft) {
   soft = soft === true;
-  const { path, q } = parseHash(); const tok = ++navTok; const view = $('#view');
+  const { path, q } = parseHash(); if (devLocked && session && path !== '/device') return go('#/device'); const tok = ++navTok; const view = $('#view');
   busyBar(false);
   document.body.classList.remove('reading'); cleanupView();
   for (const r of routes) {
     const m = r.re.exec(path); if (!m) continue;
     const params = {}; r.keys.forEach((k, i) => { try { params[k] = decodeURIComponent(m[i + 1]); } catch { params[k] = m[i + 1]; } });
-    if ((r.opts.auth || r.opts.role) && !me) { if (session) { try { await loadMe(); } catch { } } if (!me) return go('#/login?next=' + encodeURIComponent(location.hash)); }
+    if ((r.opts.auth || r.opts.role) && !me) { if (session) { try { await loadMe(); } catch { } } if (!me) return devLocked ? go('#/device') : go('#/login?next=' + encodeURIComponent(location.hash)); }
     if (r.opts.role && !r.opts.role.includes(me.role) && bootPending) { await bootPending; if (tok !== navTok) return; if (!me) return go('#/login'); }
     if (r.opts.role && !r.opts.role.includes(me.role)) { setTitle('غير مسموح'); view.innerHTML = H`<div class="page"><div class="wrap">${empty('هذه الصفحة غير متاحة لحسابك', 'لا تملك الصلاحية المطلوبة لفتحها.', H`<a class="btn primary" href="#/">العودة للرئيسية</a>`)}</div></div>`; navMark(path); return; }
     const ctx = { tok, params, q, path, soft, live: () => tok === navTok, show(h) { if (tok !== navTok) return false; const y = window.scrollY; if (soft) { view.style.minHeight = view.offsetHeight + 'px'; setTimeout(() => { view.style.minHeight = ''; }, 1500); } else view.style.minHeight = ''; view.innerHTML = String(h); if (!ctx.keepScroll) window.scrollTo(0, soft ? y : 0); busyBar(false); return true; }, title: setTitle };

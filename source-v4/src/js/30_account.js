@@ -22,6 +22,7 @@ route('/login', async ctx => {
 FORM.login = async (f, v) => {
   const err = $('#lerr', f);
   try { await doLogin(v.email, v.password); } catch (e) { err.hidden = false; err.textContent = e.message; return; }
+  if (!me) return go('#/device');
   toast('أهلاً ' + me.name, 'ok'); const { q } = parseHash(); go(safeNext(q.next) || '#/');
 };
 
@@ -82,6 +83,7 @@ route('/me', async ctx => {
     ${me.role === 'reviewer' || me.role === 'owner' ? link('#/review', 'shield', 'لوحة المراجعة', 'الأعمال بانتظار قرارك', me.pending_reviews) : ''}
     ${me.role === 'owner' ? link('#/quick', 'upload', 'رفع سريع للمانجا', 'ملفات ZIP أو صور، وينشرها دفعة واحدة') : ''}
     ${me.role === 'owner' ? link('#/admin', 'key', 'لوحة الإدارة', 'المستخدمون والدعوات والإعدادات') : ''}
+    ${me.role === 'owner' ? link('#/security', 'shield', 'حماية الحساب', 'أجهزتك المعتمدة وكلمة السر') : ''}
     <div class="row" style="margin-top:14px"><button class="btn" data-act="theme">${ic('moon')} تبديل المظهر</button><button class="btn bad" data-act="logout">${ic('logout')} تسجيل الخروج</button></div>
     ${skinAllowed() ? skinPicker() : ''}
   </div></div>`);
@@ -154,7 +156,7 @@ route('/settings', async ctx => {
       ${sw('new_chapter', 'صدور فصل جديد من مانجا في مكتبتي', np.new_chapter !== false)}${sw('comment_reply', 'رد أحد على تعليقي', np.comment_reply !== false)}${sw('review_result', 'قرار مراجعة أعمالي', np.review_result !== false)}${sw('publisher_activity', 'نشاط الناشرين الذين أتابعهم', np.publisher_activity !== false)}
       <button class="btn primary" type="submit" style="margin-top:12px">حفظ</button></form>
     <div class="panel" id="blk"><h2>الأعضاء المحظورون</h2><div id="blk-body">${spinner()}</div></div>
-    <form class="panel" data-form="changePw" autocomplete="off"><h2>كلمة المرور</h2><div class="field"><label for="pw1">كلمة مرور جديدة</label><input id="pw1" name="p1" type="password" minlength="8" required dir="ltr" autocomplete="new-password"></div><div class="field"><label for="pw2">تأكيد كلمة المرور</label><input id="pw2" name="p2" type="password" minlength="8" required dir="ltr" autocomplete="new-password"></div><button class="btn" type="submit">تغيير كلمة المرور</button></form>
+    ${me.role === 'owner' ? H`<div class="panel"><h2>كلمة المرور والأجهزة</h2><p class="muted small">حساب المالك يتغيّر من صفحة «حماية الحساب».</p><a class="btn" href="#/security">${ic('shield')} حماية الحساب</a></div>` : H`<form class="panel" data-form="changePw" autocomplete="off"><h2>كلمة المرور</h2><div class="field"><label for="pw1">كلمة مرور جديدة</label><input id="pw1" name="p1" type="password" minlength="8" required dir="ltr" autocomplete="new-password"></div><div class="field"><label for="pw2">تأكيد كلمة المرور</label><input id="pw2" name="p2" type="password" minlength="8" required dir="ltr" autocomplete="new-password"></div><button class="btn" type="submit">تغيير كلمة المرور</button></form>`}
     ${me.role === 'owner' ? H`<div class="panel"><h2>حذف الحساب</h2><p class="muted small">حساب المالك لا يُحذف من هنا.</p></div>` : H`<form class="panel" data-form="delAccount" autocomplete="off"><h2>حذف الحساب</h2>
       <p class="muted small">يحذف حسابك وبريدك ومكتبتك وتقييماتك وتعليقاتك نهائياً ولا يمكن التراجع. بدون ذلك يبقى حسابك محفوظاً دائماً. كلمة المرور تُحفظ مشفّرة ولا يراها أحد.</p>
       <div class="field"><label for="dpw">كلمة المرور الحالية</label><input id="dpw" name="pw" type="password" required dir="ltr" autocomplete="current-password"></div>

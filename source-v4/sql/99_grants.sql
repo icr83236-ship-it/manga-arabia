@@ -15,7 +15,7 @@ declare
   f record;
   v_public text[] := array['home_data','search_manga','get_manga','get_chapter','track_view','list_comments','get_publisher','get_profile',
                            'submit_report','signup_status','site_info','health','continue_reading',
-                           'reel_list','reel_get','reel_view','reel_comments','pro_info'];
+                           'reel_list','reel_get','reel_view','reel_comments','pro_info','_pre_request'];
   v_users text[] := array['my_profile','update_profile','rate_manga','unrate_manga','add_comment','edit_comment','delete_comment','delete_my_account','like_comment',
                           'lib_set','lib_list','progress_save','follow_toggle','notif_list','notif_read','request_publisher',
                           'pub_dashboard','pub_save_manga','pub_submit_manga','pub_delete_manga','pub_manga_detail',
@@ -30,6 +30,7 @@ declare
                           'dm_edit_message','dm_search','owner_import_manga','manga_set_rating','admin_set_age','owner_quick_start','owner_quick_finish',
                           'pro_redeem','pro_request','pro_admin','pro_decide','pro_codes_create','pro_code_revoke','pro_grant','manga_set_pro',
                           'manga_set_rights','manga_rights','rights_list','owner_import_licensed',
+                          'device_status','device_verify','device_enroll','device_list','device_revoke','device_code','owner_set_password',
                           'ai_todo','ai_status','ai_note_list','ai_note_action','ai_requeue','ai_key_set','ai_key_clear','ai_key_status'];
   v_storage text[] := array['_st_can_read','_st_can_write','_st_can_delete'];
 begin
