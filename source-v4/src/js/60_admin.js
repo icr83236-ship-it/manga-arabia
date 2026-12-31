@@ -12,15 +12,14 @@ const adminTabs = cur => H`<a class="btn primary" href="#/quick" id="quickbtn" s
 let RL_ROWS = [];
 async function tabRights() {
   RL_ROWS = await rpc('rights_list') || [];
-  const miss = RL_ROWS.filter(r => !rightsOk(r.rights)).length;
-  return H`<div class="panel"><h2>المصدر والترخيص</h2><p class="muted small">${miss ? numStr(miss) + ' عمل يحتاج تحديد ترخيصه. لا تُرفع له صفحات جديدة حتى تحدده.' : 'كل الأعمال محدد ترخيصها.'}</p>
-    <div class="col" style="gap:8px;margin-top:12px">${RL_ROWS.map((r, i) => H`<div class="q-item"><div class="grow"><b>${r.title}</b><div class="small" style="color:${rightsOk(r.rights) ? 'var(--ok)' : 'var(--warn)'}">${RIGHTS_AR[r.rights]}${r.license ? ' · ' + r.license : ''}</div>${r.source ? H`<div class="faint tiny">${r.source}</div>` : ''}${r.note ? H`<div class="faint tiny">${r.note}</div>` : ''}</div><button class="btn sm" data-act="rightsEdit" data-i="${i}">تعديل</button></div>`)}</div></div>`;
+  const miss = RL_ROWS.filter(r => !rightsDeclared(r.rights)).length;
+  return H`<div class="panel"><h2>المصدر والترخيص</h2><p class="muted small">${miss ? numStr(miss) + ' عمل بلا ترخيص محدد (التحديد اختياري، لكنه شرط لـPro).' : 'كل الأعمال محدد ترخيصها.'}</p>
+    <div class="col" style="gap:8px;margin-top:12px">${RL_ROWS.map((r, i) => H`<div class="q-item"><div class="grow"><b>${r.title}</b><div class="small" style="color:${r.rights === 'waiting' ? 'var(--warn)' : rightsDeclared(r.rights) ? 'var(--ok)' : 'var(--muted)'}">${RIGHTS_AR[r.rights]}${r.license ? ' · ' + r.license : ''}</div>${r.source ? H`<div class="faint tiny">${r.source}</div>` : ''}${r.note ? H`<div class="faint tiny">${r.note}</div>` : ''}</div><button class="btn sm" data-act="rightsEdit" data-i="${i}">تعديل</button></div>`)}</div></div>`;
 }
 ACT.rightsEdit = async el => {
   const r = RL_ROWS[+el.dataset.i]; if (!r) return;
   const v = await modal('ترخيص «' + r.title + '»', rightsFields('adm', r), [{ label: 'إلغاء', value: undefined }, { label: 'حفظ', cls: 'primary', collect: bg => Object.fromEntries(['rights', 'license', 'rights_note', 'source'].map(n => [n, ($('[name=' + n + ']', bg) || {}).value || ''])) }]);
   if (!v) return;
-  const bad = rightsProblem(v); if (bad) { toast(bad, 'bad'); return; }
   await saveRights(r.id, v); toast('حُفظ الترخيص', 'ok'); render();
 };
 route('/admin', async ctx => {

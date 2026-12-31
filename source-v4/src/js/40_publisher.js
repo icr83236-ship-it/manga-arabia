@@ -34,28 +34,24 @@ route('/dash', async ctx => {
 // ---------- المصدر والترخيص (5.0) ----------
 const RIGHTS_AR = { own: 'عملي الخاص', permission: 'بإذن صاحب الحق', open: 'رخصة تسمح بإعادة النشر', waiting: 'بانتظار الإذن', unset: 'لم تُحدَّد' };
 const RIGHTS_PUBLIC = { own: 'عمل أصلي للناشر', permission: 'منشور بإذن صاحب الحق', open: 'رخصة مفتوحة' };
-const rightsOk = r => r === 'own' || r === 'permission' || r === 'open';
+// الترخيص اختياري: المنع الوحيد عندما يختار الناشر «ما عندي إذن بعد»
+const rightsOk = r => r !== 'waiting';
+const rightsDeclared = r => r === 'own' || r === 'permission' || r === 'open';
 function rightsFields(id, v = {}, { source = true } = {}) {
-  const r = v.rights && v.rights !== 'unset' ? v.rights : '';
+  const r = v.rights || 'unset';
   const opt = (k, t) => H`<option value="${k}" ${r === k ? 'selected' : ''}>${t}</option>`;
   return H`<div data-rights>
-    <div class="field"><label for="${id}-rg">حالة الترخيص</label><select id="${id}-rg" name="rights"><option value="" ${r ? '' : 'selected'} disabled>اختر…</option>
-      ${opt('own', 'عملي الخاص (أنا صاحبه)')}${opt('permission', 'عندي إذن من صاحب الحق')}${opt('open', 'رخصة مفتوحة (Creative Commons أو ملك عام)')}${opt('waiting', 'ما عندي إذن بعد')}</select></div>
+    <div class="field"><label for="${id}-rg">حالة الترخيص (اختياري)</label><select id="${id}-rg" name="rights">
+      ${opt('unset', 'لا أحدد الآن')}${opt('own', 'عملي الخاص (أنا صاحبه)')}${opt('permission', 'عندي إذن من صاحب الحق')}${opt('open', 'رخصة مفتوحة (Creative Commons أو ملك عام)')}${opt('waiting', 'ما عندي إذن بعد')}</select></div>
     <div class="alert info small" data-rf="waiting" ${r === 'waiting' ? '' : 'hidden'} style="margin-bottom:12px">يُحفظ العمل عندك كمسودة، لكن لا تُرفع صفحاته ولا يُنشر حتى يصلك الإذن.</div>
-    <div class="field" data-rf="open" ${r === 'open' ? '' : 'hidden'}><label for="${id}-lc">اسم الرخصة</label><input id="${id}-lc" name="license" maxlength="80" value="${v.license || ''}" placeholder="مثال: CC BY 4.0 أو ملك عام"><div class="hint">الرخص التي فيها NC تمنع البيع، فلا يصير العمل Pro.</div></div>
-    <div class="field" data-rf="permission" ${r === 'permission' ? '' : 'hidden'}><label for="${id}-nt">ممن أخذت الإذن وكيف</label><input id="${id}-nt" name="rights_note" maxlength="300" value="${v.note || ''}" placeholder="مثال: الرسام نفسه، برسالة تليجرام"><div class="hint">تبقى خاصة بك ولا يراها القرّاء.</div></div>
-    ${source ? H`<div class="field"><label for="${id}-sr">المصدر (يظهر للقرّاء)</label><input id="${id}-sr" name="source" maxlength="200" value="${v.source || ''}" placeholder="رابط أو اسم الموقع الأصلي"></div>` : ''}
+    <div class="field" data-rf="open" ${r === 'open' ? '' : 'hidden'}><label for="${id}-lc">اسم الرخصة (اختياري)</label><input id="${id}-lc" name="license" maxlength="80" value="${v.license || ''}" placeholder="مثال: CC BY 4.0 أو ملك عام"><div class="hint">الرخص التي فيها NC تمنع البيع، فلا يصير العمل Pro.</div></div>
+    <div class="field" data-rf="permission" ${r === 'permission' ? '' : 'hidden'}><label for="${id}-nt">ممن أخذت الإذن وكيف (اختياري)</label><input id="${id}-nt" name="rights_note" maxlength="300" value="${v.note || ''}" placeholder="مثال: الرسام نفسه، برسالة تليجرام"><div class="hint">تبقى خاصة بك ولا يراها القرّاء.</div></div>
+    ${source ? H`<div class="field"><label for="${id}-sr">المصدر (اختياري، يظهر للقرّاء)</label><input id="${id}-sr" name="source" maxlength="200" value="${v.source || ''}" placeholder="رابط أو اسم الموقع الأصلي"></div>` : ''}
+    <p class="hint" style="margin:-4px 0 12px">بنشرك العمل تؤكد أنك صاحبه أو لديك إذن من صاحبه.</p>
   </div>`;
 }
 document.addEventListener('change', e => { const s = e.target; const box = s && s.name === 'rights' && s.closest('[data-rights]'); if (box) $$('[data-rf]', box).forEach(f => { f.hidden = f.dataset.rf !== s.value; }); });
-function rightsProblem(v) {
-  if (!v.rights) return 'اختر حالة الترخيص (مصدر العمل).';
-  if (v.rights === 'open' && (v.license || '').trim().length < 2) return 'اكتب اسم الرخصة.';
-  if (v.rights === 'open' && !(v.source || '').trim()) return 'اكتب مصدر العمل.';
-  if (v.rights === 'permission' && (v.rights_note || '').trim().length < 3) return 'اكتب ممن أخذت الإذن وكيف.';
-  return '';
-}
-const saveRights = (id, v) => rpc('manga_set_rights', { p_manga: id, p_rights: v.rights, p_license: v.license || '', p_source: v.source || '', p_note: v.rights_note || '' });
+const saveRights = (id, v) => rpc('manga_set_rights', { p_manga: id, p_rights: v.rights || 'unset', p_license: v.license || '', p_source: v.source || '', p_note: v.rights_note || '' });
 
 // ---------- محرر المانجا ----------
 let ME = null; // حالة محرر المانجا
@@ -104,7 +100,7 @@ async function mangaEditor(ctx, id) {
     </fieldset></form>
     </div><div>
       ${id ? H`<div class="panel"><h2>الإرسال للمراجعة</h2>
-        <div class="col" style="gap:6px;margin-bottom:12px">${chk(ready.cover, 'صورة الغلاف')}${chk(ready.desc, 'وصف (20 حرفاً على الأقل)')}${chk(ready.genre, 'تصنيف واحد على الأقل')}${chk(ready.chapter, 'فصل واحد على الأقل بصفحات مرفوعة')}${chk(ready.rights, 'المصدر والترخيص')}</div>
+        <div class="col" style="gap:6px;margin-bottom:12px">${chk(ready.cover, 'صورة الغلاف')}${chk(ready.desc, 'وصف (20 حرفاً على الأقل)')}${chk(ready.genre, 'تصنيف واحد على الأقل')}${chk(ready.chapter, 'فصل واحد على الأقل بصفحات مرفوعة')}${ready.rights ? '' : chk(false, 'إذن النشر (الحالة الآن: ما عندي إذن بعد)')}</div>
         ${canSubmit ? H`<button class="btn primary" data-act="submitManga" ${Object.values(ready).every(Boolean) ? '' : 'disabled'} style="width:100%">إرسال المانجا وفصولها للمراجعة</button><p class="hint" style="margin-top:8px">تُرسل معها كل الفصول الجاهزة. بعد الإرسال لا يمكن التعديل حتى صدور القرار.</p>` : H`<p class="muted small">${st === 'approved' ? 'المانجا منشورة. أضف فصولاً جديدة وأرسلها للمراجعة.' : st === 'pending' ? 'بانتظار قرار المراجعين.' : ''}</p>`}</div>` : H`<div class="panel"><p class="muted">احفظ بيانات المانجا أولاً، ثم تُفتح لك إضافة الفصول والإرسال للمراجعة.</p></div>`}
       ${id && hist.length ? H`<div class="panel"><h2>سجل القرارات</h2><div class="hist">${hist.slice(0, 12).map(h => H`<div class="h ${h.event}"><b>${EV_AR[h.event] || h.event}</b> · ${h.title}<div class="faint tiny">${fmtDT(h.at)}${h.by ? ' · ' + (h.by === 'reviewer' ? 'المراجعة' : h.by === 'publisher' ? 'أنت' : h.by) : ''}</div>${h.reason ? H`<div class="small">السبب: ${h.reason}</div>` : ''}</div>`)}</div></div>` : ''}
     </div></div>
@@ -131,7 +127,6 @@ document.addEventListener('change', e => {
   });
 });
 FORM.saveManga = async (f, v) => {
-  const bad = rightsProblem(v); if (bad) throw mkErr(bad, 'RIGHTS');
   const genres = $$('input[name=genre]:checked', f).map(i => i.value);
   const p = { title: v.title, alt_titles: v.alts.split('\n').map(s => s.trim()).filter(Boolean), description: v.description, author: v.author, artist: v.artist, genres, work_status: v.work_status, language: v.language, team: v.team, age_rating: +v.age_rating || 0, extra: { original_title: v.original_title, year: v.year, source: v.source, notes: v.notes } };
   if (ME.id) p.id = ME.id;

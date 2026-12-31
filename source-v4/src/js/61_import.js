@@ -42,7 +42,7 @@ function impParse(text) {
 async function tabImport() {
   const genres = (site && site.genres) || [];
   return H`<div class="imp"><div class="alert info" style="margin-bottom:14px"><b>إضافة مانجا بالروابط</b><div class="small" style="margin-top:6px">تلصق هنا روابط صور الصفحات من أي سيرفر، والموقع يعرضها للقرّاء مباشرة من ذلك السيرفر، فلا تُرفع ولا تأخذ من مساحتك المجانية. تُنشر فوراً باسمك (أو باسم «فريق المالك»).
-      <br>استعمل فقط أعمالاً <b>مرخّصة للنشر الحر</b> أو تملك إذنها، واكتب المصدر والترخيص في خانة «المصدر». لا تضف أعمالاً محمية بحقوق النشر بدون إذن صاحبها.
+      <br>استعمل فقط أعمالاً <b>مرخّصة للنشر الحر</b> أو تملك إذنها، ويُستحسن كتابة المصدر. لا تضف أعمالاً محمية بحقوق النشر بدون إذن صاحبها.
       <br>مثال قانوني ملوّن وله ترجمة عربية: <a href="https://www.peppercarrot.com/ar/" target="_blank" rel="noopener noreferrer"><u>Pepper&amp;Carrot</u></a> (David Revoy، ترخيص CC BY 4.0: يجب ذكر الاسم والترخيص).<div style="margin-top:8px"><button type="button" class="btn sm" data-act="impExample">املأ مثالاً جاهزاً (Pepper&amp;Carrot — الحلقة 7)</button> <span class="faint tiny">يملأ الخانات؛ اضغط «فحص الروابط» ثم «إضافة».</span></div></div></div>
     <form class="panel" data-form="impSubmit" autocomplete="off"><h2>مانجا جديدة أو فصول جديدة</h2>
       <div class="field"><label for="imp_mode">ماذا تريد؟</label><select id="imp_mode" name="mode" data-imp="mode"><option value="new">مانجا جديدة</option><option value="add">فصول جديدة لمانجا أضفتها سابقاً</option></select></div>
@@ -55,7 +55,7 @@ async function tabImport() {
           <div class="field"><label for="imp_lang">اللغة</label><select id="imp_lang" name="language">${Object.entries(LANGS).map(([k, v]) => H`<option value="${k}" ${k === 'ar' ? 'selected' : ''}>${v}</option>`)}</select></div></div>
         <div class="field"><label>التصنيفات (واحد على الأقل)</label><div class="row wrap-r" style="gap:8px">${genres.map(g => H`<label class="chip"><input type="checkbox" data-g="${g}" style="margin-inline-end:4px">${g}</label>`)}</div></div>
         <div class="field"><label for="imp_cover">رابط صورة الغلاف (اختياري)</label><input id="imp_cover" name="cover_url" class="mono" dir="ltr" placeholder="https://…/cover.jpg"></div>
-        <div class="field"><label for="imp_src">المصدر (يظهر للقرّاء)</label><input id="imp_src" name="source" maxlength="200" placeholder="مثال: Pepper&Carrot — David Revoy — peppercarrot.com"><div class="hint">مهم قانونياً: اذكر صاحب العمل وموقعه الأصلي.</div></div>
+        <div class="field"><label for="imp_src">المصدر (اختياري، يظهر للقرّاء)</label><input id="imp_src" name="source" maxlength="200" placeholder="مثال: Pepper&Carrot — David Revoy — peppercarrot.com"><div class="hint">مهم قانونياً: اذكر صاحب العمل وموقعه الأصلي.</div></div>
         ${rightsFields('imp', {}, { source: false })}
         <div class="opt-grid"><div class="field"><label for="imp_credit">تُنشر باسم</label><select id="imp_credit" name="credit" data-imp="credit"><option value="owner">اسمي أنا (المالك) — للأعمال الأفضل</option><option value="team">${(site && site.owner_team_name) || 'فريق المالك'} — للأعمال المتوسطة</option><option value="custom">اسم آخر…</option></select></div>
           <div class="field" id="imp-team" hidden><label for="imp_team">اسم الفريق</label><input id="imp_team" name="team" maxlength="60"></div></div>
@@ -118,9 +118,8 @@ FORM.impSubmit = async (f, v) => {
     if ((v.title || '').trim().length < 2) throw mkErr('اكتب اسم المانجا.', 'BAD_INPUT');
     if ((v.description || '').trim().length < 10) throw mkErr('اكتب وصفاً للمانجا (10 أحرف على الأقل).', 'BAD_INPUT');
     if (!genres.length) throw mkErr('اختر تصنيفاً واحداً على الأقل.', 'BAD_INPUT');
-    const bad = rightsProblem(v); if (bad) throw mkErr(bad, 'BAD_INPUT');
     if (v.rights === 'waiting') throw mkErr('لا يمكن إضافة عمل قبل أن يصلك الإذن.', 'BAD_INPUT');
-    Object.assign(base, { rights: v.rights, license: v.license || '', rights_note: v.rights_note || '' });
+    Object.assign(base, { rights: v.rights || 'unset', license: v.license || '', rights_note: v.rights_note || '' });
     Object.assign(base, { title: v.title, description: v.description, author: v.author, artist: v.artist, genres, work_status: v.work_status, language: v.language, cover_url: v.cover_url || null, source: v.source || '', credit: v.credit, team: v.team || '', age_rating: +v.age_rating || 0 });
   }
   const credit = add ? '' : ({ owner: 'باسمك أنت', team: 'باسم «' + ((site && site.owner_team_name) || 'فريق المالك') + '»', custom: 'باسم «' + (v.team || '') + '»' })[v.credit];

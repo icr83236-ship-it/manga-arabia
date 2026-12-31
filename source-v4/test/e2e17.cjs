@@ -48,13 +48,10 @@ const UA_REDMI = 'Mozilla/5.0 (Linux; Android 11; Redmi Note 8 Build/RKQ1) Apple
 
   log('الرفع والنشر');
   await own.click('#qkform button[type=submit]');
-  ok(await toastHas(own, 'حالة الترخيص'), 'بلا تأكيد الحق: لا يُرفع');
-  await own.selectOption('#qkform select[name=rights]', 'own');
-  await own.click('#qkform button[type=submit]');
   ok(await toastHas(own, 'تصنيفاً'), 'بلا تصنيف: لا يُرفع');
   await own.locator('#qkform [data-qg]').first().check();
   await own.click('#qkform button[type=submit]');
-  ok(await hasText(own, 'اكتمل', 60000), 'اكتمل الرفع');
+  ok(await hasText(own, 'اكتمل', 60000), 'اكتمل الرفع بلا تحديد ترخيص (اختياري)');
   ok(await hasText(own, 'نُشر 3 فصل في 2 عمل'), 'ثلاثة فصول في عملين');
   await L.shot(own, 'q2_done', true);
   ok(await q1(`select count(*) from public.mangas where title in ('قصة البحر','عمل ثاني') and status='approved' and cover_path is not null`) === '2', 'العملان منشوران بغلاف');

@@ -114,7 +114,7 @@ route('/quick', async ctx => {
       <div class="split"><div class="field"><label for="qk_age">الفئة العمرية</label><select id="qk_age" name="age_rating"><option value="0">للجميع (نظيف تماماً)</option><option value="1">من 16 فما فوق</option><option value="2">من 18 فما فوق</option></select></div>
         <div class="field"><label for="qk_ws">حالة الأعمال</label><select id="qk_ws" name="work_status"><option value="ongoing">مستمرة</option><option value="completed">مكتملة</option><option value="hiatus">متوقفة</option></select></div></div>
       <div class="split"><div class="field"><label for="qk_credit">تُنشر باسم</label><select id="qk_credit" name="credit"><option value="owner">اسمي أنا (المالك)</option><option value="team">${(site && site.owner_team_name) || 'فريق المالك'}</option></select></div>
-        <div class="field"><label for="qk_src">المصدر (يظهر للقرّاء)</label><input id="qk_src" name="source" maxlength="200" placeholder="رابط أو اسم الموقع الأصلي"></div></div>
+        <div class="field"><label for="qk_src">المصدر (اختياري، يظهر للقرّاء)</label><input id="qk_src" name="source" maxlength="200" placeholder="رابط أو اسم الموقع الأصلي"></div></div>
       ${rightsFields('qk', {}, { source: false })}
       <div class="row wrap-r" style="gap:8px"><button class="btn primary" type="submit" style="flex:1">ارفع وانشر</button><button class="btn ghost" type="button" data-act="qkClear">مسح الاختيار</button></div>
     </form>
@@ -193,9 +193,8 @@ function qkCheck(groups, maxPages) {
 
 FORM.quickGo = async (f, v) => {
   if (!QK || QK.running) return;
-  const bad = rightsProblem(v); if (bad) throw mkErr(bad, 'RIGHTS');
   if (v.rights === 'waiting') throw mkErr('لا يمكن رفع أعمال قبل أن يصلك الإذن.', 'RIGHTS');
-  QK.lic = { rights: v.rights, license: v.license, rights_note: v.rights_note, source: v.source };
+  QK.lic = { rights: v.rights || 'unset', license: v.license, rights_note: v.rights_note, source: v.source };
   const genres = $$('[data-qg]', f).filter(x => x.checked).map(x => x.dataset.qg);
   if (!genres.length) throw mkErr('اختر تصنيفاً واحداً على الأقل.', 'NO_GENRE');
   if (genres.length > 6) throw mkErr('ستة تصنيفات كحد أقصى.', 'BAD_GENRE');
@@ -225,7 +224,8 @@ async function qkRun(base) {
         const st = await rpc('owner_quick_start', { p: { ...base, title, chapters: g.chapters.map(c => ({ number: c.number })) } });
         used = +st.used_bytes || used;
         const cur = await rpc('manga_rights', { p_manga: st.manga_id });
-        if (!rightsOk(cur && cur.rights)) await saveRights(st.manga_id, mine.lic);
+        const have = (cur && cur.rights) || 'unset';
+        if (!rightsDeclared(have) && (mine.lic.rights !== 'unset' || (have === 'unset' && mine.lic.source))) await saveRights(st.manga_id, mine.lic);
         const byNum = new Map(st.chapters.map(c => [+c.number, c]));
         const ready = [];
         for (const c of g.chapters) {
