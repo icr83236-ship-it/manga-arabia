@@ -18,7 +18,7 @@ async function page(c, name = 'p') {
   p.on('response', r => { if (r.status() >= 400) { const u = new URL(r.url()); httpErrs.push(`[${name}] ${r.status()} ${r.request().method()} ${u.pathname.replace('/rest/v1/rpc/', 'rpc:')}`); } });
   p.on('console', m => { if (m.type() === 'error') {
           if (/Failed to load resource/.test(m.text())) return; const t = m.text(); if (/fonts\.(googleapis|gstatic)|ERR_(NAME_NOT_RESOLVED|INTERNET_DISCONNECTED|CONNECTION_REFUSED|FAILED)/.test(t) && !/54321/.test(t)) return; errs.push(`[${name}] console: ${t}`); } });
-  p.on('requestfailed', r => { const u = r.url(); if (/fonts\.(googleapis|gstatic)/.test(u)) return; if (p.__expectAbort && /net::ERR_FAILED/.test(r.failure() && r.failure().errorText || '')) return; errs.push(`[${name}] reqfailed: ${r.method()} ${u.slice(0, 120)} ${r.failure() && r.failure().errorText}`); });
+  p.on('requestfailed', r => { const u = r.url(); if (/fonts\.(googleapis|gstatic)|cdn\.example\.org/.test(u)) return; if (p.__expectAbort && /net::ERR_FAILED/.test(r.failure() && r.failure().errorText || '')) return; errs.push(`[${name}] reqfailed: ${r.method()} ${u.slice(0, 120)} ${r.failure() && r.failure().errorText}`); });
   await p.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
   return p;
 }

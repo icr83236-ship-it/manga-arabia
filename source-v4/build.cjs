@@ -28,8 +28,8 @@ const early = 'window.MW_BUILD="' + BUILD + '";window.MW_CONFIG=' + JSON.stringi
 const h = s => "'sha256-" + crypto.createHash('sha256').update(s, 'utf8').digest('base64') + "'";
 const extra = arg('connect', '');
 const conn = [origin, extra].filter(Boolean).join(' ');
-const csp = ["default-src 'none'", `script-src ${h(early)} ${h(js)}`, "style-src 'unsafe-inline' https://fonts.googleapis.com", 'font-src https://fonts.gstatic.com',
-  `img-src 'self' data: blob: https:${origin ? ' ' + origin : ''}`, `media-src 'self' blob:${origin ? ' ' + origin : ''}`, `connect-src ${conn || "'none'"}`, "base-uri 'none'", "object-src 'none'", "form-action 'none'", "worker-src 'self'"].join('; ');
+const csp = ["default-src 'none'", `script-src 'self' ${h(early)} ${h(js)}`, "style-src 'unsafe-inline' https://fonts.googleapis.com", 'font-src https://fonts.gstatic.com',
+  `img-src 'self' data: blob: https:${origin ? ' ' + origin : ''}`, `media-src 'self' blob:${origin ? ' ' + origin : ''}`, `connect-src 'self'${conn ? ' ' + conn : ''}`, "base-uri 'none'", "object-src 'none'", "form-action 'none'", "worker-src 'self'"].join('; ');
 let html = shell;
 // ملاحظة: نستعمل دوال في replace حتى لا تُفسَّر الرموز $ داخل الشيفرة
 html = html.replace('__PRECONNECT__', () => origin ? `<link rel="preconnect" href="${origin}" crossorigin>\n` : '').replace('__CSP__', () => csp).replace('__CSS__', () => css).replace('__EARLY__', () => early).replace('__JS__', () => js);
@@ -37,4 +37,6 @@ fs.mkdirSync(path.dirname(out), { recursive: true });
 fs.writeFileSync(out, html);
 fs.writeFileSync(path.join(path.dirname(out), '.app.js'), rawJs);
 fs.writeFileSync(path.join(path.dirname(out), 'sw.js'), fs.readFileSync(path.join(root, 'src/sw.js'), 'utf8').replace('__BUILD__', () => BUILD).replace('__API__', () => origin));
+// قارئ PDF: يُحمَّل عند الحاجة فقط (صفحة رفع PDF)
+fs.cpSync(path.join(root, 'vendor/pdfjs'), path.join(path.dirname(out), 'pdfjs-6.5.438'), { recursive: true });
 console.log('built', path.relative(root, out), (html.length / 1024).toFixed(1) + ' KB', esbuild ? 'min' : 'NOT-minified', 'build=' + BUILD, url ? 'url=' + origin : '(no config)');

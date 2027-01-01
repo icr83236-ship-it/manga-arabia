@@ -1,6 +1,6 @@
 // ======================================================================
 //  الرفع السريع (4.4، للمالك): من ملفات الهاتف إلى موقع منشور
-//  ZIP / CBZ أو صور → يُرتَّب تلقائياً (عمل ← فصل ← صفحات) → يُضغط ويُرفع ويُنشر دفعة واحدة.
+//  ZIP / CBZ أو PDF أو صور → يُرتَّب تلقائياً (عمل ← فصل ← صفحات) → يُضغط ويُرفع ويُنشر دفعة واحدة.
 //  قابل للإكمال: إن انقطع، أعد اختيار نفس الملفات وسيُكمل ما لم يُنشر.
 // ======================================================================
 
@@ -96,17 +96,17 @@ let QK = null;
 const qkFmtMB = b => (b / 1048576).toFixed(b < 10485760 ? 1 : 0) + ' م.ب';
 route('/quick', async ctx => {
   ctx.title('رفع سريع');
-  QK = { items: [], groups: [], urls: [], running: false, stop: false, log: [] };
+  QK = { items: [], groups: [], urls: [], docs: [], running: false, stop: false, log: [] };
   leaveGuard = () => !!QK && QK.running;
-  onCleanup(() => { if (QK) { QK.stop = true; QK.urls.forEach(u => URL.revokeObjectURL(u)); QK = null; } });
+  onCleanup(() => { if (QK) { QK.stop = true; QK.urls.forEach(u => URL.revokeObjectURL(u)); QK.docs.forEach(pdfClose); QK = null; } });
   const genres = (site && site.genres) || [];
   ctx.show(H`<div class="page"><div class="wrap qk" style="max-width:820px">
     <a class="muted small" href="#/admin">← لوحة الإدارة</a>
     <h1>رفع سريع</h1>
-    <p class="muted">اختر ملفات ZIP أو CBZ أو صوراً من هاتفك. يرتّب الموقع الأعمال والفصول والصفحات، ثم يرفعها وينشرها دفعة واحدة. تقدر تختار عشرات الملفات مرة واحدة.</p>
+    <p class="muted">اختر ملفات ZIP أو CBZ أو PDF أو صوراً من هاتفك. يرتّب الموقع الأعمال والفصول والصفحات، ثم يرفعها وينشرها دفعة واحدة. تقدر تختار عشرات الملفات مرة واحدة.</p>
     <div class="panel" style="margin-top:12px"><label class="btn primary" for="qkf" id="qkpick" style="width:100%">${ic('upload')} اختيار الملفات</label><input type="file" id="qkf" multiple class="sr">
       <details class="small muted" style="margin-top:10px"><summary>كيف أسمّي الملفات حتى يرتّبها صح؟</summary>
-        <div style="margin-top:8px">كل ملف مضغوط باسم العمل ورقم الفصل، مثل:<br><span class="kbd">اسم العمل - 1.zip</span> <span class="kbd">اسم العمل - 2.zip</span><br>أو ملف واحد فيه مجلد لكل عمل، وداخله مجلد لكل فصل:<br><span class="kbd">اسم العمل/1/001.jpg</span><br>صورة باسم <span class="kbd">cover</span> تصير الغلاف. إن لم توجد، تصير أول صفحة هي الغلاف.</div></details></div>
+        <div style="margin-top:8px">كل ملف مضغوط باسم العمل ورقم الفصل، مثل:<br><span class="kbd">اسم العمل - 1.zip</span> <span class="kbd">اسم العمل - 2.zip</span><br>أو ملف واحد فيه مجلد لكل عمل، وداخله مجلد لكل فصل:<br><span class="kbd">اسم العمل/1/001.jpg</span><br>وملف PDF باسم العمل ورقم الفصل: <span class="kbd">اسم العمل - 3.pdf</span><br>صورة باسم <span class="kbd">cover</span> تصير الغلاف. إن لم توجد، تصير أول صفحة هي الغلاف.</div></details></div>
     <div id="qklist" style="margin-top:14px"></div>
     <form class="panel" data-form="quickGo" id="qkform" hidden style="margin-top:14px">
       <h2>إعدادات الدفعة</h2>
@@ -134,8 +134,15 @@ async function qkAdd(files) {
         const list = await qkZipList(f);
         if (!list.length) errors.push(`«${f.name}»: لا توجد صور بداخله.`);
         list.forEach(it => mine.items.push({ ...it, parts: [base, ...it.parts] }));
+      } else if (isPdfFile(f)) {
+        const base = f.name.replace(/\.pdf$/i, '');
+        toast('جارٍ قراءة ملف PDF…');
+        const doc = await pdfOpen(f); mine.docs.push(doc);
+        const pcs = await pdfPieces(doc, () => QK === mine);
+        if (QK !== mine) return;
+        pcs.forEach((pc, i) => mine.items.push({ parts: [base, String(i + 1).padStart(4, '0') + '.jpg'], size: Math.round(f.size / pcs.length), get: () => pdfPieceFile(doc, pc, `${i + 1}.jpg`) }));
       } else if (QK_IMG.test(f.name) || /^image\//.test(f.type)) mine.items.push({ parts: [f.name], size: f.size, get: async () => (f.type ? f : new File([f], f.name, { type: qkMime(f.name) })) });
-      else errors.push(`«${f.name}»: صيغة غير مدعومة (استعمل ZIP أو CBZ أو صوراً؛ ملفات RAR/CBR و PDF لا تُقرأ).`);
+      else errors.push(`«${f.name}»: صيغة غير مدعومة (استعمل ZIP أو CBZ أو PDF أو صوراً؛ ملفات RAR/CBR لا تُقرأ).`);
     } catch (e) { errors.push(e.message); }
   }
   if (QK !== mine) return;
@@ -171,7 +178,7 @@ ACT.qkDrop = el => {
   for (const g of QK.groups) g.chapters = g.chapters.filter(c => { if (c.key !== key) return true; const gone = new Set(c.pages); QK.items = QK.items.filter(i => !gone.has(i)); return false; });
   QK.groups = QK.groups.filter(g => g.chapters.length); qkPaint();
 };
-ACT.qkClear = () => { if (!QK || QK.running) return; QK.items = []; QK.groups = []; qkPaint(); };
+ACT.qkClear = () => { if (!QK || QK.running) return; QK.items = []; QK.groups = []; QK.docs.forEach(pdfClose); QK.docs = []; qkPaint(); };
 ACT.qkStop = () => { if (QK) { QK.stop = true; const b = $('#qkstop'); if (b) b.disabled = true; } };
 
 function qkCheck(groups, maxPages) {
@@ -186,7 +193,7 @@ function qkCheck(groups, maxPages) {
       if (!(c.number >= 0 && c.number <= 99999)) throw mkErr(`«${t}»: رقم فصل غير صالح.`, 'BAD_NUMBER');
       if (nums.has(c.number)) throw mkErr(`«${t}»: رقم الفصل ${numStr(c.number)} مكرر.`, 'DUP_NUMBER');
       nums.add(c.number);
-      if (c.pages.length > maxPages) throw mkErr(`«${t}» الفصل ${numStr(c.number)}: فيه ${c.pages.length} صفحة والحد ${maxPages}. قسّمه إلى فصلين.`, 'TOO_MANY');
+      if (c.pages.length > maxPages) throw mkErr(`«${t}» الفصل ${numStr(c.number)}: فيه ${c.pages.length} صفحة والحد ${maxPages}. قسّمه إلى فصلين، أو إن كان ملف PDF فيه فصول كثيرة استعمل «ملف PDF كامل» في صفحة المانجا.`, 'TOO_MANY');
     }
   }
 }

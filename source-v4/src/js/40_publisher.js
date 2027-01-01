@@ -104,9 +104,9 @@ async function mangaEditor(ctx, id) {
         ${canSubmit ? H`<button class="btn primary" data-act="submitManga" ${Object.values(ready).every(Boolean) ? '' : 'disabled'} style="width:100%">إرسال المانجا وفصولها للمراجعة</button><p class="hint" style="margin-top:8px">تُرسل معها كل الفصول الجاهزة. بعد الإرسال لا يمكن التعديل حتى صدور القرار.</p>` : H`<p class="muted small">${st === 'approved' ? 'المانجا منشورة. أضف فصولاً جديدة وأرسلها للمراجعة.' : st === 'pending' ? 'بانتظار قرار المراجعين.' : ''}</p>`}</div>` : H`<div class="panel"><p class="muted">احفظ بيانات المانجا أولاً، ثم تُفتح لك إضافة الفصول والإرسال للمراجعة.</p></div>`}
       ${id && hist.length ? H`<div class="panel"><h2>سجل القرارات</h2><div class="hist">${hist.slice(0, 12).map(h => H`<div class="h ${h.event}"><b>${EV_AR[h.event] || h.event}</b> · ${h.title}<div class="faint tiny">${fmtDT(h.at)}${h.by ? ' · ' + (h.by === 'reviewer' ? 'المراجعة' : h.by === 'publisher' ? 'أنت' : h.by) : ''}</div>${h.reason ? H`<div class="small">السبب: ${h.reason}</div>` : ''}</div>`)}</div></div>` : ''}
     </div></div>
-    ${id ? H`<div class="sechead"><h2>الفصول <span class="muted small">(${chs.length})</span></h2>${['pending'].includes(st) || (st === 'archived' && m.archive_kind !== 'rejected') ? '' : H`<a class="btn primary sm" href="#/dash/chapter/new?manga=${m.id}">${ic('plus')} فصل جديد</a>`}</div>
+    ${id ? H`<div class="sechead"><h2>الفصول <span class="muted small">(${chs.length})</span></h2>${['pending'].includes(st) || (st === 'archived' && m.archive_kind !== 'rejected') ? '' : H`<div class="row wrap-r" style="gap:8px"><a class="btn sm" href="#/dash/manga/${m.id}/pdf">${ic('upload')} ملف PDF كامل</a><a class="btn primary sm" href="#/dash/chapter/new?manga=${m.id}">${ic('plus')} فصل جديد</a></div>`}</div>
       ${chs.length ? H`<div class="ch-list">${chs.map(c => H`<a href="#/dash/chapter/${c.id}"><span class="num">${numStr(c.number)}</span><span class="grow"><b>${c.title}</b>${c.reason && ['changes_requested', 'rejected'].includes(c.status) ? H`<div class="small" style="color:var(--warn)">ملاحظة: ${c.reason}</div>` : ''}</span><span class="faint tiny">${c.pages} صفحة</span>${stChip(c.status)}</a>`)}</div>`
-        : empty('لا فصول بعد', 'أضف الفصل الأول وارفع صفحاته. لا يمكن إرسال مانجا بلا فصل فعلي.', H`<a class="btn primary" href="#/dash/chapter/new?manga=${m.id}">إضافة فصل</a>`)}
+        : empty('لا فصول بعد', 'أضف الفصل الأول وارفع صفحاته. لا يمكن إرسال مانجا بلا فصل فعلي.', H`<div class="row wrap-r" style="gap:8px;justify-content:center"><a class="btn primary" href="#/dash/chapter/new?manga=${m.id}">إضافة فصل</a><a class="btn" href="#/dash/manga/${m.id}/pdf">عندي ملف PDF كامل</a></div>`)}
       ${d && (d.archived_chapters || []).length ? H`<div class="sechead"><h2>فصول مخفية عن القرّاء</h2></div><div class="ch-list">${d.archived_chapters.map(c => H`<a href="#/dash/chapter/${c.id}"><span class="num">${numStr(c.number)}</span><span class="grow"><b>${c.title}</b><div class="small" style="color:var(--warn)">السبب: ${c.reason || '—'}</div></span>${stChip(c.status)}</a>`)}</div>` : ''}
       <div class="sechead"><h2>إدارة</h2></div><div class="row wrap-r"><button class="btn bad" data-act="deleteManga">${ic('trash')} ${st === 'draft' && !hist.length ? 'حذف المسودة' : 'نقل للأرشيف'}</button></div>` : ''}
   </div></div>`);
@@ -199,8 +199,8 @@ route('/dash/chapter/:id', async ctx => {
       <div class="field grow" style="min-width:180px"><label for="ct">العنوان</label><input id="ct" name="title" value="${ch.title}" maxlength="120"></div>
       <div class="field" style="min-width:130px"><label for="cl">اللغة</label><select id="cl" name="language">${Object.entries(LANGS).map(([k, v]) => H`<option value="${k}" ${ch.language === k ? 'selected' : ''}>${v}</option>`)}</select></div></div>
       ${editable ? H`<button class="btn" type="submit">حفظ البيانات</button>` : ''}</fieldset></form>
-    <div class="panel"><div class="dash-top"><h2 style="margin:0">الصفحات <span class="muted small" id="pgcount"></span></h2>${editable ? H`<div class="row"><label class="btn primary sm" for="pgf">${ic('upload')} رفع صفحات</label><input type="file" id="pgf" accept="image/*" multiple style="display:none" data-file="pages"></div>` : ''}</div>
-      ${editable ? H`<div class="drop" id="drop" style="margin-top:12px">اسحب الصور هنا أو اضغط «رفع صفحات». تُرتَّب تلقائياً حسب أسماء الملفات (1، 2، 3…) ويمكنك تغيير الترتيب بالأسهم أو بالضغط على رقم الصفحة.</div>` : ''}
+    <div class="panel"><div class="dash-top"><h2 style="margin:0">الصفحات <span class="muted small" id="pgcount"></span></h2>${editable ? H`<div class="row"><label class="btn primary sm" for="pgf">${ic('upload')} رفع صفحات</label><input type="file" id="pgf" accept="image/*,application/pdf" multiple style="display:none" data-file="pages"></div>` : ''}</div>
+      ${editable ? H`<div class="drop" id="drop" style="margin-top:12px">اسحب الصور أو ملف PDF هنا أو اضغط «رفع صفحات». تُرتَّب تلقائياً حسب أسماء الملفات (1، 2، 3…) ويمكنك تغيير الترتيب بالأسهم أو بالضغط على رقم الصفحة.</div>` : ''}
       <div class="pgs" id="pgs"></div>
       <div class="row wrap-r" style="margin-top:8px" id="pgacts"></div></div>
     ${d.history.length ? H`<div class="panel"><h2>سجل هذا الفصل</h2><div class="hist">${d.history.map(h => H`<div class="h ${h.event}"><b>${EV_AR[h.event] || h.event}</b><div class="faint tiny">${fmtDT(h.at)}</div>${h.reason ? H`<div class="small">السبب: ${h.reason}</div>` : ''}</div>`)}</div></div>` : ''}
@@ -244,23 +244,34 @@ document.addEventListener('change', e => { const el = e.target.closest('[data-fi
 
 async function addFiles(fl) {
   if (!CE || !CE.editable) return;
-  const files = Array.from(fl).filter(f => f.type.startsWith('image/')).sort((a, b) => collator.compare(a.name, b.name));
-  if (!files.length) return toast('اختر ملفات صور (JPG أو PNG أو WebP).', 'bad');
-  if (CE.tiles.length + files.length > 250) return toast('الحد الأقصى 250 صفحة للفصل الواحد.', 'bad');
-  const mine = CE; const batch = files.map(f => ({ key: rid(), state: 'busy', prog: 0, name: f.name, url: '', file: f }));
-  CE.tiles.push(...batch); CE.dirty = true; paintPages();
-  let idx = 0; const worker = async () => {
-    while (idx < batch.length && CE === mine) {
-      const t = batch[idx++]; await processTile(t, mine);
+  const files = Array.from(fl).filter(f => f.type.startsWith('image/') || isPdfFile(f)).sort((a, b) => collator.compare(a.name, b.name));
+  if (!files.length) return toast('اختر صوراً (JPG أو PNG أو WebP) أو ملف PDF.', 'bad');
+  const mine = CE, items = [], docs = [];
+  try {
+    for (const f of files) {
+      if (!isPdfFile(f)) { items.push({ name: f.name, file: f }); continue; }
+      toast('جارٍ قراءة ملف PDF…');
+      const doc = await pdfOpen(f); docs.push(doc);
+      (await pdfPieces(doc)).forEach((pc, i) => items.push({ name: `${f.name} — ${i + 1}`, file: () => pdfPieceFile(doc, pc, `${i + 1}.jpg`) }));
     }
-  };
-  await Promise.all([worker(), worker(), worker()]);
-  if (CE === mine) { const bad = batch.filter(t => t.state === 'error').length; paintPages(); if (bad) toast(bad + ' صفحة فشلت. راجع الصفحات الحمراء.', 'bad'); else toast('اكتمل رفع ' + batch.length + ' صفحة. اضغط «حفظ ترتيب الصفحات».', 'ok'); }
+    if (CE !== mine) return;
+    if (mine.tiles.length + items.length > 250) return toast(docs.length ? `الفصل الواحد 250 صفحة كحد أقصى. للملف الكامل استعمل «ملف PDF كامل» في صفحة المانجا.` : 'الحد الأقصى 250 صفحة للفصل الواحد.', 'bad');
+    const batch = items.map(it => ({ key: rid(), state: 'busy', prog: 0, name: it.name, url: '', file: it.file }));
+    mine.tiles.push(...batch); mine.dirty = true; paintPages();
+    let idx = 0; const worker = async () => {
+      while (idx < batch.length && CE === mine) {
+        const t = batch[idx++]; await processTile(t, mine);
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+    if (CE === mine) { const bad = batch.filter(t => t.state === 'error').length; paintPages(); if (bad) toast(bad + ' صفحة فشلت. راجع الصفحات الحمراء.', 'bad'); else toast('اكتمل رفع ' + batch.length + ' صفحة. اضغط «حفظ ترتيب الصفحات».', 'ok'); }
+  } catch (e) { toast(e.message || 'تعذّر فتح الملف.', 'bad'); }
+  finally { docs.forEach(pdfClose); }
 }
 async function processTile(t, st) {
   const mark = (s, err) => { t.state = s; if (err) t.err = err; delete t.file; if (CE === st) paintPages(); };
   try {
-    const img = await processImage(t.file, { maxW: 1600, quality: .86, maxBytes: 2.8e6 });
+    const img = await processImage(typeof t.file === 'function' ? await t.file() : t.file, { maxW: 1600, quality: .86, maxBytes: 2.8e6 });
     const hash = await sha256(img.blob);
     if (CE !== st) return;
     const dup = CE.tiles.find(o => o !== t && o.hash === hash);

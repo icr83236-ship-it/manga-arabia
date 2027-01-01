@@ -1494,7 +1494,7 @@ ok(+admin('select count(*) from public.mangas') === nM0 + 3, 'عدد المان�
 
 // ===================================================================
 section('28. صلاحيات الدوال بعد 4.2');
-eq(+admin("select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and has_function_privilege('anon', p.oid, 'execute')"), 21, 'دوال anon: 21 (أضيفت reel_comments ثم pro_info)');
+eq(+admin("select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and has_function_privilege('anon', p.oid, 'execute')"), 22, 'دوال anon: 22 (أضيفت reel_comments ثم pro_info ثم _pre_request لقفل المالك)');
 ok(admin("select has_function_privilege('anon', 'public.reel_comments(uuid,int,text)', 'execute')") === 't', 'الزائر يقرأ تعليقات الريل');
 for (const f of ['reel_comment_add(uuid,text,uuid)', 'dm_edit_message(uuid,text)', 'dm_search(text,int)', 'owner_import_manga(jsonb)', 'reel_limits()'])
   ok(admin(`select has_function_privilege('anon', 'public.${f}', 'execute')`) === 'f' && admin(`select has_function_privilege('authenticated', 'public.${f}', 'execute')`) === 't', `${f}: للمسجلين فقط`);

@@ -342,7 +342,7 @@ const api = http.createServer(async (req, res) => {
     return send(res, 404, { message: 'not found' });
   } catch (e) { console.error('shim error', e); send(res, 500, { message: String(e) }); }
 });
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml' };
 const app = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x'); let f = u.pathname === '/' ? '/index.html' : u.pathname;
   const fp = path.join(DIST, f.replace(/\.\./g, ''));
