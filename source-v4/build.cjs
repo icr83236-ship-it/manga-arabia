@@ -39,4 +39,5 @@ fs.writeFileSync(path.join(path.dirname(out), '.app.js'), rawJs);
 fs.writeFileSync(path.join(path.dirname(out), 'sw.js'), fs.readFileSync(path.join(root, 'src/sw.js'), 'utf8').replace('__BUILD__', () => BUILD).replace('__API__', () => origin));
 // قارئ PDF: يُحمَّل عند الحاجة فقط (صفحة رفع PDF)
 fs.cpSync(path.join(root, 'vendor/pdfjs'), path.join(path.dirname(out), 'pdfjs-6.5.438'), { recursive: true });
+fs.cpSync(path.join(root, 'vendor/face-api'), path.join(path.dirname(out), 'ai'), { recursive: true });
 console.log('built', path.relative(root, out), (html.length / 1024).toFixed(1) + ' KB', esbuild ? 'min' : 'NOT-minified', 'build=' + BUILD, url ? 'url=' + origin : '(no config)');

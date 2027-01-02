@@ -630,3 +630,11 @@ html.soft #view *{animation:none!important}
 
 /* بلا مربع اللمس الأزرق خلف الأزرار (أندرويد وآيفون) */
 *{-webkit-tap-highlight-color:transparent}
+
+/* بصمة وجه المالك */
+.facebox{padding:6px 0}
+.facecam{width:min(260px,72vw);aspect-ratio:1;margin:0 auto 12px;border-radius:50%;overflow:hidden;background:var(--surface2);border:3px solid var(--pink)}
+.facecam video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.facemsg{min-height:1.6em;font-weight:600;margin:0 0 10px}
+.facebar{height:6px;border-radius:9px;background:var(--surface2);overflow:hidden;max-width:260px;margin:0 auto 14px}
+.facebar i{display:block;height:100%;width:0;background:var(--pink);transition:width .3s}

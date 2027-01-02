@@ -19,7 +19,7 @@ declare
   v_users text[] := array['my_profile','update_profile','rate_manga','unrate_manga','add_comment','edit_comment','delete_comment','delete_my_account','like_comment',
                           'lib_set','lib_list','progress_save','follow_toggle','notif_list','notif_read','request_publisher',
                           'pub_dashboard','pub_save_manga','pub_submit_manga','pub_delete_manga','pub_manga_detail',
-                          'pub_save_chapter','pub_get_chapter','pub_set_pages','pub_submit_chapter','pub_delete_chapter','pub_add_chapters',
+                          'pub_save_chapter','pub_get_chapter','pub_set_pages','pub_submit_chapter','pub_delete_chapter','pub_add_chapters','face_ref_set','face_ref_delete','face_challenge','face_recover',
                           'rev_queue','rev_detail','rev_decide','rev_history','archive_list','archive_restore','archive_purge',
                           'report_list','report_set_status','comment_mod_list','comment_hide','comment_unhide',
                           'admin_users','admin_set_role','admin_suspend','invite_create','invite_list','invite_revoke',
