@@ -3,6 +3,7 @@
 //  الصورة ما ترتفع ولا تنحفظ، بس أرقام تصف ملامح الوجه.
 // =====================================================================
 const FACE_DIR = 'ai/';   // أداة الوجه (تتحمّل فقط عند فتح الكاميرا)
+const CAM_APP = 51000;    // أول إصدار من التطبيق يفتح الكاميرا
 const FACE_STEP = { front: 'طالع بالكاميرا مباشرة', right: 'لف راسك ليمينك', left: 'لف راسك ليسارك', mouth: 'افتح فمك' };
 
 let faceScript = null;
@@ -24,9 +25,10 @@ async function faceLib(nets) {
 
 function camMessage(e) {
   const n = e && e.name;
-  if (n === 'NotAllowedError' || n === 'SecurityError') return appVer
-    ? 'التطبيق ما يفتح الكاميرا بعد. افتح الموقع من متصفح Chrome: icr83236-ship-it.github.io/manga-arabia'
-    : 'الكاميرا ما انسمحت. اضغط على القفل جنب عنوان الموقع، اسمح بالكاميرا، وجرّب مرة ثانية.';
+  if (n === 'NotAllowedError' || n === 'SecurityError') return !appVer
+    ? 'الكاميرا ما انسمحت. اضغط على القفل جنب عنوان الموقع، اسمح بالكاميرا، وجرّب مرة ثانية.'
+    : appVer < CAM_APP ? 'هذي نسخة التطبيق ما تفتح الكاميرا. حدّث التطبيق، أو افتح الموقع من متصفح Chrome.'
+      : 'التطبيق ما عنده إذن الكاميرا. من إعدادات التلفون ← التطبيقات ← مانجا العربية ← الأذونات، فعّل الكاميرا وارجع.';
   if (n === 'NotFoundError' || n === 'OverconstrainedError') return 'ما لقينا كاميرا بهذا الجهاز.';
   if (n === 'NotReadableError' || n === 'AbortError') return 'الكاميرا مشغولة بتطبيق ثاني. سدّه وجرّب.';
   return e && typeof e.code === 'string' ? e.message : 'ما اشتغلت الكاميرا. جرّب من متصفح Chrome.';

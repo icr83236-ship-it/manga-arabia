@@ -2,7 +2,7 @@
 const L = require('./lib.cjs'); const { ok, wait } = L;
 (async () => {
   const and = 'Mozilla/5.0 (Linux; Android 14; SM-S921B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Mobile Safari/537.36';
-  for (const [name, ua, want] of [['متصفح أندرويد', and, 'تطبيق أندرويد'], ['نسخة أقدم', and + ' MangaArabiaApp/46000', 'تحديث التطبيق'], ['النسخة الحالية', and + ' MangaArabiaApp/47000', ''], ['آيفون', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile/15E148', '']]) {
+  for (const [name, ua, want] of [['متصفح أندرويد', and, 'تطبيق أندرويد'], ['نسخة أقدم', and + ' MangaArabiaApp/47000', 'تحديث التطبيق'], ['النسخة الحالية', and + ' MangaArabiaApp/51000', ''], ['آيفون', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile/15E148', '']]) {
     const c = await L.ctx('phone'); const p = await L.page(c, name);
     await p.addInitScript(u => Object.defineProperty(navigator, 'userAgent', { get: () => u }), ua);
     await L.open(p, '#/me'); await p.waitForSelector('#view h1'); await wait(500);

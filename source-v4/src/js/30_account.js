@@ -71,7 +71,8 @@ route('/me', async ctx => {
     <div class="row" style="gap:14px;margin-bottom:18px">${avatar(me, true)}<div class="grow"><h1 style="font-size:1.8rem">${me.name}</h1><div class="muted">@${me.username} · <span class="chip">${ROLE_AR[me.role]}</span></div></div></div>
     ${me.suspended ? H`<div class="alert bad" style="margin-bottom:14px">حسابك موقوف ${suspUntilTxt(me.suspended_until)}. السبب: ${me.suspend_reason || '—'}</div>` : ''}
     ${site && site.age_gate && !['owner', 'reviewer'].includes(me.role) ? H`<div class="panel" id="agecard" style="margin-bottom:14px"><div class="row wrap-r" style="gap:8px"><b>الفئة العمرية:</b><span class="chip">${AGE_BAND_AR[me.age_band] || AGE_BAND_AR.unknown}</span></div>
-      <div class="muted small" style="margin-top:6px">${+me.age_level >= 2 ? 'تظهر لك كل الأعمال.' : +me.age_level === 1 ? 'تظهر لك الأعمال المناسبة للجميع وحتى فئة 16.' : 'تظهر لك الأعمال المناسبة للجميع فقط، وتُغطّى الشتائم في التعليقات والرسائل بالأسود.'}${me.age_band && me.age_band !== 'unknown' ? '' : ' لم تُحدَّد فئتك العمرية بعد.'} تحدّد الإدارة الفئة العمرية للحسابات، ولا تُحفظ أي صور.</div></div>` : ''}
+      <div class="muted small" style="margin-top:6px">${+me.age_level >= 2 ? 'تظهر لك كل الأعمال.' : +me.age_level === 1 ? 'تظهر لك الأعمال المناسبة للجميع وحتى فئة 16.' : 'تظهر لك الأعمال المناسبة للجميع فقط، وتُغطّى الشتائم في التعليقات والرسائل بالأسود.'}${me.age_band && me.age_band !== 'unknown' ? '' : ' لم تُحدَّد فئتك العمرية بعد.'} ${ageUnknown() ? 'تتحدد بفحص سريع بالكاميرا، وصورتك ما تنحفظ.' : 'إذا الفئة غلط، راسل الدعم.'}</div>${ageUnknown() ? H`<a class="btn primary sm" href="#/age" style="margin-top:10px">${ic('camera')} فحص العمر</a>` : ''}</div>` : ''}
+    <div id="giftpanel"></div>
     ${link('#/user/' + me.username, 'user', 'ملفي الشخصي', 'كما يراه الآخرون')}
     ${link('#/library', 'book', 'مكتبتي', 'المفضلة وما تقرأه')}
     ${site && site.pro_on ? link('#/pro', 'crown', 'اشتراك Pro', 'افتح مانجات Pro باشتراك شهري') : ''}
@@ -87,6 +88,9 @@ route('/me', async ctx => {
     <div class="row" style="margin-top:14px"><button class="btn" data-act="theme">${ic('moon')} تبديل المظهر</button><button class="btn bad" data-act="logout">${ic('logout')} تسجيل الخروج</button></div>
     ${skinAllowed() ? skinPicker() : ''}
   </div></div>`);
+  const fill = g => { const el = $('#giftpanel'); if (el && ctx.live() && g) el.innerHTML = String(giftSaved(g.saved)); };
+  if (giftUid === me.id) fill(gifts);
+  checkGifts(true).then(fill);
 });
 ACT.logout = () => doLogout();
 

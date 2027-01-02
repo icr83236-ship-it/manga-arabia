@@ -46,10 +46,12 @@ FORM.proRedeem = async (f, v) => { const r = await rpc('pro_redeem', { p_code: v
 FORM.proRequest = async (f, v) => { await rpc('pro_request', { p_method: v.method, p_ref: v.ref }); toast('وصل طلبك، ننتظر التأكيد', 'ok'); render(); };
 
 // ---------- لوحة المالك ----------
+const proDurations = () => [[7, 'أسبوع'], [30, 'شهر'], [90, '3 أشهر'], [150, '5 أشهر'], [365, 'سنة']].map(([v, t]) => H`<option value="${v}" ${v === 30 ? 'selected' : ''}>${t}</option>`);
 async function tabPro() {
-  const d = await rpc('pro_admin');
+  const [d, giftsUi] = await Promise.all([rpc('pro_admin'), giftAdmin()]);
   const who = u => H`<b>${u.name}</b> <span class="muted small" dir="ltr">@${u.username}</span>`;
   return H`
+  ${giftsUi}
   <form class="panel" data-form="proSettings"><h2>إعدادات الاشتراك</h2>
     <label class="opt-row"><div class="tx"><b>تفعيل الاشتراك الشهري</b><div class="muted small">متوقف: كل المانجا مفتوحة للجميع. مفعّل: مانجات Pro للمشتركين فقط.</div></div><input type="checkbox" name="on" ${d.on ? 'checked' : ''}></label>
     <div class="field" style="margin-top:12px"><label for="proprice">سعر الشهر</label><input id="proprice" name="price" value="${d.price}" maxlength="40" placeholder="مثلاً: 5,000 دينار"></div>
@@ -65,14 +67,14 @@ async function tabPro() {
 
   <form class="panel" data-form="proCodes"><h2>أكواد التفعيل</h2><p class="muted small">ولّد كوداً وأرسله لمن دفع لك، فيدخله في صفحة الاشتراك ويتفعّل فوراً. كل كود لشخص واحد.</p>
     <div class="split"><div class="field"><label for="pcn">العدد</label><input id="pcn" name="count" type="number" min="1" max="50" value="1" dir="ltr"></div>
-      <div class="field"><label for="pcd">المدة</label><select id="pcd" name="days"><option value="30">شهر</option><option value="90">3 أشهر</option><option value="365">سنة</option></select></div></div>
+      <div class="field"><label for="pcd">المدة</label><select id="pcd" name="days">${proDurations()}</select></div></div>
     <div class="field"><label for="pcnote">ملاحظة لك (اختياري)</label><input id="pcnote" name="note" maxlength="80" placeholder="مثلاً: لأحمد"></div>
     <button class="btn primary" type="submit">توليد</button>
     ${d.codes.length ? H`<div class="lbl" style="margin-top:14px">أكواد لم تُستخدم (${d.codes.length})</div>${d.codes.map(k => H`<div class="proreq" data-id="${k.id}"><div class="small">${k.days} يوم${k.note ? ' · ' + k.note : ''}<div class="faint tiny">${ago(k.at)}</div></div><button type="button" class="btn sm ghost" data-act="proCodeDel">إلغاء</button></div>`)}` : ''}</form>
 
   <form class="panel" data-form="proGrant"><h2>المشتركون (${d.subs_count})</h2>
     <div class="split"><div class="field"><label for="pgu">تفعيل مباشر لعضو (اسم المستخدم)</label><input id="pgu" name="username" dir="ltr" placeholder="@username" required></div>
-      <div class="field"><label for="pgd">المدة</label><select id="pgd" name="days"><option value="30">شهر</option><option value="90">3 أشهر</option><option value="365">سنة</option></select></div></div>
+      <div class="field"><label for="pgd">المدة</label><select id="pgd" name="days">${proDurations()}</select></div></div>
     <button class="btn" type="submit">تفعيل</button>
     ${d.subs.map(s => H`<div class="proreq" data-u="${s.user.username}"><div>${who(s.user)}<div class="faint tiny">حتى ${proDate(s.until)}</div></div><button type="button" class="btn sm ghost" data-act="proStop">إيقاف</button></div>`)}</form>`;
 }

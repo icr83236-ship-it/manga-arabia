@@ -82,6 +82,7 @@ FORM.topsearch = (f, v) => { go('#/browse' + qs({ q: v.q })); const i = $('input
 // تغيّر حالة الدخول (دخول/خروج/انتهاء جلسة/تبويب آخر)
 function authChanged(reason) {
   const uid = me ? me.id : null, changed = uid !== shownUid; shownUid = uid; if (changed || reason !== 'ext') memoDrop(); chrome(); warmSoon(900);
+  if (reason === 'login') setTimeout(() => checkGifts(true), 700);
   if (reason === 'expired') { toast('انتهت الجلسة. سجّل الدخول من جديد.', 'bad'); render(); }
   else if (reason === 'ext' && changed) render();
 }
@@ -91,6 +92,7 @@ async function refreshMe() {
   lastMeAt = Date.now();
   try { const m = await rpc('my_profile'); if (m && me) { if (m.role !== me.role || m.age_band !== me.age_band) memoDrop(); me = m; chrome(); } } catch { }
   aiResume();
+  checkGifts();
   if (!booted && appOld()) toast('يوجد تحديث للتطبيق، تلقاه في صفحة «حسابي».', 'ok');
 }
 
@@ -200,6 +202,7 @@ function bootDone() {
     window.addEventListener('pagehide', bootSave);
   }
   warmSoon(600);
+  setTimeout(checkGifts, 1200);
   window.__mwBooted = true;
 }
 async function boot() {

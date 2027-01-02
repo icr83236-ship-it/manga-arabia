@@ -10,4 +10,6 @@ for f in /home/claude/mw/v4/sql/[0-9]*.sql; do
 done
 # الاختبارات القديمة تنشئ أعمالها بلا ترخيص؛ نجعل الافتراضي «عملي الخاص» هنا فقط (e2e21 يعيده للقيمة الحقيقية)
 $P -d mwtest -c "alter table public.mangas alter column rights set default 'own'" || exit 1
+# جوائز الحساب الجديد عشوائية؛ تُطفأ في الاختبارات حتى تبقى النتائج ثابتة (e2e23 يشغّلها)
+$P -d mwtest -c "update public.site_settings set value='false' where key='gift_on'" || exit 1
 echo OK

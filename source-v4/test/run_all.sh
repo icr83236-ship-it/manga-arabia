@@ -22,6 +22,7 @@ timeout 300 node test/seed.cjs > $L/seed.log 2>&1
 for i in 20 22; do run e2e$i node $(ls test/e2e${i}_*.cjs); done
 run e2e21 node test/e2e21_rights.cjs
 run e2e25 node test/e2e25_pdf.cjs
+run e2e23 node test/e2e23.cjs
 bash test/up.sh reset >/dev/null 2>&1
 run e2e24 node test/e2e24_lock.cjs
 bash test/up.sh reset >/dev/null 2>&1

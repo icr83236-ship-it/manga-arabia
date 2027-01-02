@@ -638,3 +638,24 @@ html.soft #view *{animation:none!important}
 .facemsg{min-height:1.6em;font-weight:600;margin:0 0 10px}
 .facebar{height:6px;border-radius:9px;background:var(--surface2);overflow:hidden;max-width:260px;margin:0 auto 14px}
 .facebar i{display:block;height:100%;width:0;background:var(--pink);transition:width .3s}
+/* ===== 5.1: فحص العمر والجوائز ===== */
+.agebox-in{padding:24px 18px}
+.agebox-in .lk-ic{display:grid;place-items:center;margin-bottom:8px;color:var(--yellow)}
+.agebox-in h1{font-size:1.5rem;margin-bottom:8px}
+.agebtns{justify-content:center;gap:8px;flex-wrap:wrap;margin-top:16px}
+.agefacts{text-align:start;margin:14px auto 0;max-width:42ch;padding-inline-start:20px;color:var(--muted);font-size:.92rem}
+.agefacts li{margin-bottom:8px}
+.agecam{position:relative;width:min(70vw,270px);aspect-ratio:3/4;margin:4px auto 0;border-radius:50%;overflow:hidden;background:#000;border:3px solid var(--pink)}
+.agecam video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.agemsg{margin:14px 0 10px;font-weight:700;min-height:1.7em}
+.agebar{height:6px;max-width:270px;margin:0 auto 14px;border-radius:99px;background:var(--surface2);overflow:hidden}
+.agebar i{display:block;height:100%;width:0;background:var(--pink);transition:width .25s}
+.agenudge{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 16px;padding:12px 14px}
+.agenudge .grow{min-width:180px}
+.giftwin{text-align:center}
+.giftwin b{display:block;font-size:1.2rem;margin:10px 0 4px}
+.gift-ic{display:inline-grid;place-items:center;flex:none;width:76px;height:76px;border-radius:50%;background:linear-gradient(135deg,#ffe27a,#ffb21f);color:#241600}
+.gift-ic .ic{width:40px;height:40px}
+.gift-ic.sm{width:44px;height:44px}
+.gift-ic.sm .ic{width:24px;height:24px}
+.giftsaved{display:flex;align-items:center;gap:12px;margin-bottom:14px}

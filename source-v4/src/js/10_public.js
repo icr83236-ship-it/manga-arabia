@@ -50,7 +50,7 @@ route('/', async ctx => {
       <div id="home-reels"></div>
       ${d.stats ? H`<p class="muted small center" style="margin-top:34px">${d.stats.mangas} مانجا · ${d.stats.chapters} فصل · ${d.stats.publishers} ناشر</p>` : ''}`;
   }
-  if (!ctx.show(H`${head}<div class="page home"><div class="wrap">${body}</div></div>`)) return;
+  if (!ctx.show(H`${head}<div class="page home"><div class="wrap">${ageNudge()}${body}</div></div>`)) return;
   loadHomeReels(ctx);
   if (!ctx.soft) warmUp(works.map(w => w.m));
   const sl = $('#slider'); if (sl) sliderInit(sl);

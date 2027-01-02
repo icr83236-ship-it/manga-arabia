@@ -66,6 +66,7 @@ const ICONS = {
   moon: 'M21 13a9 9 0 11-10-10 7 7 0 0010 10z', upload: 'M12 16V4M7 9l5-5 5 5M4 20h16', image: 'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6M9 9.500a1 1 0 100-2 1 1 0 000 2z',
   crown: 'M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 10H5z',
   camera: 'M4 8h3l2-3h6l2 3h3v11H4zM12 16.5a3.5 3.5 0 100-7 3.5 3.5 0 000 7z',
+  gift: 'M4 12v9h16v-9M3 8h18v4H3zM12 8v13M12 8C9 8 7 7 7 5.5S8 3 9.5 3C11.5 3 12 8 12 8zM12 8c3 0 5-1 5-2.5S16 3 14.500 3C12.500 3 12 8 12 8z',
   lock: 'M6 11h12v9H6zM8 11V8a4 4 0 018 0v3', gear: 'M12 15a3 3 0 100-6 3 3 0 000 6zM19 12l2-1-1-3-2 .5-1.500-1.500.5-2-3-1-1 2h-2l-1-2-3 1 .5 2L6 8.500 4 8l-1 3 2 1v2l-2 1 1 3 2-.5L7.500 19l-.5 2 3 1 1-2h2l1 2 3-1-.5-2 1.500-1.500 2 .5 1-3-2-1z',
   shield: 'M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z', list: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01', grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   chat: 'M4 5h16v11H9l-5 4z', reply: 'M10 8L4 13l6 5M4 13h10a6 6 0 016 6', bookmark: 'M6 3h12v18l-6-4-6 4z', logout: 'M10 4H5v16h5M15 8l4 4-4 4M19 12H9',
@@ -200,8 +201,8 @@ const rpcAnon = (fn, args) => rpc(fn, args, { anon: true });
 // ---------- ذاكرة القراءة السريعة (4.6) ----------
 // الصفحة التي سبق تحميلها تُعرض فوراً، ثم تُقرأ من جديد بالخلفية ويعاد رسمها فقط إذا تغيّر شيء.
 // الذاكرة داخل الصفحة فقط (لا تُحفظ على الجهاز)، مفتاحها يشمل العضو، وأي تعديل يمسحها.
-const READ_RE = /^(get_|home_data$|continue_reading$|search_manga$|site_info$|my_profile$|lib_list$|reel_list$|reel_get$|reel_comments$|list_comments$|notif_list$|ai_status$|ai_todo$|ai_note_list$|ai_key_status$|settings_get$|signup_status$|dm_list$|dm_messages$|dm_search$|block_list$|comment_mod_list$|invite_list$|report_list$|rev_queue$|rev_detail$|rev_history$|pubreq_list$|pub_dashboard$|pub_manga_detail$|pub_get_chapter$|admin_health$|admin_stats$|admin_users$|admin_publishers$|admin_manga_list$|archive_list$|audit_list$|pro_info$|pro_admin$|manga_rights$|rights_list$)/;
-const IGNORE_RE = /^(track_view|reel_view|notif_read)$/;
+const READ_RE = /^(get_|home_data$|continue_reading$|search_manga$|site_info$|my_profile$|lib_list$|reel_list$|reel_get$|reel_comments$|list_comments$|notif_list$|ai_status$|ai_todo$|ai_note_list$|ai_key_status$|settings_get$|signup_status$|dm_list$|dm_messages$|dm_search$|block_list$|comment_mod_list$|invite_list$|report_list$|rev_queue$|rev_detail$|rev_history$|pubreq_list$|pub_dashboard$|pub_manga_detail$|pub_get_chapter$|admin_health$|admin_stats$|admin_users$|admin_publishers$|admin_manga_list$|archive_list$|audit_list$|pro_info$|pro_admin$|manga_rights$|rights_list$|gift_mine$|gift_admin$)/;
+const IGNORE_RE = /^(track_view|reel_view|notif_read|gift_seen)$/;
 const FRESH_MS = 8000, KEEP_MS = 30 * 60000, MEMO_MAX = 80;
 const memo = new Map(); let memoGen = 0;
 const memoKey = (fn, args) => ((session && session.uid) || '-') + '|' + fn + '|' + JSON.stringify(args || {});
@@ -463,11 +464,11 @@ function wmLayer(ext, w0) {
 function lockInfo(need) {
   const n = +need === 2 ? 18 : 16;
   if (!me) return { title: 'هذا العمل مخصّص لعمر ' + n + '+', text: 'تُعرض للزوّار والحسابات غير المؤكَّدة الأعمال المناسبة للجميع فقط. سجّل الدخول وحدّد فئتك العمرية لعرض المزيد.' };
-  return { title: 'هذا العمل مخصّص لعمر ' + n + '+', text: (me.age_band && me.age_band !== 'unknown') ? 'فئتك العمرية الحالية لا تسمح بعرضه.' : 'لم تُحدَّد فئتك العمرية بعد، لذلك تظهر لك الأعمال المناسبة للجميع فقط.' };
+  return { title: 'هذا العمل مخصّص لعمر ' + n + '+', text: (me.age_band && me.age_band !== 'unknown') ? 'فئتك العمرية الحالية لا تسمح بعرضه.' : 'لم تُحدَّد فئتك العمرية بعد. افحص عمرك بالكاميرا حتى تظهر لك.' };
 }
 function lockScreen(need, back) {
   const i = lockInfo(need);
-  return H`<div class="page"><div class="wrap"><div class="empty lockbox"><div class="lk-ic">${ic('lock')}</div><b>${i.title}</b><p>${i.text}</p><div class="row" style="justify-content:center;gap:8px;flex-wrap:wrap">${me ? H`<a class="btn" href="#/me">حسابي</a>` : H`<a class="btn primary" href="#/login?next=${encodeURIComponent(location.hash)}">تسجيل الدخول</a>`}<a class="btn ghost" href="${back || '#/'}">${back ? 'رجوع' : 'الرئيسية'}</a></div></div></div></div>`;
+  return H`<div class="page"><div class="wrap"><div class="empty lockbox"><div class="lk-ic">${ic('lock')}</div><b>${i.title}</b><p>${i.text}</p><div class="row" style="justify-content:center;gap:8px;flex-wrap:wrap">${ageUnknown() ? H`<a class="btn primary" href="#/age">${ic('camera')} فحص العمر</a>` : me ? H`<a class="btn" href="#/me">حسابي</a>` : H`<a class="btn primary" href="#/login?next=${encodeURIComponent(location.hash)}">تسجيل الدخول</a>`}<a class="btn ghost" href="${back || '#/'}">${back ? 'رجوع' : 'الرئيسية'}</a></div></div></div></div>`;
 }
 
 function avatar(u, big) {
@@ -568,6 +569,7 @@ async function render(soft) {
 // إعادة رسم هادئة بعد وصول بيانات أحدث: لا تقاطع من يكتب أو يختار، ولا تغيّر مكان التمرير
 function softRender(tok) {
   if (tok !== navTok || modalEl) return;
+  if ($('[data-nosoft]', $('#view'))) return; // فحص العمر شغّال بالكاميرا: لا نعيد الرسم
   const v = $('#view'), a = document.activeElement, pg = v.firstElementChild;
   if (pg && pg.getAnimations && pg.getAnimations().some(x => x.playState === 'running')) return setTimeout(() => softRender(tok), 250);
   if (a && v.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;

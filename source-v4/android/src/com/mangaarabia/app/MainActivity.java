@@ -1,8 +1,10 @@
 package com.mangaarabia.app;
 
 import android.app.Activity;
+import android.Manifest;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.net.ConnectivityManager;
@@ -13,6 +15,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.DownloadListener;
+import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -27,6 +30,7 @@ import java.util.ArrayList;
 public class MainActivity extends Activity {
     private static final String HOME = "https://icr83236-ship-it.github.io/manga-arabia/";
     private static final int PICK = 7;
+    private static final int CAM = 8;
 
     private FrameLayout root;
     private WebView web;
@@ -35,6 +39,7 @@ public class MainActivity extends Activity {
     private View fullView;
     private WebChromeClient.CustomViewCallback fullCallback;
     private boolean failed;
+    private PermissionRequest camRequest;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -90,6 +95,22 @@ public class MainActivity extends Activity {
                 }
                 return true;
             }
+            // الكاميرا (فحص العمر وبصمة الوجه): لموقعنا فقط، صورة بلا صوت
+            @Override
+            public void onPermissionRequest(PermissionRequest r) {
+                if (!wantsCameraOnly(r)) { r.deny(); return; }
+                if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                    r.grant(new String[] { PermissionRequest.RESOURCE_VIDEO_CAPTURE });
+                    return;
+                }
+                if (camRequest != null) camRequest.deny();
+                camRequest = r;
+                requestPermissions(new String[] { Manifest.permission.CAMERA }, CAM);
+            }
+            @Override
+            public void onPermissionRequestCanceled(PermissionRequest r) {
+                if (camRequest == r) camRequest = null;
+            }
             @Override
             public void onShowCustomView(View view, CustomViewCallback cb) {
                 if (fullView != null) { cb.onCustomViewHidden(); return; }
@@ -117,6 +138,23 @@ public class MainActivity extends Activity {
         });
 
         if (state == null || web.restoreState(state) == null) web.loadUrl(startUrl(getIntent()));
+    }
+
+    private boolean wantsCameraOnly(PermissionRequest r) {
+        Uri o = r.getOrigin();
+        if (o == null || !"https".equals(o.getScheme()) || !"icr83236-ship-it.github.io".equals(o.getHost())) return false;
+        String[] res = r.getResources();
+        return res.length == 1 && PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(res[0]);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int req, String[] perms, int[] results) {
+        if (req != CAM || camRequest == null) return;
+        PermissionRequest r = camRequest;
+        camRequest = null;
+        if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED)
+            r.grant(new String[] { PermissionRequest.RESOURCE_VIDEO_CAPTURE });
+        else r.deny();
     }
 
     private String startUrl(Intent i) {
